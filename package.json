@@ -12,7 +12,8 @@
     "eval": "vitest run --config vitest.eval.config.mts",
     "seed:catalogue": "node scripts/seed-catalogue.mjs",
     "seed:orders": "node scripts/seed-orders.mjs",
-    "seed:accounts": "node scripts/seed-accounts.mjs"
+    "seed:accounts": "node scripts/seed-accounts.mjs",
+    "vercel:setup": "node scripts/vercel-setup.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

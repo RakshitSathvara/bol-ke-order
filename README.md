@@ -121,7 +121,20 @@ npm run dev
 
 Open `http://localhost:3000`. To demo both sides, open the store site in one tab and the distributor site in another.
 
-The microphone needs HTTPS or `localhost`. To test on a phone, deploy to Vercel (set the same variables there, including `SESSION_SECRET`) and use that URL.
+The microphone needs HTTPS or `localhost`, so testing on a phone means deploying.
+
+### Deploying to Vercel
+
+```bash
+npm run vercel:setup          # once: sign in, create the project, copy the keys from .env.local
+npx vercel@66 deploy --prod   # every time you want the live site updated
+```
+
+`vercel:setup` copies the vendor keys to the project's Production environment and
+gives production its own `SESSION_SECRET`. It does not copy the `SEED_*` demo
+passwords. Run it again after changing a key. `npm run vercel:setup -- --check`
+lists what it would send without sending anything, and `-- --deploy` deploys
+straight after the setup.
 
 To serve the two sites on separate domains later, point both domains at this one deployment and redirect each domain's `/` to `/store` or `/distributor`; the code already keeps the two apart by path and by cookie.
 

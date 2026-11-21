@@ -1,0 +1,13 @@
+# Not needed to build or run the app, so not sent to the host.
+*.docx
+PLAN-*.md
+.claude
+
+# When this file exists, Vercel reads it instead of .gitignore, so the
+# .gitignore entries that matter are repeated here.
+.env*
+!.env.example
+/voice-samples
+/coverage
+*.tsbuildinfo
+next-env.d.ts
