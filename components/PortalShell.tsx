@@ -1,0 +1,189 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import type { ReactNode } from "react";
+import type { Role } from "@/lib/auth/session";
+import { send } from "@/lib/client/api";
+import { LogoutIcon, MicIcon, TruckIcon, type HomeIcon } from "./icons";
+import { useT } from "@/lib/i18n";
+import { LanguageSwitch } from "./LanguageSwitch";
+
+/**
+ * The frame both sites share: a sidebar on a laptop, a top bar and tab bar on
+ * a phone. Each site passes its own navigation, accent and name.
+ */
+
+export type NavItem = { href: string; label: string; icon: typeof HomeIcon };
+
+export function Logo({ role, compact = false }: { role: Role; compact?: boolean }) {
+  const t = useT();
+  const Mark = role === "store" ? MicIcon : TruckIcon;
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand text-on-brand">
+        <Mark size={20} strokeWidth={2} />
+      </span>
+      <span className="leading-tight">
+        <span className="block text-[17px] font-bold tracking-tight">{t("Bol ke Order")}</span>
+        {!compact && (
+          <span className="block text-xs font-medium text-ink-3">
+            {t(role === "store" ? "दुकान" : "Distributor")}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
+export function PortalShell({
+  role,
+  nav,
+  tabs,
+  action,
+  title,
+  subtitle,
+  children,
+}: {
+  role: Role;
+  /** Every destination, for the sidebar. */
+  nav: NavItem[];
+  /** The destinations a phone's tab bar has room for (four with an action, five without). */
+  tabs: NavItem[];
+  /** The site's main action: a button in the sidebar and the raised middle tab. */
+  action?: { href: string; label: string };
+  /** Who is signed in, shown at the foot of the sidebar. */
+  title?: string;
+  subtitle?: string;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const pathname = usePathname();
+  const router = useRouter();
+  const home = `/${role}`;
+  const isActive = (href: string) =>
+    href === home ? pathname === home : pathname === href || pathname.startsWith(`${href}/`);
+
+  async function logout() {
+    await send("POST", "/api/auth/logout", { role });
+    router.push(`${home}/login`);
+  }
+
+  const half = Math.ceil(tabs.length / 2);
+
+  return (
+    <div className={`portal-${role} min-h-dvh lg:grid lg:grid-cols-[264px_minmax(0,1fr)]`}>
+      {/* Laptop: sidebar */}
+      <aside className="no-print sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface px-4 py-5 lg:flex">
+        <Link href={home} className="rounded-xl px-2 py-1">
+          <Logo role={role} />
+        </Link>
+
+        {action && (
+          <Link
+            href={action.href}
+            aria-current={isActive(action.href) ? "page" : undefined}
+            className="mt-6 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-[15px] font-semibold text-on-brand shadow-card transition-colors hover:bg-brand-strong"
+          >
+            <MicIcon size={20} strokeWidth={2} />
+            {t(action.label)}
+          </Link>
+        )}
+
+        <nav aria-label={t("Main")} className="mt-6 flex flex-col gap-1">
+          {nav.map(({ href, label, icon: Icon }) => {
+            const active = isActive(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors ${
+                  active
+                    ? "bg-brand-soft font-semibold text-brand-strong"
+                    : "text-ink-2 hover:bg-line/50 hover:text-ink"
+                }`}
+              >
+                <Icon size={20} />
+                {t(label)}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto rounded-2xl border border-line bg-surface-2 p-3">
+          <p className="truncate text-sm font-semibold">{title ?? " "}</p>
+          <p className="truncate text-xs text-ink-3">{subtitle ?? " "}</p>
+          <LanguageSwitch className="mt-3 flex w-full" />
+          <button
+            type="button"
+            onClick={logout}
+            className="mt-2 flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-sm font-medium text-ink-2 transition-colors hover:bg-line/60 hover:text-ink"
+          >
+            <LogoutIcon size={17} />
+            {t("Sign out")}
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex min-h-dvh min-w-0 flex-col">
+        {/* Phone: top bar */}
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/90 px-4 backdrop-blur lg:hidden">
+          <Link href={home} className="shrink-0 rounded-xl">
+            <Logo role={role} compact />
+          </Link>
+          <span className="flex min-w-0 items-center gap-2.5 pl-3">
+            <span className="truncate text-sm font-medium text-ink-2">{title}</span>
+            <LanguageSwitch compact />
+          </span>
+        </header>
+
+        <main className="flex-1 px-4 pb-28 pt-5 lg:px-10 lg:pb-12 lg:pt-9">
+          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        </main>
+
+        {/* Phone: tab bar */}
+        <nav
+          aria-label={t("Main")}
+          className="no-print fixed inset-x-0 bottom-0 z-30 grid h-16 items-center border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+          style={{ gridTemplateColumns: `repeat(${tabs.length + (action ? 1 : 0)}, minmax(0, 1fr))` }}
+        >
+          {(action ? tabs.slice(0, half) : tabs).map((tab) => (
+            <Tab key={tab.href} {...tab} active={isActive(tab.href)} />
+          ))}
+          {action &&
+            (isActive(action.href) ? (
+              // On the order screen the live mic sits in this slot (see OrderDesk).
+              <span aria-hidden />
+            ) : (
+              <Link
+                href={action.href}
+                aria-label={t(action.label)}
+                className="mx-auto -mt-6 grid h-14 w-14 place-items-center rounded-full bg-brand text-on-brand shadow-pop ring-4 ring-bg"
+              >
+                <MicIcon size={24} strokeWidth={2} />
+              </Link>
+            ))}
+          {action &&
+            tabs.slice(half).map((tab) => <Tab key={tab.href} {...tab} active={isActive(tab.href)} />)}
+        </nav>
+      </div>
+    </div>
+  );
+}
+
+function Tab({ href, label, icon: Icon, active }: NavItem & { active: boolean }) {
+  const t = useT();
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+        active ? "text-brand" : "text-ink-3"
+      }`}
+    >
+      <Icon size={22} />
+      {t(label)}
+    </Link>
+  );
+}

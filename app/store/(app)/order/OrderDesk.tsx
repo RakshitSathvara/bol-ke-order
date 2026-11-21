@@ -1,0 +1,784 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  CheckIcon,
+  MicIcon,
+  MinusIcon,
+  PlusIcon,
+  QuestionIcon,
+  SpeakerIcon,
+  StopIcon,
+  XIcon,
+} from "@/components/icons";
+import {
+  Button,
+  Card,
+  DeltaPill,
+  EmptyState,
+  IconButton,
+  PageHeader,
+  Pill,
+  Skeleton,
+  StatusPill,
+  inputClass,
+} from "@/components/ui";
+import type { DraftLine, OrderView, SavedLine } from "@/domain/schema";
+import { isConfirmPhrase, isDonePhrase } from "@/domain/speech";
+import { send } from "@/lib/client/api";
+import { rupees } from "@/lib/client/format";
+import {
+  askQuestion,
+  fetchSummary,
+  resolveByTap,
+  resolveByVoice,
+  saveOrderLines,
+} from "@/lib/client/orderApi";
+import { parseUtterance } from "@/lib/client/parseUtterance";
+import { sendUtterance } from "@/lib/client/sendUtterance";
+import { SpeechPlayer } from "@/lib/client/speech";
+import { UtteranceRecorder, type RecorderError } from "@/lib/client/utteranceRecorder";
+import { Waveform, type Playback } from "@/components/Waveform";
+import { applyParsed } from "@/lib/orders/compute";
+import { questionKind } from "@/lib/orders/price";
+import { useT } from "@/lib/i18n";
+
+const RECORDER_ERRORS: Record<RecorderError, string> = {
+  unsupported: "इस browser में mic नहीं चलता। Chrome में खोलिये।",
+  permission_denied: "Mic की अनुमति नहीं मिली। Site settings में mic allow कीजिये।",
+  no_microphone: "कोई mic नहीं मिला।",
+};
+
+const EXAMPLES = [
+  { say: "Parle-G छोटा 2 carton", does: "Order में जुड़ेगा" },
+  { say: "Maggi 5 नहीं 8 carton", does: "सुधार" },
+  { say: "1 carton के कितने रुपये?", does: "दाम पूछिये" },
+  { say: "बस", does: "पूरा order सुनिये" },
+  { say: "हाँ, भेज दो", does: "Distributor को भेजिये" },
+];
+
+type Banner = { tone: "info" | "done"; text: string; link?: { href: string; label: string } };
+type FeedKind = "added" | "asked" | "answered" | "summary" | "done" | "missed";
+type FeedItem = { id: number; kind: FeedKind; text: string; heard: string | null };
+
+/** What is sent back when saving: a saved line without its computed fields. */
+function toDraft(line: SavedLine): DraftLine {
+  return {
+    raw_phrase: line.raw_phrase,
+    brand: line.brand,
+    item: line.item,
+    variant: line.variant,
+    pack_size: line.pack_size,
+    quantity: line.quantity,
+    unit: line.unit,
+    catalogue_item_id: line.catalogue_item_id,
+    confidence: line.confidence,
+    clarification: line.clarification,
+    resolved_by: line.resolved_by,
+  };
+}
+
+const lineName = (line: SavedLine) =>
+  line.label ?? [line.item, line.variant, line.pack_size].filter(Boolean).join(" · ");
+
+function LineRow({
+  line,
+  index,
+  busy,
+  onOption,
+  onQuantity,
+  onRemove,
+}: {
+  line: SavedLine;
+  index: number;
+  busy: boolean;
+  onOption: (optionIndex: number) => void;
+  onQuantity: (quantity: number) => void;
+  onRemove: () => void;
+}) {
+  const t = useT();
+  const question = line.clarification;
+  const name = lineName(line);
+  const [typed, setTyped] = useState("");
+
+  function submitQuantity(event: FormEvent) {
+    event.preventDefault();
+    const value = Number(typed);
+    if (Number.isFinite(value) && value > 0) onQuantity(value);
+  }
+
+  return (
+    // One row when the card is wide enough, two rows when it is not. This follows
+    // the card's own width (a container query), not the screen's, because the
+    // card shares the screen with the voice panel.
+    <li className="@container rise border-b border-line px-4 py-4 last:border-b-0 lg:px-6">
+      <div className="grid grid-cols-[28px_minmax(0,1fr)_40px] items-start gap-x-3 gap-y-2.5 @2xl:grid-cols-[28px_minmax(0,1fr)_auto_auto_40px] @2xl:items-center">
+        <span className="col-start-1 row-start-1 grid h-7 w-7 place-items-center rounded-full bg-line/70 text-xs font-bold tabular-nums text-ink-2">
+          {index + 1}
+        </span>
+
+        <div className="col-start-2 row-start-1 min-w-0">
+          <p className="text-[17px] font-semibold leading-snug">{name}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <DeltaPill delta={line.delta_vs_last} />
+            {line.label === null && !question && <Pill tone="warn">{t("Catalogue में नहीं मिला")}</Pill>}
+            {/* Build Spec: 0.6 to 0.85 is accepted but highlighted. */}
+            {!question && line.confidence < 0.85 && line.label !== null && (
+              <Pill tone="warn">{t("एक बार देख लीजिये")}</Pill>
+            )}
+          </div>
+        </div>
+
+        <IconButton
+          label={t("{name} हटाइये", { name })}
+          onClick={onRemove}
+          disabled={busy}
+          className="col-start-3 row-start-1 @2xl:col-start-5"
+        >
+          <XIcon size={18} />
+        </IconButton>
+
+        <div className="col-span-2 col-start-2 row-start-2 flex items-center justify-between gap-4 @2xl:col-span-2 @2xl:col-start-3 @2xl:row-start-1 @2xl:justify-end">
+          <div className="flex items-center rounded-xl border border-line-strong bg-surface">
+            <button
+              type="button"
+              aria-label={t("एक कम")}
+              disabled={busy || line.quantity === null || line.quantity <= 1}
+              onClick={() => onQuantity((line.quantity ?? 1) - 1)}
+              className="grid h-10 w-10 place-items-center rounded-l-xl text-ink-2 hover:bg-line/50 disabled:opacity-35"
+            >
+              <MinusIcon size={16} />
+            </button>
+            <span className="min-w-[5.5rem] px-1 text-center text-[15px] font-semibold tabular-nums">
+              {line.quantity === null ? "?" : line.quantity} {line.unit}
+            </span>
+            <button
+              type="button"
+              aria-label={t("एक ज़्यादा")}
+              disabled={busy || line.quantity === null}
+              onClick={() => onQuantity((line.quantity ?? 0) + 1)}
+              className="grid h-10 w-10 place-items-center rounded-r-xl text-ink-2 hover:bg-line/50 disabled:opacity-35"
+            >
+              <PlusIcon size={16} />
+            </button>
+          </div>
+          <span className="w-20 text-right text-[15px] font-semibold tabular-nums">
+            {line.line_total === null ? <span className="text-ink-3">—</span> : rupees(line.line_total)}
+          </span>
+        </div>
+      </div>
+
+      {question && (
+        <div className="mt-3 rounded-xl border border-warn-line bg-warn-soft px-4 py-3 @2xl:ml-10">
+          <p className="flex items-start gap-2 text-[17px] font-semibold text-warn">
+            <QuestionIcon size={20} className="mt-0.5 shrink-0" />
+            {question.question_hi}
+          </p>
+          {question.options.length > 0 ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {question.options.map((option, optionIndex) => (
+                <button
+                  key={option}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onOption(optionIndex)}
+                  className="min-h-11 rounded-full border border-warn-line bg-surface px-5 text-[15px] font-semibold text-ink transition-colors hover:border-warn disabled:opacity-50"
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          ) : (
+            line.quantity === null && (
+              <form onSubmit={submitQuantity} className="mt-3 flex max-w-xs gap-2">
+                <input
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={typed}
+                  onChange={(event) => setTyped(event.target.value.replace(/\D/g, ""))}
+                  placeholder={t("कितने {unit}", { unit: line.unit })}
+                  aria-label={`${name}: ${t("कितने {unit}", { unit: line.unit })}`}
+                  className={inputClass}
+                />
+                <Button type="submit" variant="secondary" disabled={busy || typed === ""}>
+                  {t("ठीक")}
+                </Button>
+              </form>
+            )
+          )}
+          <p className="mt-2 text-sm text-ink-2">{t("बोल कर या दबा कर जवाब दीजिये")}</p>
+        </div>
+      )}
+    </li>
+  );
+}
+
+const FEED_STYLE: Record<FeedKind, string> = {
+  added: "bg-brand-soft text-brand",
+  asked: "bg-warn-soft text-warn",
+  answered: "bg-info-soft text-info",
+  summary: "bg-info-soft text-info",
+  done: "bg-brand-soft text-brand",
+  missed: "bg-danger-soft text-danger",
+};
+
+export function OrderDesk() {
+  const t = useT();
+  const router = useRouter();
+  const [order, setOrder] = useState<OrderView | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [working, setWorking] = useState(0);
+  const [heard, setHeard] = useState<string | null>(null);
+  const [banner, setBanner] = useState<Banner | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [feed, setFeed] = useState<FeedItem[]>([]);
+  // The sentence being spoken, for the playback waveform.
+  const [playback, setPlayback] = useState<Playback | null>(null);
+
+  const recorderRef = useRef<UtteranceRecorder | null>(null);
+  const ringRef = useRef<HTMLSpanElement | null>(null);
+  // The order as last saved, for work that runs after an await.
+  const orderRef = useRef<OrderView | null>(null);
+  // Utterances and taps are applied one at a time, in the order they happened.
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const speechRef = useRef<SpeechPlayer | null>(null);
+  // The question last spoken aloud, so the same one is not repeated.
+  const spokenRef = useRef<string | null>(null);
+  // True right after the readback: only then does "हाँ" confirm the order.
+  const awaitingConfirmRef = useRef(false);
+  const feedIdRef = useRef(1);
+
+  function log(kind: FeedKind, text: string, heardText: string | null = null) {
+    const id = feedIdRef.current++;
+    setFeed((current) => [{ id, kind, text, heard: heardText }, ...current].slice(0, 5));
+  }
+
+  /** Speaks without waiting; the mic pauses for exactly as long as audio plays. */
+  function say(text: string) {
+    speechRef.current ??= new SpeechPlayer({
+      onStart: (playing) => {
+        recorderRef.current?.mute();
+        setPlayback(playing);
+        setSpeaking(true);
+      },
+      onEnd: () => {
+        recorderRef.current?.unmute();
+        setSpeaking(false);
+        setPlayback(null);
+      },
+    });
+    void speechRef.current.say(text);
+  }
+
+  function show(next: OrderView) {
+    orderRef.current = next;
+    setOrder(next);
+
+    // Ask the first open question aloud, once. It is always on screen as well.
+    const question = next.lines.find((line) => line.clarification)?.clarification;
+    if (!question) spokenRef.current = null;
+    else if (question.question_hi !== spokenRef.current) {
+      spokenRef.current = question.question_hi;
+      say(question.question_hi);
+    }
+  }
+
+  /** Handles "unauthorized" and failure; returns the value only on success. */
+  function unwrap<T>(result: T | "unauthorized" | null, failure: string): T | null {
+    if (result === "unauthorized") {
+      router.push("/store/login");
+      return null;
+    }
+    if (result === null) setNotice(failure);
+    return result;
+  }
+
+  function enqueue(task: () => Promise<void>) {
+    setWorking((count) => count + 1);
+    queueRef.current = queueRef.current
+      .then(task)
+      .catch(() => setNotice("कुछ गड़बड़ हुई, फिर कोशिश कीजिये"))
+      .finally(() => setWorking((count) => count - 1));
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    void send<{ order: OrderView }>("POST", "/api/store/orders").then((result) => {
+      if (cancelled) return;
+      if (result.ok) {
+        orderRef.current = result.data.order;
+        setOrder(result.data.order);
+      } else if (result.status === 401) router.push("/store/login");
+      else setLoadFailed(true);
+    });
+    return () => {
+      cancelled = true;
+      speechRef.current?.stop();
+      recorderRef.current?.stop();
+      recorderRef.current = null;
+    };
+  }, [router]);
+
+  /** Reads the order back: item count, new items, approximate total. */
+  async function readBack(heardText: string | null = null) {
+    const current = orderRef.current;
+    if (!current) return;
+    const result = await fetchSummary(current.id);
+    if (result.ok) {
+      awaitingConfirmRef.current = true;
+      setBanner({ tone: "info", text: result.summary_hi });
+      say(result.speech_text);
+      log("summary", result.summary_hi, heardText);
+      return;
+    }
+    if (result.reason === "unauthorized") router.push("/store/login");
+    else if (result.reason === "empty") setNotice("अभी order खाली है");
+    else if (result.reason === "open_questions") {
+      setNotice("पहले सवाल का जवाब दीजिये");
+      const open = current.lines.find((line) => line.clarification)?.clarification;
+      if (open) say(open.question_hi);
+    } else setNotice("Summary नहीं बन पाया");
+  }
+
+  /** Sends the order to the distributor's inbox and opens the next one. */
+  async function sendOrder(heardText: string | null = null) {
+    const current = orderRef.current;
+    if (!current) return;
+    const result = await send<{ sent: OrderView; draft: OrderView }>(
+      "POST",
+      `/api/store/orders/${current.id}/send`,
+    );
+    if (!result.ok) {
+      if (result.status === 401) router.push("/store/login");
+      else if (result.error === "not_ready") setNotice("पहले सवाल का जवाब दीजिये");
+      else setNotice("Order नहीं भेजा जा सका");
+      return;
+    }
+    const { sent, draft } = result.data;
+    const text = t("Order distributor को भेज दिया · {n} items, {amount}", {
+      n: sent.lines.length,
+      amount: rupees(sent.estimated_total),
+    });
+    show(draft);
+    setBanner({ tone: "done", text, link: { href: "/store/orders", label: "Orders में देखिये" } });
+    say("Order भेज दिया।");
+    log("done", text, heardText);
+  }
+
+  async function processUtterance(audio: Blob, durationMs: number) {
+    const current = orderRef.current;
+    if (!current) return;
+    const stt = await sendUtterance(audio, current.id, durationMs);
+    if (!stt.ok) {
+      if (stt.reason === "unauthorized") router.push("/store/login");
+      else setNotice("फिर से बोलिये");
+      return;
+    }
+    const said = stt.data.transcript;
+    setHeard(said);
+    setBanner(null); // an earlier answer no longer applies to these words
+
+    // "हाँ, भेज दो" right after the readback sends the order. Matched in code:
+    // the model never decides to send.
+    const wasAwaiting = awaitingConfirmRef.current;
+    awaitingConfirmRef.current = false;
+    if (wasAwaiting && isConfirmPhrase(said)) {
+      await sendOrder(said);
+      return;
+    }
+
+    // "बस", "हो गया": he has finished, so read the order back.
+    if (isDonePhrase(said)) {
+      await readBack(said);
+      return;
+    }
+
+    // "1 carton के कितने रुपये हैं?", "1 carton में कितने आते हैं?": answer it,
+    // and leave the order as it is.
+    if (questionKind(said)) {
+      const answer = await askQuestion(current.id, stt.data.utterance_id);
+      if (answer.ok) {
+        setBanner({ tone: "info", text: answer.answer_hi });
+        say(answer.speech_text);
+        log("answered", answer.answer_hi, said);
+      } else if (answer.reason === "unauthorized") router.push("/store/login");
+      else if (answer.reason === "unknown_product") {
+        setNotice("किस item के बारे में? नाम बताइये");
+        say("किस item के बारे में? नाम बताइये।");
+        log("missed", "Item पहचान नहीं पाया", said);
+      } else setNotice("जवाब नहीं मिल पाया");
+      return;
+    }
+
+    // If a question is open, these words may be its answer.
+    const openIndex = current.lines.findIndex((line) => line.clarification);
+    if (openIndex !== -1) {
+      const answer = unwrap(
+        await resolveByVoice(current.id, openIndex, stt.data.utterance_id),
+        "जवाब save नहीं हुआ",
+      );
+      if (answer?.resolved) {
+        show(answer.order);
+        log("answered", t("जवाब मिला: {name}", { name: lineName(answer.order.lines[openIndex]) }), said);
+        return;
+      }
+      // Not an answer: carry on and treat it as more of the order.
+    }
+
+    const parsed = await parseUtterance(current.id, stt.data.utterance_id);
+    if (!parsed.ok) {
+      if (parsed.reason === "unauthorized") router.push("/store/login");
+      else if (parsed.reason === "not_configured") setNotice("Order समझने की service जुड़ी नहीं है");
+      else setNotice("समझ नहीं पाया, फिर से बोलिये");
+      return;
+    }
+    if (parsed.data.lines.length === 0) {
+      // Heard, but neither an order line nor a question we can answer.
+      setNotice("समझ नहीं आया। Item और कितना चाहिए, बोलिये");
+      log("missed", "समझ नहीं आया", said);
+      return;
+    }
+
+    const lines = applyParsed(current.lines.map(toDraft), parsed.data);
+    const saved = unwrap(await saveOrderLines(current.id, lines), "Order save नहीं हुआ");
+    if (!saved) return;
+    show(saved.order);
+    const asked = parsed.data.clarifications.length;
+    log(
+      asked > 0 ? "asked" : "added",
+      asked > 0
+        ? t("{n} item, {q} सवाल", { n: parsed.data.lines.length, q: asked })
+        : t("{n} item order में", { n: parsed.data.lines.length }),
+      said,
+    );
+  }
+
+  function handleUtterance(audio: Blob, durationMs: number) {
+    setNotice(null);
+    enqueue(() => processUtterance(audio, durationMs));
+  }
+
+  function chooseOption(lineIndex: number, optionIndex: number) {
+    setNotice(null);
+    enqueue(async () => {
+      const current = orderRef.current;
+      if (!current) return;
+      const answer = unwrap(
+        await resolveByTap(current.id, lineIndex, optionIndex),
+        "जवाब save नहीं हुआ",
+      );
+      if (!answer) return;
+      show(answer.order);
+      if (!answer.resolved) setNotice("यह जवाब काफ़ी नहीं था, फिर बताइये");
+    });
+  }
+
+  function replaceLines(change: (lines: DraftLine[]) => DraftLine[]) {
+    setNotice(null);
+    setBanner(null);
+    awaitingConfirmRef.current = false;
+    enqueue(async () => {
+      const current = orderRef.current;
+      if (!current) return;
+      const saved = unwrap(
+        await saveOrderLines(current.id, change(current.lines.map(toDraft))),
+        "Order save नहीं हुआ",
+      );
+      if (saved) show(saved.order);
+    });
+  }
+
+  /** A quantity set by hand also answers a "how many?" question on that line. */
+  function setQuantity(lineIndex: number, quantity: number) {
+    replaceLines((lines) =>
+      lines.map((line, index) =>
+        index === lineIndex
+          ? {
+              ...line,
+              quantity,
+              clarification:
+                line.clarification && line.quantity === null ? null : line.clarification,
+              resolved_by: "tap",
+              confidence: 1,
+            }
+          : line,
+      ),
+    );
+  }
+
+  async function toggle() {
+    if (recorderRef.current) {
+      speechRef.current?.stop();
+      recorderRef.current.stop();
+      recorderRef.current = null;
+      setListening(false);
+      return;
+    }
+    const recorder = new UtteranceRecorder({
+      onUtterance: handleUtterance,
+      onLevel: (level) => {
+        // Written straight to the DOM: 20 updates a second should not re-render.
+        ringRef.current?.style.setProperty("--level", level.toFixed(2));
+      },
+    });
+    try {
+      await recorder.start();
+    } catch (error) {
+      setNotice(RECORDER_ERRORS[error as RecorderError] ?? RECORDER_ERRORS.unsupported);
+      return;
+    }
+    recorderRef.current = recorder;
+    setNotice(null);
+    setListening(true);
+  }
+
+  const lines = order?.lines ?? [];
+  const busy = working > 0;
+  const openQuestions = lines.filter((line) => line.clarification).length;
+  const canFinish = lines.length > 0 && openQuestions === 0 && !busy;
+
+  const status = notice
+    ? { text: notice, className: "text-danger" }
+    : speaking
+      ? { text: "बोल रहा हूँ", className: "text-info" }
+      : busy
+        ? { text: "समझ रहा हूँ…", className: "text-ink-2" }
+        : listening
+          ? { text: "सुन रहा हूँ…", className: "text-brand" }
+          : { text: "Mic दबाइये और बोलिये", className: "text-ink-2" };
+
+  return (
+    <>
+      <PageHeader title={t("Order बोलिये")} subtitle={t("बोलते जाइये, order अपने आप बनता जाएगा।")} />
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+        <Card as="section" className="overflow-hidden">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5 lg:px-6">
+            <div className="flex items-center gap-2.5">
+              <h2 className="whitespace-nowrap text-lg font-bold">{t("आज का order")}</h2>
+              <span className="whitespace-nowrap">
+                {openQuestions > 0 ? (
+                  <Pill tone="warn">{openQuestions} {t("सवाल बाकी")}</Pill>
+                ) : (
+                  <StatusPill status="draft" />
+                )}
+              </span>
+            </div>
+            {lines.length > 0 && (
+              <Button
+                variant="danger"
+                size="sm"
+                className="shrink-0"
+                disabled={busy}
+                onClick={() => replaceLines(() => [])}
+              >
+                {t("सब हटाइये")}
+              </Button>
+            )}
+          </div>
+
+          {loadFailed ? (
+            <p className="px-6 py-10 text-center font-medium text-danger">
+              {t("Order नहीं खुला। Network देखिये और page दोबारा खोलिये।")}
+            </p>
+          ) : !order ? (
+            <div className="space-y-3 px-4 py-5 lg:px-6">
+              <Skeleton className="h-14" />
+              <Skeleton className="h-14" />
+              <Skeleton className="h-14" />
+            </div>
+          ) : lines.length === 0 ? (
+            <EmptyState
+              icon={<MicIcon size={26} />}
+              title={t("Order अभी खाली है")}
+              body={t("Mic दबाइये और जैसे रोज़ बोलते हैं वैसे बोलिये। कुछ समझ न आए तो app पूछ लेगा।")}
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  {EXAMPLES.slice(0, 3).map((example) => (
+                    <span
+                      key={example.say}
+                      className="rounded-full border border-line bg-surface-2 px-3.5 py-1.5 text-sm text-ink-2"
+                    >
+                      “{example.say}”
+                    </span>
+                  ))}
+                </div>
+              }
+            />
+          ) : (
+            <ol aria-live="polite">
+              {lines.map((line, index) => (
+                <LineRow
+                  key={`${index}-${line.raw_phrase}-${line.catalogue_item_id}`}
+                  line={line}
+                  index={index}
+                  busy={busy}
+                  onOption={(optionIndex) => chooseOption(index, optionIndex)}
+                  onQuantity={(quantity) => setQuantity(index, quantity)}
+                  onRemove={() => replaceLines((all) => all.filter((_, i) => i !== index))}
+                />
+              ))}
+            </ol>
+          )}
+
+          {lines.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line bg-surface-2 px-4 py-4 lg:px-6">
+              <div>
+                <p className="text-sm text-ink-2">{t("{n} items · MRP पर अंदाज़ा", { n: lines.length })}</p>
+                <p className="text-[26px] font-bold leading-tight tabular-nums tracking-tight">
+                  {rupees(order?.estimated_total ?? 0)}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setNotice(null);
+                    enqueue(() => readBack());
+                  }}
+                >
+                  <SpeakerIcon size={18} />
+                  {t("सुनाइये")}
+                </Button>
+                <Button
+                  disabled={!canFinish}
+                  onClick={() => {
+                    setNotice(null);
+                    enqueue(() => sendOrder());
+                  }}
+                >
+                  <CheckIcon size={18} />
+                  {t("भेज दीजिये")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
+
+        {/* Voice panel: a dock above the tab bar on phones, a side card on desktop. */}
+        <aside className="fixed inset-x-0 bottom-16 z-40 border-t border-line bg-surface/95 px-4 pb-11 pt-3 text-center backdrop-blur lg:sticky lg:inset-auto lg:top-9 lg:z-auto lg:rounded-2xl lg:border lg:bg-surface lg:p-6 lg:shadow-card">
+          {banner && (
+            <div
+              role="status"
+              className={`mb-3 rounded-xl px-4 py-3 text-[15px] font-semibold lg:mb-5 lg:text-base ${
+                banner.tone === "done" ? "bg-brand-soft text-brand-strong" : "bg-info-soft text-info"
+              }`}
+            >
+              {banner.text}
+              {banner.link && (
+                <Link href={banner.link.href} className="ml-2 underline underline-offset-2">
+                  {t(banner.link.label)}
+                </Link>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse items-center lg:flex-col lg:gap-5">
+            <button
+              type="button"
+              onClick={toggle}
+              disabled={!order}
+              aria-pressed={listening}
+              aria-label={listening ? t("Mic बंद कीजिये") : t("Mic चालू कीजिये")}
+              // Phones: the mic sits in the tab bar's middle slot, half above it.
+              className={`absolute -bottom-9 left-1/2 grid h-[72px] w-[72px] -translate-x-1/2 place-items-center rounded-full text-on-brand shadow-pop ring-4 ring-bg transition-transform active:scale-95 disabled:opacity-50 lg:relative lg:bottom-auto lg:left-auto lg:h-28 lg:w-28 lg:translate-x-0 lg:ring-0 ${
+                listening ? "bg-brand-strong" : "bg-brand"
+              }`}
+            >
+              {listening && (
+                <span
+                  ref={ringRef}
+                  aria-hidden
+                  className="listening-ring absolute inset-0 rounded-full border-4 border-brand"
+                />
+              )}
+              {listening ? (
+                <StopIcon size={30} className="lg:h-10 lg:w-10" />
+              ) : (
+                <MicIcon size={30} strokeWidth={2} className="lg:h-11 lg:w-11" />
+              )}
+            </button>
+
+            <div className="w-full min-w-0">
+              <Waveform
+                mode={speaking ? "playback" : listening ? "live" : "idle"}
+                getAnalyser={() => recorderRef.current?.getAnalyser() ?? null}
+                playback={playback}
+                label={
+                  speaking ? t("App की आवाज़ की waveform") : listening ? t("आपकी आवाज़ की waveform") : t("Waveform")
+                }
+                className="mb-2 h-9 lg:mb-3 lg:h-16"
+              />
+              <p
+                role="status"
+                className={`flex items-center justify-center gap-2 text-[17px] font-semibold ${status.className}`}
+              >
+                {speaking && !notice && (
+                  <span className="speaking-bars" aria-hidden>
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                )}
+                {t(status.text)}
+              </p>
+              <p className="truncate text-sm text-ink-3 lg:mt-1 lg:whitespace-normal">
+                {heard ? `“${heard}”` : t("जो बोलेंगे वह यहाँ दिखेगा")}
+              </p>
+            </div>
+          </div>
+
+          <div className="hidden lg:block">
+            <div className="mt-6 border-t border-line pt-5">
+              <p className="text-[13px] font-bold uppercase tracking-wider text-ink-3">
+                {feed.length > 0 ? t("अभी-अभी") : t("बोल के देखिये")}
+              </p>
+              {feed.length > 0 ? (
+                <ul className="mt-3 space-y-2.5">
+                  {feed.map((item) => (
+                    <li key={item.id} className="rise flex items-start gap-2.5">
+                      <span
+                        className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full ${FEED_STYLE[item.kind]}`}
+                      >
+                        {item.kind === "missed" ? (
+                          <XIcon size={13} />
+                        ) : item.kind === "asked" ? (
+                          <QuestionIcon size={14} />
+                        ) : (
+                          <CheckIcon size={13} />
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[15px] font-medium leading-snug">{t(item.text)}</span>
+                        {item.heard && (
+                          <span className="block truncate text-sm text-ink-3">“{item.heard}”</span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {EXAMPLES.map((example) => (
+                    <li key={example.say} className="flex items-baseline justify-between gap-3">
+                      <span className="text-[15px] font-medium">“{example.say}”</span>
+                      <span className="shrink-0 text-sm text-ink-3">{t(example.does)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {/* Room for the voice dock above the tab bar on phones. */}
+      <div className="h-32 lg:hidden" />
+    </>
+  );
+}

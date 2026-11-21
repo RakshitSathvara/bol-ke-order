@@ -1,0 +1,234 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Every colour in the app comes from here, so light and dark
+ * are decided once and components never carry their own dark-mode classes.
+ * The look: warm paper, ink, one green for action, amber for "needs an answer".
+ */
+:root {
+  --bg: #f5f3ee;
+  --surface: #ffffff;
+  --surface-2: #faf8f4;
+  --line: #e7e2d8;
+  --line-strong: #d3cdc0;
+
+  --ink: #1b1a16;
+  --ink-2: #57534b;
+  --ink-3: #8a857b;
+
+  --brand: #0d7556;
+  --brand-strong: #095a42;
+  --brand-soft: #e1f2ea;
+  --on-brand: #ffffff;
+
+  --warn: #a8520a;
+  --warn-soft: #fdf1d7;
+  --warn-line: #efd08e;
+
+  --danger: #b3261e;
+  --danger-soft: #fce8e6;
+
+  --info: #1f4fbf;
+  --info-soft: #e4ecff;
+
+  --shadow-card: 0 1px 2px rgb(27 26 22 / 0.04), 0 12px 28px -18px rgb(27 26 22 / 0.2);
+  --shadow-pop: 0 2px 6px rgb(27 26 22 / 0.08), 0 24px 48px -20px rgb(27 26 22 / 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121110;
+    --surface: #1b1a18;
+    --surface-2: #211f1c;
+    --line: #2f2c27;
+    --line-strong: #46423a;
+
+    --ink: #f2efe8;
+    --ink-2: #bcb7ab;
+    --ink-3: #8c877c;
+
+    --brand: #3ccf9b;
+    --brand-strong: #6fe0b6;
+    --brand-soft: #123327;
+    --on-brand: #062219;
+
+    --warn: #f3b550;
+    --warn-soft: #35270c;
+    --warn-line: #5c4414;
+
+    --danger: #ff8a80;
+    --danger-soft: #3a1614;
+
+    --info: #8fb0ff;
+    --info-soft: #17233f;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 28px -18px rgb(0 0 0 / 0.6);
+    --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.4), 0 24px 48px -20px rgb(0 0 0 / 0.7);
+  }
+}
+
+/*
+ * The distributor's site uses the same system with its own accent, so the two
+ * sites are never mistaken for each other.
+ */
+.portal-distributor {
+  --brand: #3142b8;
+  --brand-strong: #232f8c;
+  --brand-soft: #e8ebff;
+  --on-brand: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .portal-distributor {
+    --brand: #98a5ff;
+    --brand-strong: #bcc5ff;
+    --brand-soft: #1c2152;
+    --on-brand: #0b0f33;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+
+  /* Hind is drawn for interfaces in both Devanagari and Latin. */
+  --font-sans: var(--font-app), system-ui, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--brand-soft);
+}
+
+/* Rows and cards arriving on screen. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 220ms ease-out both;
+}
+
+/* Placeholder while data loads. */
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.skeleton {
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--line) 25%, var(--surface-2) 50%, var(--line) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* Ring around the mic; --level (0 to 1) is set from the input level. */
+.listening-ring {
+  --level: 0;
+  transform: scale(calc(1.12 + var(--level) * 0.45));
+  opacity: calc(0.35 + var(--level) * 0.65);
+  transition: transform 80ms linear, opacity 80ms linear;
+}
+
+/* Three bars that move while the app is speaking. */
+@keyframes bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.speaking-bars span {
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  margin-inline: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: center;
+  animation: bar 900ms ease-in-out infinite;
+}
+.speaking-bars span:nth-child(2) {
+  animation-delay: 150ms;
+}
+.speaking-bars span:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .skeleton,
+  .speaking-bars span {
+    animation: none;
+  }
+  .listening-ring {
+    transform: scale(1.15);
+    transition: none;
+  }
+}
+
+/* Printing an order: the page without the app around it. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+  .print-plain {
+    position: static !important;
+    border-color: #bbb !important;
+    box-shadow: none !important;
+  }
+}

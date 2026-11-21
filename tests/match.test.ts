@@ -1,0 +1,85 @@
+import fs from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { catalogueIdForCode } from "@/domain/catalogueId.mjs";
+import { UNITS } from "@/domain/schema";
+import { buildCandidates } from "@/lib/match/matcher";
+import { MAX_PHRASES, splitPhrases } from "@/lib/match/phrases";
+
+describe("splitPhrases", () => {
+  it.each([
+    ["Parle-G छोटा 2 carton, Surf Excel 1 kg 12 piece, Amul butter खतम", ["parle-g छोटा", "surf excel 1 kg", "amul butter"]],
+    ["Hello, मुझे 2 Parle-G का छोटा packet चाहिए और 1 बड़ा packet।", ["parle-g छोटा", "parle-g बड़ा"]],
+    ["Frooti छोटा 2 carton और बड़ा 1 carton", ["frooti छोटा", "frooti बड़ा"]],
+    ["Red Label चाय 250 gram 10 packet और 500 gram 5 packet", ["red label चाय 250 g", "red label चाय 500 g"]],
+    ["Red Label चाय 250 gram 10 packet", ["red label चाय 250 g"]],
+    ["Fortune तेल 1 litre 10 piece और Aashirvaad आटा 5 kg 4 packet", ["fortune तेल 1 litre", "aashirvaad आटा 5 kg"]],
+    ["Maggi 2 पेटी और Kurkure 1 पेटी", ["maggi", "kurkure"]],
+    ["Lux साबुन 3 दर्जन", ["lux साबुन"]],
+    ["Nirma दो carton", ["nirma"]],
+    ["Parle-G 10", ["parle-g"]],
+    ["चीनी 50 kg", ["चीनी 50 kg"]],
+    ["Colgate 10 piece, नहीं नहीं 20 piece", ["colgate"]],
+    ["Thums Up 2 Ltr 1 carton", ["thums up 2 litre"]],
+  ])("%s", (transcript, expected) => {
+    expect(splitPhrases(transcript)).toEqual(expected);
+  });
+
+  it("returns nothing for filler, bare numbers or a pack with no product", () => {
+    expect(splitPhrases("हाँ बस इतना ही")).toEqual([]);
+    expect(splitPhrases("Hello, आज का order लिखो")).toEqual([]);
+    expect(splitPhrases("1 kg 12 piece")).toEqual([]);
+    expect(splitPhrases("")).toEqual([]);
+  });
+
+  it("drops repeats and caps the number of phrases", () => {
+    expect(splitPhrases("Maggi 2 carton, Maggi 3 carton")).toEqual(["maggi"]);
+    const many = Array.from({ length: 30 }, (_, i) => `item${String.fromCharCode(97 + i)} 1 carton`).join(", ");
+    expect(splitPhrases(many)).toHaveLength(MAX_PHRASES);
+  });
+});
+
+describe("buildCandidates", () => {
+  it("looks up each phrase and collects every offered id", async () => {
+    const match = vi.fn(async (phrase: string) =>
+      phrase === "maggi"
+        ? [
+            { catalogue_item_id: "a", label: "Maggi 70 g", score: 1 },
+            { catalogue_item_id: "b", label: "Maggi 280 g", score: 1 },
+          ]
+        : [],
+    );
+    const result = await buildCandidates("Maggi 2 carton और Xyzzy 1 carton", match);
+    expect(match.mock.calls.map(([phrase]) => phrase)).toEqual(["maggi", "xyzzy"]);
+    expect(Object.keys(result.candidates)).toEqual(["maggi"]);
+    expect([...result.candidateIds]).toEqual(["a", "b"]);
+  });
+});
+
+describe("catalogue", () => {
+  const [header, ...rows] = fs
+    .readFileSync("domain/catalogue.csv", "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => line.split(","));
+
+  it("has the expected columns and about 200 valid rows", () => {
+    expect(header).toEqual(["code", "brand", "name", "variant", "pack_size", "unit", "mrp", "case_size", "aliases"]);
+    expect(rows.length).toBeGreaterThanOrEqual(200);
+    expect(new Set(rows.map((row) => row[0])).size).toBe(rows.length);
+    for (const row of rows) {
+      expect(row).toHaveLength(header.length);
+      expect(row[0]).toMatch(/^BKO-\d{4}$/);
+      expect(row[2]).not.toBe("");
+      expect(UNITS).toContain(row[5]);
+      expect(Number(row[6])).toBeGreaterThan(0);
+      expect(row[8]).not.toBe("");
+    }
+  });
+
+  it("derives a stable, valid id from each code", () => {
+    const id = catalogueIdForCode("BKO-0001");
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(catalogueIdForCode("BKO-0001")).toBe(id);
+    expect(catalogueIdForCode("BKO-0002")).not.toBe(id);
+  });
+});

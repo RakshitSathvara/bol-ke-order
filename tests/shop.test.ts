@@ -1,0 +1,192 @@
+import { describe, expect, it } from "vitest";
+import { relativeDay, rupees, seconds, whenText } from "@/lib/client/format";
+import { SLOW_MS, speedStats } from "@/lib/shop/stats";
+import {
+  checkAlias,
+  checkDistributorPatch,
+  checkItem,
+  checkNewShop,
+  checkNote,
+  checkShopPatch,
+} from "@/lib/shop/validate";
+
+describe("checkShopPatch", () => {
+  it("accepts and tidies what a shop may change", () => {
+    expect(checkShopPatch({ shop_name: "  Ramesh Kirana Store ", owner_phone: "98765 43210" })).toEqual({
+      ok: true,
+      value: { name: "Ramesh Kirana Store", owner_phone: "9876543210" },
+    });
+  });
+
+  it("lets the owner's phone be cleared", () => {
+    expect(checkShopPatch({ owner_phone: "" })).toEqual({ ok: true, value: { owner_phone: null } });
+  });
+
+  it("ignores the distributor's fields: a shop cannot change those", () => {
+    expect(checkShopPatch({ whatsapp_number: "+919876543210" })).toEqual({ ok: false, field: "body" });
+  });
+
+  it.each([
+    [{ shop_name: "" }, "shop_name"],
+    [{ shop_name: "x".repeat(81) }, "shop_name"],
+    [{ owner_phone: "12ab" }, "owner_phone"],
+    [null, "body"],
+  ])("rejects %o", (input, field) => {
+    expect(checkShopPatch(input)).toEqual({ ok: false, field });
+  });
+});
+
+describe("checkDistributorPatch", () => {
+  it("accepts a name and a WhatsApp number with its country code", () => {
+    expect(checkDistributorPatch({ name: "Gupta Traders", whatsapp_number: "+91 98765-43210" })).toEqual({
+      ok: true,
+      value: { name: "Gupta Traders", whatsapp_number: "+919876543210" },
+    });
+  });
+
+  it.each([
+    [{ name: 5 }, "name"],
+    [{ whatsapp_number: "9876543210" }, "whatsapp_number"], // no country code
+    [{ whatsapp_number: "+91" }, "whatsapp_number"],
+    [{ whatsapp_number: "+0123456789" }, "whatsapp_number"],
+    [{}, "body"],
+  ])("rejects %o", (input, field) => {
+    expect(checkDistributorPatch(input)).toEqual({ ok: false, field });
+  });
+});
+
+describe("checkItem", () => {
+  it("accepts a new item and tidies it", () => {
+    expect(
+      checkItem(
+        { name: " Tata Salt ", unit: "packet", mrp: 28.456, pack_size: "1 kg", brand: "", case_size: 50 },
+        true,
+      ),
+    ).toEqual({
+      ok: true,
+      value: { name: "Tata Salt", unit: "packet", mrp: 28.46, pack_size: "1 kg", brand: null, case_size: 50 },
+    });
+  });
+
+  it("needs a name, a unit and a price to create an item", () => {
+    expect(checkItem({ unit: "piece", mrp: 10 }, true)).toEqual({ ok: false, field: "name" });
+    expect(checkItem({ name: "X", mrp: 10 }, true)).toEqual({ ok: false, field: "unit" });
+    expect(checkItem({ name: "X", unit: "piece" }, true)).toEqual({ ok: false, field: "mrp" });
+  });
+
+  it("lets an edit change just one thing", () => {
+    expect(checkItem({ mrp: 30 }, false)).toEqual({ ok: true, value: { mrp: 30 } });
+    expect(checkItem({ case_size: null }, false)).toEqual({ ok: true, value: { case_size: null } });
+  });
+
+  it.each([
+    [{ mrp: 0 }, "mrp"],
+    [{ mrp: -5 }, "mrp"],
+    [{ mrp: "28" }, "mrp"],
+    [{ mrp: 1_000_000 }, "mrp"],
+    [{ case_size: 0 }, "case_size"],
+    [{ case_size: 2.5 }, "case_size"],
+    [{ unit: "truckload" }, "unit"],
+    [{ name: "" }, "name"],
+    [{ brand: "x".repeat(61) }, "brand"],
+    [{}, "body"],
+  ])("rejects the edit %o", (input, field) => {
+    expect(checkItem(input, false)).toEqual({ ok: false, field });
+  });
+});
+
+describe("checkNewShop and checkNote", () => {
+  it("accepts a shop with or without a phone", () => {
+    expect(checkNewShop({ shop_name: "Sharma General Store", owner_phone: "9876543210" })).toEqual({
+      ok: true,
+      value: { name: "Sharma General Store", owner_phone: "9876543210" },
+    });
+    expect(checkNewShop({ shop_name: "Sharma General Store" })).toEqual({
+      ok: true,
+      value: { name: "Sharma General Store", owner_phone: null },
+    });
+    expect(checkNewShop({ shop_name: "" })).toEqual({ ok: false, field: "shop_name" });
+    expect(checkNewShop({ shop_name: "S", owner_phone: "abc" })).toEqual({ ok: false, field: "owner_phone" });
+  });
+
+  it("treats an empty note as no note and rejects one that is too long", () => {
+    expect(checkNote("")).toBeNull();
+    expect(checkNote(undefined)).toBeNull();
+    expect(checkNote(" Delivery tomorrow ")).toBe("Delivery tomorrow");
+    expect(checkNote("x".repeat(301))).toBeUndefined();
+    expect(checkNote(42)).toBeUndefined();
+  });
+});
+
+describe("checkAlias", () => {
+  it("lower-cases and tidies a spoken name", () => {
+    expect(checkAlias("  Surf   छोटा ")).toBe("surf छोटा");
+  });
+
+  it("rejects one that is too short, too long or not text", () => {
+    expect(checkAlias("a")).toBeNull();
+    expect(checkAlias("x".repeat(61))).toBeNull();
+    expect(checkAlias(42)).toBeNull();
+  });
+});
+
+describe("speedStats", () => {
+  it("has nothing to say about no data", () => {
+    expect(speedStats([])).toEqual({
+      samples: 0,
+      median_stt_ms: null,
+      median_parse_ms: null,
+      median_total_ms: null,
+      p95_total_ms: null,
+      slow: 0,
+    });
+  });
+
+  it("takes medians and counts what misses the target", () => {
+    const rows = [
+      { stt_ms: 400, parse_ms: 2000 },
+      { stt_ms: 300, parse_ms: 1800 },
+      { stt_ms: 500, parse_ms: 3200 }, // 3.7 s: slow
+      { stt_ms: 350, parse_ms: null }, // a question: heard but not parsed
+    ];
+    const stats = speedStats(rows);
+    expect(stats.samples).toBe(4);
+    expect(stats.median_stt_ms).toBe(350);
+    expect(stats.median_parse_ms).toBe(2000);
+    expect(stats.median_total_ms).toBe(2400);
+    expect(stats.p95_total_ms).toBe(3700);
+    expect(stats.slow).toBe(1);
+    expect(SLOW_MS).toBe(3000);
+  });
+});
+
+describe("format", () => {
+  it("writes money the Indian way", () => {
+    expect(rupees(18400.4)).toBe("₹18,400");
+    expect(rupees(123456)).toBe("₹1,23,456");
+    expect(rupees(null)).toBe("—");
+  });
+
+  it("writes durations in seconds", () => {
+    expect(seconds(408)).toBe("0.4 s");
+    expect(seconds(2553)).toBe("2.6 s");
+    expect(seconds(null)).toBe("—");
+  });
+
+  it("describes a day relative to today", () => {
+    const now = new Date(2026, 10, 21, 14, 0);
+    expect(relativeDay(new Date(2026, 10, 21, 9, 0).toISOString(), "hi", now)).toBe("आज");
+    expect(relativeDay(new Date(2026, 10, 20, 23, 0).toISOString(), "hi", now)).toBe("कल");
+    expect(relativeDay(new Date(2026, 10, 14, 21, 45).toISOString(), "hi", now)).toBe("7 दिन पहले");
+    expect(relativeDay(new Date(2026, 10, 14, 21, 45).toISOString(), "en", now)).toBe("7 days ago");
+    expect(relativeDay(new Date(2026, 8, 1).toISOString(), "en", now)).toBe("1 Sept");
+  });
+
+  it("writes times in English for the distributor", () => {
+    const now = new Date(2026, 10, 21, 14, 0);
+    expect(whenText(new Date(2026, 10, 21, 9, 5).toISOString(), "en", now)).toBe("Today, 9:05 am");
+    expect(whenText(new Date(2026, 10, 20, 21, 45).toISOString(), "en", now)).toBe("Yesterday, 9:45 pm");
+    expect(whenText(new Date(2026, 10, 14, 21, 45).toISOString(), "en", now)).toBe("14 Nov, 9:45 pm");
+    expect(whenText(null, "en", now)).toBe("—");
+  });
+});

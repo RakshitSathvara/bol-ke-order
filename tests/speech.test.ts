@@ -1,0 +1,146 @@
+import { describe, expect, it, vi } from "vitest";
+import type { OrderView, SavedLine } from "@/domain/schema";
+import { TTS_MODEL, TTS_SPEAKER, isConfirmPhrase, isDonePhrase } from "@/domain/speech";
+import { SpeakError, sarvamSpeaker } from "@/lib/adapters/speak";
+import { summariseOrder } from "@/lib/orders/summary";
+
+describe("isDonePhrase", () => {
+  it.each(["बस", "बस।", "हो गया", "बस इतना ही", "हाँ बस", "और कुछ नहीं", "Bas", "ho gaya", "That's all."])(
+    "%s means the order is finished",
+    (said) => {
+      expect(isDonePhrase(said)).toBe(true);
+    },
+  );
+
+  it.each([
+    "Maggi 2 carton",
+    "बस्ता 2 piece",
+    "Surf Excel 1 kg 12 piece और बस इतना ही चाहिए आज के लिए",
+    "Matic",
+    "26",
+    "",
+  ])("%s is not a finish phrase", (said) => {
+    expect(isDonePhrase(said)).toBe(false);
+  });
+});
+
+describe("isConfirmPhrase", () => {
+  it.each(["हाँ", "हाँ।", "जी हाँ", "ठीक है", "कर दो", "Confirm कर दो", "भेज दो", "haan", "Yes", "हाँ कर दो"])(
+    "%s confirms",
+    (said) => {
+      expect(isConfirmPhrase(said)).toBe(true);
+    },
+  );
+
+  it.each(["नहीं", "हाँ नहीं रुको", "मत भेजो", "Maggi 2 carton", "हाँ और Maggi 2 carton भी जोड़ दो", "बस", ""])(
+    "%s does not",
+    (said) => {
+      expect(isConfirmPhrase(said)).toBe(false);
+    },
+  );
+});
+
+const line = (overrides: Partial<SavedLine> = {}): SavedLine => ({
+  raw_phrase: "Parle-G छोटा 2 carton",
+  brand: "Parle",
+  item: "Parle-G",
+  variant: null,
+  pack_size: "small",
+  quantity: 2,
+  unit: "carton",
+  catalogue_item_id: "sku",
+  confidence: 0.9,
+  clarification: null,
+  resolved_by: "auto",
+  delta_vs_last: "same",
+  label: "Parle-G 65 g",
+  line_total: 1440,
+  ...overrides,
+});
+const order = (lines: SavedLine[], estimated_total: number | null): Pick<OrderView, "lines" | "estimated_total"> => ({ lines, estimated_total });
+
+describe("summariseOrder", () => {
+  it("states the count, the new items and the total from the saved rows", () => {
+    const lines = [...Array.from({ length: 9 }, () => line()), ...Array.from({ length: 3 }, () => line({ delta_vs_last: "new" }))];
+    expect(summariseOrder(order(lines, 18400.4))).toEqual({
+      ok: true,
+      summary_hi: "12 items, 3 नए, कुल लगभग ₹18,400. भेज दूं?",
+      speech_text: "12 items, 3 नए, कुल लगभग 18400 रुपये। भेज दूं?",
+    });
+  });
+
+  it("leaves out the new count when nothing or everything is new", () => {
+    const none = summariseOrder(order([line(), line()], 2880));
+    expect(none.ok && none.summary_hi).toBe("2 items, कुल लगभग ₹2,880. भेज दूं?");
+    const all = summariseOrder(order([line({ delta_vs_last: "new" })], 1440));
+    expect(all.ok && all.summary_hi).toBe("1 item, कुल लगभग ₹1,440. भेज दूं?");
+  });
+
+  it("always ends by asking to send", () => {
+    const result = summariseOrder(order([line()], 1440));
+    expect(result.ok && result.summary_hi.endsWith("भेज दूं?")).toBe(true);
+    expect(result.ok && result.summary_hi.length).toBeLessThan(160);
+  });
+
+  it("refuses an empty order or one with a question still open", () => {
+    expect(summariseOrder(order([], 0))).toEqual({ ok: false, reason: "empty" });
+    const open = line({ quantity: null, clarification: { question_hi: "कितने?", options: [] } });
+    expect(summariseOrder(order([line(), open], 1440))).toEqual({ ok: false, reason: "open_questions" });
+  });
+});
+
+describe("sarvamSpeaker", () => {
+  const speaker = (fetchImpl: typeof fetch, timeoutMs?: number) =>
+    sarvamSpeaker({ apiKey: "test-key", model: TTS_MODEL, speaker: TTS_SPEAKER, fetchImpl, timeoutMs });
+  const respondWith = (status: number, body: unknown = {}) =>
+    vi.fn<typeof fetch>(async () => Response.json(body, { status }));
+
+  it("sends the documented request and decodes the audio", async () => {
+    const fetchImpl = respondWith(200, { request_id: "r1", audios: [Buffer.from([1, 2, 3]).toString("base64")] });
+    const result = await speaker(fetchImpl).speak({ text: "Amul butter कितने piece?" });
+    expect([...result.audio]).toEqual([1, 2, 3]);
+    expect(result.mimeType).toBe("audio/mpeg");
+
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe("https://api.sarvam.ai/text-to-speech");
+    expect(new Headers(init?.headers).get("api-subscription-key")).toBe("test-key");
+    expect(JSON.parse(init?.body as string)).toEqual({
+      text: "Amul butter कितने piece?",
+      language_code: "hi-IN",
+      model: "bulbul:v4-flash",
+      speaker: TTS_SPEAKER,
+      output_audio_codec: "mp3",
+      speech_sample_rate: 22050,
+      enable_preprocessing: true,
+    });
+  });
+
+  it.each([
+    [402, "credit"],
+    [403, "key"],
+    [400, "text"],
+    [422, "text"],
+    [429, "rate_limit"],
+    [500, "vendor"],
+  ] as const)("maps HTTP %i to %s", async (status, code) => {
+    const error = await speaker(respondWith(status, { error: { message: "why" } }))
+      .speak({ text: "x" })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(SpeakError);
+    expect(error).toMatchObject({ code, status, detail: "why" });
+  });
+
+  it("treats a response with no audio as a vendor error", async () => {
+    await expect(speaker(respondWith(200, { audios: [] })).speak({ text: "x" })).rejects.toMatchObject({ code: "vendor" });
+  });
+
+  it("reports a timeout", async () => {
+    const hang = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+    await expect(speaker(hang, 10).speak({ text: "x" })).rejects.toMatchObject({ code: "timeout" });
+  });
+});

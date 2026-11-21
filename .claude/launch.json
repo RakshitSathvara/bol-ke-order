@@ -1,0 +1,30 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "local-check",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "SARVAM_API_KEY=placeholder",
+        "SUPABASE_URL=http://127.0.0.1:54321",
+        "SUPABASE_SECRET_KEY=placeholder",
+        "SESSION_SECRET=local-check-session-secret-0000000000",
+        "npx",
+        "next",
+        "start",
+        "-p",
+        "3210"
+      ],
+      "port": 3210
+    }
+  ]
+}

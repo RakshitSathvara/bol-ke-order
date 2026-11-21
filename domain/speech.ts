@@ -1,0 +1,60 @@
+/**
+ * How the app speaks and what it listens for besides order lines.
+ * Kirana-specific wording lives here, with the prompts.
+ */
+
+/** Sarvam text-to-speech model. Checked against Sarvam's API reference on 21 Nov 2026. */
+export const TTS_MODEL = "bulbul:v4-flash";
+
+/**
+ * One English-Hindi voice for the whole app. Choose by ear, then change this
+ * one line. Other English-Hindi personas on bulbul:v4-flash: shubh_enhi_ads
+ * (the model's default), shubh_enhi_banking, ishita_enhi_customer,
+ * ishita_enhi_companion, simran_enhi_customer, simran_enhi_companion,
+ * shalini_enhi_customer, sunny_enhi_customer.
+ */
+export const TTS_SPEAKER = "shubh_enhi_companion";
+
+/** Short text keeps speech fast; Sarvam's own limit is 2,500. */
+export const MAX_SPEECH_CHARS = 500;
+
+/** Said when the shopkeeper has finished listing: the app reads the summary back. */
+const DONE_PHRASES = [
+  "बस", "हो गया", "इतना ही", "और कुछ नहीं", "खत्म", "order पूरा",
+  "bas", "ho gaya", "itna hi", "aur kuch nahin", "done", "that's all", "thats all",
+];
+
+const normalise = (text: string) =>
+  text.toLowerCase().replace(/[.,!?।]/g, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * True for a short utterance that only says "that's all". Matched in code:
+ * the model never decides when an order is finished.
+ */
+export function isDonePhrase(transcript: string): boolean {
+  const said = normalise(transcript);
+  if (said === "" || said.split(" ").length > 5) return false;
+  return DONE_PHRASES.some(
+    (phrase) => said === phrase || said.startsWith(`${phrase} `) || said.endsWith(` ${phrase}`) || said.includes(` ${phrase} `),
+  );
+}
+
+/**
+ * Said after the readback to close the order. Matched in code against this
+ * short list; the model never decides that an order is finished.
+ */
+const CONFIRM_PHRASES = [
+  "हाँ", "हां", "जी", "जी हाँ", "हाँ जी", "ठीक है", "कर दो", "कर दीजिये", "कर दीजिए",
+  "confirm", "confirm कर दो", "भेज दो", "भेज दीजिये", "भेज दीजिए",
+  "haan", "yes", "ok", "okay", "theek hai", "kar do", "bhej do",
+];
+const REFUSALS = /(नहीं|मत|रुक|nahin|nahi|mat|ruk|wait|\bno\b)/i;
+
+/** True for a short "yes, go ahead". Any hint of "no" makes it false. */
+export function isConfirmPhrase(transcript: string): boolean {
+  const said = normalise(transcript);
+  if (said === "" || said.split(" ").length > 4 || REFUSALS.test(said)) return false;
+  return CONFIRM_PHRASES.some(
+    (phrase) => said === phrase || said.startsWith(`${phrase} `) || said.endsWith(` ${phrase}`),
+  );
+}
