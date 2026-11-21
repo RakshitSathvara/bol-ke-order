@@ -125,9 +125,14 @@ The microphone needs HTTPS or `localhost`, so testing on a phone means deploying
 
 ### Deploying to Vercel
 
+The Vercel project is connected to this GitHub repository, so every push to
+`main` deploys to production on its own. No other branch is built: the `git`
+block in `vercel.json` turns those builds off, because the keys below are set
+for Production only and a build without them fails.
+
 ```bash
-npm run vercel:setup          # once: sign in, create the project, copy the keys from .env.local
-npx vercel@66 deploy --prod   # every time you want the live site updated
+npm run vercel:setup          # once, and again after a key changes: copies the keys from .env.local
+npx vercel@66 deploy --prod   # deploy by hand from this folder, without pushing
 ```
 
 `vercel:setup` copies the vendor keys to the project's Production environment and
