@@ -135,6 +135,14 @@ npm run vercel:setup          # once, and again after a key changes: copies the 
 npx vercel@66 deploy --prod   # deploy by hand from this folder, without pushing
 ```
 
+Vercel only builds a commit whose author is the GitHub account that owns the
+Vercel project (`RakshitSathvara`); a commit made with any other email shows up
+there as "Blocked". This clone is set to commit as that account. On a new clone:
+
+```bash
+git config user.email "6728581+RakshitSathvara@users.noreply.github.com"
+```
+
 `vercel:setup` copies the vendor keys to the project's Production environment and
 gives production its own `SESSION_SECRET`. It does not copy the `SEED_*` demo
 passwords. Run it again after changing a key. `npm run vercel:setup -- --check`
