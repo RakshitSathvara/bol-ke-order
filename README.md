@@ -2,6 +2,8 @@
 
 A kirana owner speaks a stock-take in Hinglish; the app turns it into a purchase order for the distributor. The Build Spec and Project Plan (`.docx`) in this folder describe the original hackathon scope; this README describes what is built, which now goes beyond them (real logins and a distributor site).
 
+New to the code? Read [Architecture](#architecture) first: how it is built, why, and what must change before it goes live.
+
 ## What works today
 
 Two sites in one app, each with its own sign-in, its own pages and its own look.
@@ -86,6 +88,82 @@ Distributor, under `/api/distributor` (needs a distributor session; limited to t
 - `GET catalogue`, `POST catalogue`, `PATCH catalogue/:id`
 - `GET shops`, `POST shops` (adds a shop and its login), `POST shops/:id/password`
 - `GET profile`, `PATCH profile`, `POST account/password`
+
+## Architecture
+
+Bol ke Order is one Next.js application and one Postgres database. The same deployment serves both sites and their API. Three outside services do the specialised work: Sarvam turns speech into text and text into speech, Claude turns a transcript into order lines, and Supabase holds the data and the audio.
+
+```mermaid
+flowchart LR
+  subgraph device["Phone or laptop (browser)"]
+    store["Store site<br/>microphone, order screen"]
+    dist["Distributor site<br/>inbox, catalogue, shops"]
+  end
+  subgraph app["One Next.js app on Vercel, Mumbai"]
+    gate["proxy.ts<br/>sign-in gate"]
+    api["API routes<br/>app/api"]
+  end
+  store --> gate
+  dist --> gate
+  gate --> api
+  api --> db[("Supabase Postgres<br/>orders, catalogue, accounts")]
+  api --> files[("Supabase Storage<br/>voice clips, cached speech")]
+  api --> sarvam["Sarvam<br/>speech to text, text to speech"]
+  api --> claude["Claude<br/>transcript to order lines"]
+```
+
+| Part | Where | What it does |
+|---|---|---|
+| Browser | `app/store`, `app/distributor`, `lib/client` | Draws the screens, records the voice and cuts it into clips, plays the app's speech. Holds no keys and never talks to the database or a vendor. |
+| Gate | `proxy.ts` | Checks the session cookie on every page and API call, and which site it is for. |
+| API | `app/api` | Every read and write. Each route takes the shop or distributor from the session. |
+| Domain | `domain/` | What is specific to kirana ordering: the order shape, the instructions to the model, the fixed spoken phrases, the catalogue. |
+| Adapters | `lib/adapters` | One file per vendor job: `transcribe` and `speak` (Sarvam), `parseOrder` (Claude), `sendPO` (WhatsApp, a stub). |
+| Database | `supabase/migrations` | Postgres in Mumbai. Two functions matter most: `match_catalogue` finds catalogue candidates for a spoken phrase, and `replace_order_lines` saves an order's lines in one transaction. |
+| Storage | Supabase Storage | Voice clips, and the app's spoken sentences cached by a hash of their text. |
+
+The folder-by-folder map and the rules every route follows are at the end of this file: [Layout](#layout) and [Rules that hold everywhere](#rules-that-hold-everywhere).
+
+### What happens when the shopkeeper speaks
+
+1. **Record.** One tap opens the microphone. The browser sends a clip each time the speaker pauses for 1.2 seconds (`lib/client/utteranceRecorder.ts`).
+2. **Hear.** `POST /api/store/stt` passes the clip to Sarvam (`saaras:v4`, code-mixed Hindi and English), stores the clip and the transcript, and returns the transcript. A failed upload is retried once.
+3. **Fixed phrases first.** Code, not a model, handles words with a fixed meaning: "बस" reads the order back, "हाँ, भेज दो" straight after the readback sends it, and a price or carton question is answered from the catalogue (`domain/speech.ts`, `lib/orders/price.ts`). If a question is open, the words are tried as its answer.
+4. **Understand.** Anything else goes to `POST /api/store/parse`. The server cuts the transcript into product phrases, fetches up to five catalogue candidates for each from Postgres, and asks Claude for order lines and questions in a fixed shape. Code then checks every value (`lib/parse/validate.ts`): a catalogue item must be one of the candidates offered, and anything doubtful becomes a question to the shopkeeper.
+5. **Save.** The browser merges the lines into the draft, including corrections such as "5 नहीं 8", and saves them with `PUT /api/store/orders/:id/lines`. The server re-checks and re-totals them and replaces the lines in one transaction.
+6. **Ask.** A line the app is unsure of carries a question, shown on screen and spoken (`POST /api/store/tts`, Sarvam `bulbul:v4-flash`). The answer comes by voice or tap, and teaches the app that shop's word for the item.
+7. **Send.** The order moves to `sent` and appears in the distributor's inbox, which re-checks every 15 seconds. Accept, dispatch and deliver are each a conditional update.
+
+Each utterance records how long hearing and understanding took, shown on the store's Activity screen. The target is a line on screen within 3 seconds of speaking.
+
+### Why it is built this way
+
+The product sets the terms. The user is a shopkeeper on a phone, on patchy mobile data, speaking Hindi and English mixed, with customers waiting. A wrong pack or quantity costs real money. Every shop has its own names for products. Speech and language vendors change quickly in price and quality. The team is small.
+
+- **One application, one database.** Both sites work on the same orders, so one codebase, one deploy and one transaction boundary keep them consistent. At about 11,000 lines there is nothing to gain from separate services. *Revisit when* one part needs to scale or ship on its own.
+- **Turn-based voice, not a live call.** A shopkeeper dictates a list with pauses; it is not a conversation. Each clip is an ordinary HTTPS request, which survives a weak connection, costs only for the seconds spoken and runs on serverless hosting. A real-time voice stack needs a connection held open and a server to run, for no gain here. *Revisit when* the app must interrupt or talk over the speaker.
+- **Code decides; the model only reads.** Claude does one job: turning messy spoken Hinglish into structured lines. Everything with a consequence is plain, tested code: sending, totals, prices, the readback sentence, an order's state. Model output is treated as untrusted input.
+- **Matching happens in the database, before the model.** `match_catalogue` scores items by text similarity over names and spoken aliases. It is fast, cheap and explainable, and it improves by adding words, not by rewriting prompts. The model picks among at most five candidates per phrase and cannot invent an item.
+- **Each shop teaches its own words.** A word a shop adds, or teaches by answering a question, counts only for that shop and outranks the shared names.
+- **When unsure, ask.** Below 0.6 confidence the model must ask instead of guessing, and a line under 0.85 is accepted but flagged on screen. A question costs seconds; a wrong delivery costs a trip.
+- **Vendors behind adapters.** Each vendor job is one file with a small interface, so a replacement or a test double is a one-file change.
+- **Measured, not assumed.** Timings are stored per utterance, and a set of 30 phrases (`npm run eval`) decides every change to the prompt or the model.
+
+Considered and not chosen: separate services for the two sites, a real-time voice agent, a model that takes actions itself, and letting the browser read the database directly.
+
+### Before going live
+
+The shape above is the one to keep. The parts below were built to demo standard and should change before real shops depend on the app, in this order. Reviewed on 22 Nov 2026.
+
+1. **Run it like production.** The live site and every developer's laptop share one database today. Give production its own, with backups, and apply `supabase/migrations` through CI instead of by hand. Move to a paid hosting plan (Vercel's free plan is for non-commercial use) and add error alerts. Add per-shop limits on the speech and Claude routes, which have none, and decide how long voice clips are kept: each transcribed clip is stored today, with no expiry.
+2. **One call per utterance, handled by the server.** Today the phone makes three calls in a row (`stt`, `parse`, then saving the lines) and merges the order itself (`applyParsed` runs in the browser). Each call adds delay and a place to fail halfway on a poor connection. One server call would be faster and would make the server the only authority on what an order contains.
+3. **Sign in with a phone number and a one-time code.** Shopkeepers lose passwords, and the distributor has to reset each one. Sessions also cannot be ended: the cookie is valid for 7 days wherever it is, and changing a password does not sign other devices out.
+4. **Enforce who-sees-what in the database.** Row-level security is switched on with no policies, and the server uses the secret key, which bypasses it. The only thing keeping one shop out of another's orders is each route's own filter (`storeScope`, `distributorScope`).
+
+Two product decisions also shape the design:
+
+- **One distributor per shop.** `shops.distributor_id` ties a shop to exactly one distributor. That fits a product sold to distributors as their own ordering app, and does not fit a shop that orders from several. It is the hardest thing to change later, so decide it first.
+- **The distributor must have the page open.** New orders show up only because the inbox re-checks every 15 seconds. A live product has to push them out, by WhatsApp or a notification; `lib/adapters/sendPO.ts` is still a stub.
 
 ## Setup
 
