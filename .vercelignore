@@ -11,3 +11,4 @@ PLAN-*.md
 /coverage
 *.tsbuildinfo
 next-env.d.ts
+.husky/_

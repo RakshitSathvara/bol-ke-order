@@ -1,0 +1,32 @@
+# Before every push: the three checks CI runs. A push to main goes straight to
+# the live site, and CI only reports after the fact, so this is the one place a
+# broken change can still be stopped.
+
+# A push that only deletes branches, or sends nothing, has nothing to check.
+sending=0
+while read -r local_ref _rest; do
+  [ "$local_ref" = "(delete)" ] || sending=1
+done
+[ "$sending" = 1 ] || exit 0
+
+check() {
+  label=$1
+  shift
+  if output=$("$@" 2>&1); then
+    echo "  ✓ $label"
+  else
+    echo "  ✗ $label"
+    echo
+    echo "$output"
+    echo
+    echo "Push stopped: $label failed, so nothing was sent."
+    echo "Fix it and push again. If typecheck names a route file that no longer"
+    echo "exists, delete .next/dev/types and try again."
+    exit 1
+  fi
+}
+
+echo "Before the push:"
+check "typecheck" npm run -s typecheck
+check "lint" npm run -s lint
+check "tests" npm test

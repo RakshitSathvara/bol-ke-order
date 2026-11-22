@@ -13,7 +13,8 @@
     "seed:catalogue": "node scripts/seed-catalogue.mjs",
     "seed:orders": "node scripts/seed-orders.mjs",
     "seed:accounts": "node scripts/seed-accounts.mjs",
-    "vercel:setup": "node scripts/vercel-setup.mjs"
+    "vercel:setup": "node scripts/vercel-setup.mjs",
+    "prepare": "node .husky/install.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",
@@ -31,6 +32,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "husky": "^9.1.7",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.0"

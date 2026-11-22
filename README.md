@@ -231,6 +231,10 @@ To serve the two sites on separate domains later, point both domains at this one
 
 ## Checks
 
+The rules for commits, branches and pushes are in [CONTRIBUTING.md](CONTRIBUTING.md). `main` deploys to the live site, so read them before the first push.
+
+Two git hooks, switched on by `npm install`, run by themselves: a check for secrets before each commit, and the three checks below before each push.
+
 ```bash
 npm run typecheck
 ```
