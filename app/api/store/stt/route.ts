@@ -7,6 +7,7 @@ import {
 import { storeScope, unauthorized } from "@/lib/auth/guard";
 import { AUDIO_BUCKET, db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { hearingHintsFor } from "@/lib/stt/hints";
 import { validateUpload } from "@/lib/stt/validateUpload";
 
 // A hung vendor call fails fast, far below Vercel's ceiling.
@@ -46,13 +47,13 @@ export async function POST(request: Request) {
   }
   const { audio, orderId, mimeType, extension, durationMs } = checked.upload;
 
-  // Check the order before spending vendor credit on it.
-  const order = await db()
-    .from("orders")
-    .select("id")
-    .eq("id", orderId)
-    .eq("shop_id", scope.shopId)
-    .maybeSingle();
+  // Check the order before spending vendor credit on it. What speech-to-text is
+  // told about this shop (its language, the names to listen for) loads
+  // alongside, so it adds no wait.
+  const [order, hints] = await Promise.all([
+    db().from("orders").select("id").eq("id", orderId).eq("shop_id", scope.shopId).maybeSingle(),
+    hearingHintsFor(scope),
+  ]);
   if (order.error) {
     console.error("stt: order lookup failed", order.error.code);
     return NextResponse.json({ error: "server" }, { status: 500 });
@@ -73,10 +74,11 @@ export async function POST(request: Request) {
   const startedAt = performance.now();
   let result;
   try {
-    // keyterms stay empty until the catalogue is seeded.
     result = await transcriber.transcribe({
       audio,
       filename: `utterance.${extension}`,
+      keyterms: hints.keyterms,
+      languageCode: hints.languageCode,
     });
   } catch (error) {
     const code = error instanceof TranscribeError ? error.code : "vendor";

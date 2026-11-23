@@ -2,18 +2,25 @@
  * Speech-to-text adapter. Hides Sarvam behind one function so a fallback or a
  * mock is a one-file swap.
  *
- * Request shape checked against Sarvam's REST guide on 14 Nov 2026:
+ * Request shape checked against Sarvam's REST reference on 14 and 23 Nov 2026:
  * POST https://api.sarvam.ai/speech-to-text, multipart/form-data,
- * header "api-subscription-key", fields model, mode, file, and keyterms as a
- * JSON-encoded array (saaras:v4 only, at most 50 terms).
+ * header "api-subscription-key", fields model, mode, file, language_code
+ * (optional), and keyterms as a JSON-encoded array (saaras:v4 only, at most
+ * 50 terms of at most 64 characters each).
  */
 
 export type TranscribeInput = {
   audio: Blob;
   /** File name sent to the vendor; the extension should match the audio type. */
   filename: string;
-  /** Up to 50 brand and product tokens to bias recognition towards. */
+  /** Up to 50 brand and product names to bias recognition towards. */
   keyterms?: string[];
+  /**
+   * The language the speaker orders in, e.g. "hi-IN". Without it the vendor
+   * guesses per clip, and a short clip is sometimes written in another
+   * language's script. A code the vendor does not list is not sent.
+   */
+  languageCode?: string | null;
 };
 
 export type TranscribeResult = {
@@ -49,6 +56,12 @@ export interface Transcriber {
 
 const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
 const MAX_KEYTERMS = 50;
+const MAX_KEYTERM_LENGTH = 64;
+/** The language codes the reference lists. "unknown" (guess) is the same as sending none. */
+const LANGUAGES = new Set([
+  "hi-IN", "bn-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN", "en-IN", "gu-IN", "as-IN",
+  "ur-IN", "ne-IN", "kok-IN", "ks-IN", "sd-IN", "sa-IN", "sat-IN", "mni-IN", "brx-IN", "mai-IN", "doi-IN",
+]);
 
 function codeForStatus(status: number): TranscribeErrorCode {
   if (status === 402) return "credit";
@@ -66,15 +79,18 @@ export function sarvamTranscriber(options: {
   const { apiKey, fetchImpl = fetch, timeoutMs = 20_000 } = options;
 
   return {
-    async transcribe({ audio, filename, keyterms }) {
+    async transcribe({ audio, filename, keyterms, languageCode }) {
       const form = new FormData();
       form.set("model", "saaras:v4");
       // codemix keeps brand names in Latin script and Hindi in Devanagari.
       form.set("mode", "codemix");
-      // No language_code: the model auto-detects and returns language_probability.
-      if (keyterms?.length) {
-        form.set("keyterms", JSON.stringify(keyterms.slice(0, MAX_KEYTERMS)));
-      }
+      // With a language the transcript is written in that language's script.
+      // Without one the model guesses, and returns language_probability.
+      if (languageCode && LANGUAGES.has(languageCode)) form.set("language_code", languageCode);
+      const terms = (keyterms ?? [])
+        .filter((term) => term.length > 0 && term.length <= MAX_KEYTERM_LENGTH)
+        .slice(0, MAX_KEYTERMS);
+      if (terms.length > 0) form.set("keyterms", JSON.stringify(terms));
       // Sarvam matches the part's content type exactly: "audio/webm" is accepted
       // but the browser's "audio/webm;codecs=opus" is rejected with a 400.
       const bareType = audio.type.split(";")[0].trim().toLowerCase();

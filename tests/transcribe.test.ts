@@ -76,6 +76,31 @@ describe("sarvamTranscriber", () => {
     expect(sent).toHaveLength(50);
   });
 
+  it("drops a hint the vendor would reject for its length", async () => {
+    const fetchImpl = respondWith(200, success);
+    await sarvamTranscriber({ apiKey: "k", fetchImpl }).transcribe({
+      ...input,
+      keyterms: ["Parle-G", "x".repeat(65), "", "Surf Excel"],
+    });
+    const sent = JSON.parse((fetchImpl.mock.calls[0][1]?.body as FormData).get("keyterms") as string);
+    expect(sent).toEqual(["Parle-G", "Surf Excel"]);
+  });
+
+  it("sends the shop's language when the vendor lists it, and guesses otherwise", async () => {
+    const sentWith = async (languageCode: string | null | undefined) => {
+      const fetchImpl = respondWith(200, success);
+      await sarvamTranscriber({ apiKey: "k", fetchImpl }).transcribe({ ...input, languageCode });
+      return (fetchImpl.mock.calls[0][1]?.body as FormData).get("language_code");
+    };
+    expect(await sentWith("hi-IN")).toBe("hi-IN");
+    expect(await sentWith("gu-IN")).toBe("gu-IN");
+    // No language, or one the vendor does not know: say nothing and let it guess.
+    expect(await sentWith(undefined)).toBeNull();
+    expect(await sentWith(null)).toBeNull();
+    expect(await sentWith("xx-XX")).toBeNull();
+    expect(await sentWith("unknown")).toBeNull();
+  });
+
   it.each([
     [402, "credit"],
     [403, "key"],

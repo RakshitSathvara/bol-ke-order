@@ -299,6 +299,8 @@ The summary sentence is written by code, not by a model, so the item count and t
 
 Words belong to a shop. The names that come with the catalogue are shared by every shop; a word a shop adds, or teaches by answering a question, counts only for that shop and outranks the shared names. The phrase set runs without a shop, so it never sees them. `npm run seed:catalogue -- --forget-learned` deletes every shop's own words.
 
+The catalogue also feeds speech-to-text: up to 50 of its brand and product names go with every clip as hints (`lib/stt/hints.ts`), kept in memory for ten minutes per shop, so a new item is heard correctly within that time.
+
 Matching is a Postgres function, `match_catalogue`, using trigram similarity over each item's text and aliases. `lib/match/phrases.ts` first cuts the transcript into product phrases and drops order counts.
 
 ## Layout
@@ -315,6 +317,7 @@ lib/auth/         password hashing, sessions, access rules, the per-route guard
 lib/adapters/     one file per vendor: transcribe, parseOrder, speak, sendPO
 lib/client/       mic capture, speech playback, waveform maths, API helpers (browser only)
 lib/match/        phrase splitting and the catalogue matcher
+lib/stt/          upload checks and the hints for speech-to-text
 lib/orders/       a shop's orders: saving lines, totals, answers, life cycle
 lib/shop/         the store's data          lib/distributor/      the distributor's data
 lib/parse/        checks on model output, in code
