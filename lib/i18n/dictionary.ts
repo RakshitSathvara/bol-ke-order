@@ -184,7 +184,7 @@ export const EN: Record<string, string> = {
   "“{word}” हटाइये": "Remove “{word}”",
   "हरे शब्द सिर्फ़ आपकी दुकान के हैं (जोड़े हुए या जवाब से सीखे हुए)। बाकी सबके लिए हैं।":
     "Green words belong to your shop only (added by you, or learned from your answers). The rest are for everyone.",
-  "नया शब्द, जैसे “सर्फ छोटा”": "A new word, e.g. “सर्फ छोटा”",
+  "जैसे “सर्फ छोटा”": "e.g. “सर्फ छोटा”",
   "नया शब्द": "New word",
   "जोड़िये": "Add",
   "शब्द जुड़ गया": "Word added",

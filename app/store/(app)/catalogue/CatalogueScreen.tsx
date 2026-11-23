@@ -154,7 +154,7 @@ function ItemPanel({
             className={inputClass}
             value={word}
             onChange={(event) => setWord(event.target.value)}
-            placeholder={t("नया शब्द, जैसे “सर्फ छोटा”")}
+            placeholder={t("जैसे “सर्फ छोटा”")}
             aria-label={t("नया शब्द")}
             maxLength={60}
           />

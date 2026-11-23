@@ -218,7 +218,7 @@ export function LoadError({ onRetry }: { onRetry: () => void }) {
 }
 
 export const inputClass =
-  "min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-[15px] text-ink placeholder:text-ink-3 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:opacity-60";
+  "min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-[15px] text-ink text-ellipsis placeholder:text-ellipsis placeholder:text-ink-3 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:opacity-60";
 
 export function Field({
   label,
