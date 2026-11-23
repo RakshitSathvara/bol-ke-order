@@ -19,10 +19,16 @@ export type CatalogueCandidate = {
   score: number;
 };
 
+/** A line already on the order, as the model is told about it. */
+export type CurrentLine = OrderLine & {
+  /** Still waiting on the shopkeeper: it has an open question, or no catalogue match. */
+  unresolved?: boolean;
+};
+
 export type ParseOrderInput = {
   transcript: string;
-  /** Lines already on this order, so a correction can point at one. */
-  currentLines: OrderLine[];
+  /** Lines already on this order, so a correction or a removal can point at one. */
+  currentLines: CurrentLine[];
   /** The shop's previous order, so "wahi jo pichhli baar" resolves. */
   lastOrderLines: OrderLine[];
   /** Top five catalogue candidates for each noun phrase, from the matcher. */
@@ -60,7 +66,7 @@ export type ParseClient = {
 };
 
 /** Keeps only the fields the model needs; no shop names or phone numbers. */
-function slimLine(line: OrderLine) {
+function slimLine(line: CurrentLine) {
   return {
     brand: line.brand,
     item: line.item,
@@ -69,6 +75,8 @@ function slimLine(line: OrderLine) {
     quantity: line.quantity,
     unit: line.unit,
     catalogue_item_id: line.catalogue_item_id,
+    // Sent only when true, so most lines look exactly as they did before.
+    ...(line.unresolved ? { unresolved: true } : {}),
   };
 }
 
@@ -202,6 +210,7 @@ export function mockOrderParser(): OrderParser {
           },
         ],
         clarifications: [],
+        removes_line_indexes: [],
       };
     },
   };

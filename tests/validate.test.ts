@@ -18,12 +18,14 @@ const line = (overrides: Partial<OrderLine> = {}): OrderLine => ({
 });
 
 const context = { candidateIds: new Set(["sku-1"]), currentLineCount: 1 };
-const check = (parsed: ParsedOrder, ctx = context) => validateParsedOrder(parsed, ctx);
+type Input = Omit<ParsedOrder, "removes_line_indexes"> & { removes_line_indexes?: number[] };
+const check = (parsed: Input, ctx = context) =>
+  validateParsedOrder({ removes_line_indexes: [], ...parsed }, ctx);
 
 describe("validateParsedOrder", () => {
   it("passes a clean line through unchanged", () => {
     const result = check({ lines: [line()], clarifications: [] });
-    expect(result).toEqual({ lines: [line()], clarifications: [] });
+    expect(result).toEqual({ lines: [line()], clarifications: [], removes_line_indexes: [] });
   });
 
   it("drops a catalogue id that was never offered", () => {
@@ -100,5 +102,32 @@ describe("validateParsedOrder", () => {
     expect(many.lines).toHaveLength(MAX_LINES);
     const long = check({ lines: [line({ item: "x".repeat(5000) })], clarifications: [] });
     expect(long.lines[0].item).toHaveLength(200);
+  });
+
+  describe("lines he asked to take off", () => {
+    const three = { ...context, currentLineCount: 3 };
+
+    it("keeps positions that are on the order, each once and in order", () => {
+      const result = check({ lines: [], clarifications: [], removes_line_indexes: [2, 0, 2] }, three);
+      expect(result.removes_line_indexes).toEqual([0, 2]);
+    });
+
+    it("drops positions that are not on the order", () => {
+      const result = check({ lines: [], clarifications: [], removes_line_indexes: [3, -1, 1.5, 1] }, three);
+      expect(result.removes_line_indexes).toEqual([1]);
+    });
+
+    it("keeps a line that is corrected in the same breath", () => {
+      const result = check(
+        { lines: [line({ replaces_line_index: 1 })], clarifications: [], removes_line_indexes: [1, 2] },
+        three,
+      );
+      expect(result.removes_line_indexes).toEqual([2]);
+    });
+
+    it("treats a missing list as nothing to remove", () => {
+      const old = { lines: [line()], clarifications: [] } as unknown as ParsedOrder;
+      expect(validateParsedOrder(old, three).removes_line_indexes).toEqual([]);
+    });
   });
 });

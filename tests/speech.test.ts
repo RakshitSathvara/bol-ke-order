@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OrderView, SavedLine } from "@/domain/schema";
-import { TTS_MODEL, TTS_SPEAKER, isConfirmPhrase, isDonePhrase } from "@/domain/speech";
+import { TTS_MODEL, TTS_SPEAKER, isConfirmPhrase, isDonePhrase, isReadAllPhrase } from "@/domain/speech";
 import { SpeakError, sarvamSpeaker } from "@/lib/adapters/speak";
-import { summariseOrder } from "@/lib/orders/summary";
+import { linesSpeech, removalSpeech, spokenName, summariseOrder } from "@/lib/orders/summary";
 
 describe("isDonePhrase", () => {
   it.each(["बस", "बस।", "हो गया", "बस इतना ही", "हाँ बस", "और कुछ नहीं", "Bas", "ho gaya", "That's all."])(
@@ -58,6 +58,86 @@ const line = (overrides: Partial<SavedLine> = {}): SavedLine => ({
   ...overrides,
 });
 const order = (lines: SavedLine[], estimated_total: number | null): Pick<OrderView, "lines" | "estimated_total"> => ({ lines, estimated_total });
+
+describe("isReadAllPhrase", () => {
+  it("hears a request to read every line", () => {
+    for (const said of [
+      "पूरा सुनाओ",
+      "पूरा order सुनाओ।",
+      "सब सुना दो",
+      "पूरी list सुनाइये",
+      "order पढ़ो",
+      "बस, पूरा सुनाओ",
+      "pura order sunao",
+      "read the whole order",
+    ]) {
+      expect(isReadAllPhrase(said), said).toBe(true);
+    }
+  });
+
+  it("is not set off by an order line, a bare word or a long sentence", () => {
+    for (const said of [
+      "",
+      "सुनाओ",
+      "बस",
+      "पूरा carton 2",
+      "Surf Excel 1 kg 12 piece",
+      "सब ठीक है",
+      "Maggi हटा दो",
+      "पूरा order सुनाओ और फिर Maggi 5 carton भी जोड़ दो",
+    ]) {
+      expect(isReadAllPhrase(said), said).toBe(false);
+    }
+  });
+
+  it("never doubles as a yes or as a simple done", () => {
+    expect(isConfirmPhrase("पूरा सुनाओ")).toBe(false);
+    expect(isDonePhrase("पूरा सुनाओ")).toBe(false);
+  });
+});
+
+describe("reading every line aloud", () => {
+  const named = (overrides: Partial<SavedLine> = {}) =>
+    line({ label: "Parle-G 65 g", quantity: 2, unit: "carton", ...overrides });
+
+  it("names a line by its catalogue name, or by what was said when unmatched", () => {
+    expect(spokenName(named())).toBe("Parle-G 65 g");
+    expect(spokenName(named({ label: null, item: "Tiger Biscuit", variant: null, pack_size: "small" }))).toBe(
+      "Tiger Biscuit small",
+    );
+  });
+
+  it("says each line with its quantity and unit, and admits a missing count", () => {
+    expect(
+      linesSpeech([
+        named(),
+        named({ label: "Sugar", quantity: 2.5, unit: "kg" }),
+        named({ label: "Amul Butter 100 g", quantity: null, unit: "piece" }),
+      ]),
+    ).toEqual(["Parle-G 65 g, 2 carton। Sugar, 2.5 kg। Amul Butter 100 g, गिनती बाकी है।"]);
+  });
+
+  it("cuts a long order into pieces between lines, never inside one", () => {
+    const lines = Array.from({ length: 12 }, (_, index) => named({ label: `Item number ${index + 1}` }));
+    const parts = linesSpeech(lines, 80);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) {
+      expect(part.length).toBeLessThanOrEqual(80);
+      expect(part.endsWith("।")).toBe(true);
+    }
+    expect(parts.join(" ")).toBe(linesSpeech(lines, 10_000)[0]);
+  });
+
+  it("has nothing to say for an empty order", () => {
+    expect(linesSpeech([])).toEqual([]);
+  });
+
+  it("confirms a removal by name, or by count when there are several", () => {
+    expect(removalSpeech(["Maggi Noodles 70 g"])).toBe("Maggi Noodles 70 g हटा दिया।");
+    expect(removalSpeech(["a", "b", "c"])).toBe("3 items हटा दीं।");
+    expect(removalSpeech([])).toBe("");
+  });
+});
 
 describe("summariseOrder", () => {
   it("states the count, the new items and the total from the saved rows", () => {

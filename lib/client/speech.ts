@@ -44,30 +44,59 @@ export class SpeechPlayer {
   ) {}
 
   /**
-   * Speaks the text. Resolves true once it has finished playing, false if it
-   * could not be fetched or played, or was replaced by a newer request. The
-   * caller always shows the same text on screen, so false needs no handling.
+   * Speaks the text, or several texts one after another. Resolves true once
+   * all of it has finished playing; false if a part could not be fetched or
+   * played, or a newer request replaced it. The caller always shows the same
+   * text on screen, so false needs no handling.
+   *
+   * The mic stays paused from the first sentence to the end of the last:
+   * onEnd fires once, when this request is over.
    */
-  async say(text: string): Promise<boolean> {
+  async say(text: string | string[]): Promise<boolean> {
+    const parts = (Array.isArray(text) ? text : [text]).filter((part) => part.trim() !== "");
     const mine = ++this.generation;
     this.halt();
+    // Fetch every part now, so the next one is ready when the last one ends.
+    const fetched = parts.map((part) => this.fetchSpeech(part));
+    try {
+      for (const pending of fetched) {
+        const blob = await pending;
+        if (!blob || mine !== this.generation) return false;
+        if (!(await this.play(blob, mine))) return false;
+      }
+      return true;
+    } finally {
+      // A newer say() has already taken over the mic; do not un-pause under it.
+      // If this request interrupted earlier speech and then failed, the mic is
+      // still paused from that, so it is released here too.
+      if (mine === this.generation) {
+        this.release();
+        this.hooks.onEnd?.();
+      }
+    }
+  }
 
-    let blob: Blob;
+  /** One sentence as audio, or null if it could not be fetched. */
+  private async fetchSpeech(text: string): Promise<Blob | null> {
     try {
       const response = await this.fetchImpl("/api/store/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
-      if (!response.ok) return this.abandon(mine);
-      blob = await response.blob();
+      return response.ok ? await response.blob() : null;
     } catch {
-      return this.abandon(mine);
+      return null;
     }
+  }
+
+  /** Plays one sentence to its end. False if it was interrupted or could not play. */
+  private async play(blob: Blob, mine: number): Promise<boolean> {
     const peaks = await peaksOf(blob);
     if (mine !== this.generation) return false;
 
     const audio = (this.audio ??= new Audio());
+    this.release();
     this.objectUrl = URL.createObjectURL(blob);
     audio.src = this.objectUrl;
 
@@ -86,22 +115,7 @@ export class SpeechPlayer {
       return mine === this.generation;
     } catch {
       return false; // e.g. the browser blocked playback
-    } finally {
-      // A newer say() has already taken over the mic; do not un-pause under it.
-      if (mine === this.generation) {
-        this.release();
-        this.hooks.onEnd?.();
-      }
     }
-  }
-
-  /**
-   * Gives up before playing. If this request interrupted earlier speech, the
-   * mic is still paused from that, so it is released here.
-   */
-  private abandon(mine: number): false {
-    if (mine === this.generation) this.hooks.onEnd?.();
-    return false;
   }
 
   /** Stops anything playing and cancels a request still in flight. */

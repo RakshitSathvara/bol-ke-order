@@ -40,6 +40,21 @@ export function isDonePhrase(transcript: string): boolean {
 }
 
 /**
+ * "पूरा सुनाओ", "order पढ़ो", "sab sunao": he wants every line read aloud, not
+ * only the one-sentence summary. It takes a word for reading and a word for
+ * "all of it", so a product line never matches. Matched in code, like the rest.
+ */
+const READ_WORDS = /(सुना|पढ़|पढ|\bsuna|\bpadh|\bread\b)/i;
+const WHOLE_WORDS =
+  /(पूरा|पूरी|पूरे|सब|सारा|सारी|सारे|\blist\b|\border\b|\bpura\b|\bpoora\b|\bpuri\b|\bsab\b|\bsara\b|\bsaara\b|\bfull\b|\bwhole\b|\beverything\b)/i;
+
+export function isReadAllPhrase(transcript: string): boolean {
+  const said = normalise(transcript);
+  if (said === "" || said.split(" ").length > 6) return false;
+  return READ_WORDS.test(said) && WHOLE_WORDS.test(said);
+}
+
+/**
  * Said after the readback to close the order. Matched in code against this
  * short list; the model never decides that an order is finished.
  */

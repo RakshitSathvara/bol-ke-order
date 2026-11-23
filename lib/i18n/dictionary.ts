@@ -100,6 +100,12 @@ export const EN: Record<string, string> = {
   "सुधार": "A correction",
   "दाम पूछिये": "Ask a price",
   "पूरा order सुनिये": "Hear the whole order",
+  "Line हटाइये": "Removes a line",
+  "हर item सुनिये": "Hear every item",
+  "हटा दिया: {name}": "Removed: {name}",
+  "{n} items हटा दीं": "{n} items removed",
+  "सुधार: {name}": "Updated: {name}",
+  "पूरा order सुनाया · {n} items": "Read the whole order · {n} items",
   "Distributor को भेजिये": "Send to the distributor",
   "इस browser में mic नहीं चलता। Chrome में खोलिये।": "The mic does not work in this browser. Open the site in Chrome.",
   "Mic की अनुमति नहीं मिली। Site settings में mic allow कीजिये।":

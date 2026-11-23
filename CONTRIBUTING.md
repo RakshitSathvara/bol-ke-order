@@ -95,7 +95,7 @@ Some changes need more:
 | If you changed | Also run |
 |---|---|
 | Dependencies, `next.config.ts` or the environment schema | `npm run build` |
-| `domain/prompts.ts`, the model or a threshold | `npm run eval`, which must stay at 27 of 30 or better. It calls the real model about 30 times, so it is not part of CI |
+| `domain/prompts.ts`, the model or a threshold | `npm run eval`, which must pass nine in ten or better. It calls the real model once per phrase, so it is not part of CI |
 | Anything in the voice flow | Three spoken phrases through to a sent order, on a phone |
 | Text on a screen | Nothing extra: `npm test` fails if a string has no translation |
 

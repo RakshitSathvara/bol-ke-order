@@ -39,6 +39,8 @@ export type Clarification = {
 export type ParsedOrder = {
   lines: OrderLine[];
   clarifications: Clarification[];
+  /** Positions (0-based) of lines already on the order that he asked to take off. */
+  removes_line_indexes: number[];
 };
 
 /** The open question on a saved line. */

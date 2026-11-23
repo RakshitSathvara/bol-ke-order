@@ -22,6 +22,8 @@ export type Phrase = {
   current_lines?: SlimLine[];
   last_order_lines?: SlimLine[];
   expect: ExpectedLine[];
+  /** Positions in current_lines he asks to take off. Left out means none. */
+  expect_removes?: number[];
 };
 
 export type SlimLine = {
@@ -31,6 +33,8 @@ export type SlimLine = {
   pack_size: string | null;
   quantity: number | null;
   unit: string;
+  /** In current_lines: still waiting on him (an open question, or no catalogue match). */
+  unresolved?: boolean;
 };
 
 /** "250 gram", "250 gm", "250g" all become "250g"; "1 ltr" becomes "1litre". */
@@ -53,8 +57,16 @@ export function scorePhrase(
   actual: ParsedOrder,
   /** False when the run had no catalogue, so sku expectations cannot be met. */
   checkCatalogue = true,
+  /** Positions the parse should take off the order; anything else is a miss. */
+  expectedRemoves: number[] = [],
 ): string[] {
   const problems: string[] = [];
+  const show = (indexes: number[]) => (indexes.length > 0 ? indexes.join(", ") : "none");
+  const removed = [...(actual.removes_line_indexes ?? [])].sort((a, b) => a - b);
+  const wanted = [...expectedRemoves].sort((a, b) => a - b);
+  if (show(removed) !== show(wanted)) {
+    problems.push(`removed line(s) ${show(removed)}, expected ${show(wanted)}`);
+  }
   if (actual.lines.length !== expected.length) {
     problems.push(`expected ${expected.length} line(s), got ${actual.lines.length}`);
     return problems;

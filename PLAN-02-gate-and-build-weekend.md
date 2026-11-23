@@ -41,7 +41,7 @@ The build is ahead of the two documents in code and behind them in testing. Most
 
 - [ ] On two Android phones in Chrome, on mobile data: sign in, tap the mic, say "Parle-G छोटा दो carton", and see the matched line on screen.
 - [ ] Ten utterances from those phones are on the Activity screen, with a median total (hearing plus understanding) under 3 seconds. Compare the two parts with the Project Plan's budget of 1.2 s and 1.5 s.
-- [ ] The phrase set still passes at 27 of 30 or better after any change made this week (`npm run eval`).
+- [ ] The phrase set still passes nine in ten or better after any change made this week (`npm run eval`).
 - [ ] The app's voice is confirmed by ear on a phone speaker.
 - [ ] Voice clips older than 7 days are deleted by a daily job.
 - [ ] A daily check calls `/api/health` and reports a failure.
@@ -93,7 +93,7 @@ Each step says who does it: **You**, or **Code** for work done in the repo.
 
 1. **Phone test (You).** Phone A signs in to the store site, phone B or a laptop to the distributor site. Speak five or six items the way you normally would, with one correction ("5 नहीं 8") and one price question, then "बस" and "हाँ, भेज दो". Accept the order on the other side. Bring back anything misheard or mismatched, together with what was actually said, and the times from Activity.
 2. **Fix what the test finds (Code).** The likely places: the pause and level constants in `lib/client/utteranceRecorder.ts` (`SILENCE_MS`, `VOICE_THRESHOLD`), and missing spoken names in the `aliases` column of `domain/catalogue.csv`.
-3. **Grow the phrase set (Code).** Add the real utterances from step 1 to `tests/phrases.json` with the lines they should produce, and re-run `npm run eval`. It must stay at 27 of 30 or better.
+3. **Grow the phrase set (Code).** Add the real utterances from step 1 to `tests/phrases.json` with the lines they should produce, and re-run `npm run eval`. It must pass nine in ten or better.
 4. **Make decisions 1 to 3 (You).**
 
 ### 24 Nov

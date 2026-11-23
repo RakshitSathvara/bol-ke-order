@@ -99,6 +99,7 @@ describe("applyParsed", () => {
     const result = applyParsed([draft()], {
       lines: [parsedLine({ quantity: null })],
       clarifications: [{ line_index: 0, question_hi: "Maggi कितने carton?", options: [] }],
+      removes_line_indexes: [],
     });
     expect(result).toHaveLength(2);
     expect(result[1].clarification?.question_hi).toBe("Maggi कितने carton?");
@@ -109,13 +110,71 @@ describe("applyParsed", () => {
     const result = applyParsed([draft(), draft({ item: "Maggi Noodles", quantity: 5 })], {
       lines: [parsedLine({ replaces_line_index: 1 })],
       clarifications: [],
+      removes_line_indexes: [],
     });
     expect(result).toHaveLength(2);
     expect(result[1]).toMatchObject({ item: "Maggi Noodles", quantity: 8, resolved_by: "auto" });
   });
 
   it("appends when the replacement index is out of range", () => {
-    expect(applyParsed([draft()], { lines: [parsedLine({ replaces_line_index: 9 })], clarifications: [] })).toHaveLength(2);
+    expect(
+      applyParsed([draft()], {
+        lines: [parsedLine({ replaces_line_index: 9 })],
+        clarifications: [],
+        removes_line_indexes: [],
+      }),
+    ).toHaveLength(2);
+  });
+
+  const three = () => [
+    draft({ item: "Parle-G" }),
+    draft({ item: "Maggi Noodles" }),
+    draft({ item: "Tata Salt" }),
+  ];
+
+  it("takes off the lines he asked to remove", () => {
+    const result = applyParsed(three(), { lines: [], clarifications: [], removes_line_indexes: [1] });
+    expect(result.map((line) => line.item)).toEqual(["Parle-G", "Tata Salt"]);
+  });
+
+  it("removes by the positions the order had, then adds what is new at the end", () => {
+    const result = applyParsed(three(), {
+      lines: [parsedLine({ item: "Yippee Noodles" })],
+      clarifications: [],
+      removes_line_indexes: [0, 2],
+    });
+    expect(result.map((line) => line.item)).toEqual(["Maggi Noodles", "Yippee Noodles"]);
+  });
+
+  it("keeps a line that was corrected in the same breath", () => {
+    const result = applyParsed(three(), {
+      lines: [parsedLine({ item: "Maggi Noodles", quantity: 8, replaces_line_index: 1 })],
+      clarifications: [],
+      removes_line_indexes: [1],
+    });
+    expect(result).toHaveLength(3);
+    expect(result[1]).toMatchObject({ item: "Maggi Noodles", quantity: 8 });
+  });
+
+  it("ignores positions that are not on the order, and an old result with no list", () => {
+    expect(applyParsed(three(), { lines: [], clarifications: [], removes_line_indexes: [7, -1] })).toHaveLength(3);
+    const old = { lines: [], clarifications: [] } as unknown as Parameters<typeof applyParsed>[1];
+    expect(applyParsed(three(), old)).toHaveLength(3);
+  });
+
+  it("lets a re-said line take the place of the one that was waiting", () => {
+    const waiting = draft({
+      item: "टाइगर बिस्किट",
+      clarification: { question_hi: "नाम फिर से बोलिये?", options: [] },
+      resolved_by: null,
+    });
+    const result = applyParsed([waiting, draft({ item: "Parle-G" })], {
+      lines: [parsedLine({ item: "Tiger Biscuit", quantity: 2, replaces_line_index: 0 })],
+      clarifications: [],
+      removes_line_indexes: [],
+    });
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ item: "Tiger Biscuit", clarification: null, resolved_by: "auto" });
   });
 });
 

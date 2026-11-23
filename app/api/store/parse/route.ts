@@ -35,6 +35,9 @@ type LineRow = Pick<
   "brand" | "item" | "variant" | "pack_size" | "quantity" | "unit" | "raw_phrase" | "catalogue_item_id"
 > & { confidence: number | null };
 
+/** A line on the open order also says whether it is still waiting on the shopkeeper. */
+type CurrentRow = LineRow & { clarification: unknown };
+
 function toOrderLine(row: LineRow): OrderLine {
   return {
     ...row,
@@ -46,7 +49,7 @@ function toOrderLine(row: LineRow): OrderLine {
 
 /**
  * POST /api/store/parse { order_id, utterance_id }
- * -> { lines: OrderLine[], clarifications: Clarification[] }
+ * -> { lines: OrderLine[], clarifications: Clarification[], removes_line_indexes: number[] }
  *
  * The transcript is read from the saved utterance, not from the request, so
  * the only text that reaches the model is what speech-to-text produced.
@@ -86,14 +89,14 @@ export async function POST(request: Request) {
   }
   const transcript = (utterance.data.transcript ?? "").trim();
   if (!transcript) {
-    return NextResponse.json({ lines: [], clarifications: [] });
+    return NextResponse.json({ lines: [], clarifications: [], removes_line_indexes: [] });
   }
 
   // Lines already on this order, and the shop's last sent order.
   const [current, lastOrder] = await Promise.all([
     db()
       .from("order_lines")
-      .select(LINE_COLUMNS)
+      .select(`${LINE_COLUMNS}, clarification`)
       .eq("order_id", orderId)
       .order("line_index"),
     db()
@@ -109,7 +112,11 @@ export async function POST(request: Request) {
     console.error("parse: order context lookup failed");
     return NextResponse.json({ error: "server" }, { status: 500 });
   }
-  const currentLines = (current.data as LineRow[]).map(toOrderLine);
+  const currentLines = (current.data as CurrentRow[]).map(({ clarification, ...row }) => ({
+    ...toOrderLine(row),
+    // An open question, or no catalogue match: he may say this one again.
+    unresolved: clarification !== null || row.catalogue_item_id === null,
+  }));
   const lastOrderLines = (
     (lastOrder.data?.order_lines ?? []) as (LineRow & { line_index: number })[]
   )

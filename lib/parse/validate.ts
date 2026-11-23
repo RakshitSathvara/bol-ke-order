@@ -6,6 +6,7 @@ import type { Clarification, OrderLine, ParsedOrder } from "@/domain/schema";
  * - a catalogue id must be one of the candidates we offered
  * - a quantity must be a sensible positive number
  * - indexes must point at real lines
+ * - a line he asked to take off must be one that is on the order
  * A rejected value becomes a clarification, never a silent guess.
  */
 
@@ -106,5 +107,19 @@ export function validateParsedOrder(
   });
 
   clarifications.sort((a, b) => a.line_index - b.line_index);
-  return { lines, clarifications };
+
+  // Lines he asked to take off: real positions only, each once. A line that is
+  // corrected in the same breath stays; the correction wins.
+  const corrected = new Set(lines.map((line) => line.replaces_line_index));
+  const removes = [...new Set(parsed.removes_line_indexes ?? [])]
+    .filter(
+      (index) =>
+        Number.isInteger(index) &&
+        index >= 0 &&
+        index < context.currentLineCount &&
+        !corrected.has(index),
+    )
+    .sort((a, b) => a - b);
+
+  return { lines, clarifications, removes_line_indexes: removes };
 }

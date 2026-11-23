@@ -21,6 +21,7 @@ const parsed: ParsedOrder = {
     },
   ],
   clarifications: [],
+  removes_line_indexes: [],
 };
 
 type SentRequest = {
@@ -65,6 +66,19 @@ describe("claudeOrderParser", () => {
       { brand: "Parle", item: "Parle-G", variant: null, pack_size: "small", quantity: 5, unit: "carton", catalogue_item_id: null },
     ]);
     expect(payload.current_lines).toEqual([]);
+  });
+
+  it("marks a line that is still waiting on the shopkeeper, and only that line", async () => {
+    const { client, parse } = fakeClient({ stop_reason: "end_turn", parsed_output: parsed });
+    await claudeOrderParser({ apiKey: "k", client }).parseOrder({
+      ...input,
+      currentLines: [{ ...previous, unresolved: true }, { ...previous, unresolved: false }, previous],
+    });
+    const request = parse.mock.calls[0][0 as never] as unknown as SentRequest;
+    const sent = JSON.parse(request.messages[0].content).current_lines as Record<string, unknown>[];
+    expect(sent[0].unresolved).toBe(true);
+    expect(sent[1]).not.toHaveProperty("unresolved");
+    expect(sent[2]).not.toHaveProperty("unresolved");
   });
 
   it("keeps instructions hidden in speech inside the JSON value", async () => {

@@ -1,6 +1,6 @@
 /**
  * The phrase set: every prompt, model or threshold change is judged here.
- * Runs the real model, so it costs money (about 30 short calls) and needs
+ * Runs the real model, so it costs money (one short call per phrase) and needs
  * ANTHROPIC_API_KEY in .env.local. Run with: npm run eval
  * Set PARSE_MODEL=claude-haiku-5-5 to compare models.
  */
@@ -8,7 +8,7 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PARSE_MODEL } from "@/domain/prompts";
 import type { OrderLine } from "@/domain/schema";
-import { ParseError, claudeOrderParser } from "@/lib/adapters/parseOrder";
+import { ParseError, claudeOrderParser, type CurrentLine } from "@/lib/adapters/parseOrder";
 import { createClient } from "@supabase/supabase-js";
 import { DEMO_DISTRIBUTOR_ID } from "@/domain/demo";
 import { buildCandidates, supabaseMatchFn, type CandidateSet } from "@/lib/match/matcher";
@@ -16,7 +16,8 @@ import { validateParsedOrder } from "@/lib/parse/validate";
 import phrases from "../phrases.json";
 import { scorePhrase, type Phrase, type SlimLine } from "./score";
 
-const PASS_MARK = 27;
+// Nine in ten: 27 of the first 30, and the same bar as the set grows.
+const PASS_MARK = Math.ceil(phrases.length * 0.9);
 const CONCURRENCY = 5;
 
 function readEnv(name: string): string | undefined {
@@ -31,7 +32,7 @@ function readEnv(name: string): string | undefined {
   }
 }
 
-const toLine = (line: SlimLine): OrderLine => ({
+const toLine = (line: SlimLine): CurrentLine => ({
   ...line,
   unit: line.unit as OrderLine["unit"],
   raw_phrase: "",
@@ -89,7 +90,12 @@ describe.skipIf(!apiKey)(`parser phrase set (${model})`, () => {
               candidateIds: matched.candidateIds,
               currentLineCount: currentLines.length,
             });
-            problems = scorePhrase(phrase.expect, checked, match !== undefined);
+            problems = scorePhrase(
+              phrase.expect,
+              checked,
+              match !== undefined,
+              phrase.expect_removes ?? [],
+            );
           } catch (error) {
             const detail = error instanceof ParseError && error.detail ? `: ${error.detail}` : "";
             problems = [`call failed: ${error instanceof Error ? error.message : "unknown"}${detail}`];

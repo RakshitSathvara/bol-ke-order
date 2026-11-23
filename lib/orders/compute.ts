@@ -107,9 +107,14 @@ export function sanitizeLines(
   return lines;
 }
 
-/** Adds freshly parsed lines to the order; a correction replaces its target. */
+/**
+ * Applies one parsed utterance to the order: a correction replaces its target,
+ * a line he asked to take off is dropped, and everything else is added at the end.
+ */
 export function applyParsed(current: DraftLine[], parsed: ParsedOrder): DraftLine[] {
-  const next = [...current];
+  const kept: (DraftLine | null)[] = [...current];
+  const added: DraftLine[] = [];
+  const corrected = new Set<number>();
   parsed.lines.forEach((line, index) => {
     const asked = parsed.clarifications.find((c) => c.line_index === index);
     const draft: DraftLine = {
@@ -128,10 +133,19 @@ export function applyParsed(current: DraftLine[], parsed: ParsedOrder): DraftLin
       resolved_by: asked ? null : "auto",
     };
     const target = line.replaces_line_index;
-    if (target !== null && target >= 0 && target < current.length) next[target] = draft;
-    else next.push(draft);
+    if (target !== null && target >= 0 && target < current.length) {
+      kept[target] = draft;
+      corrected.add(target);
+    } else added.push(draft);
   });
-  return next.slice(0, MAX_ORDER_LINES);
+  // Positions refer to the order as it was, so drop them before anything shifts.
+  for (const index of parsed.removes_line_indexes ?? []) {
+    if (index >= 0 && index < current.length && !corrected.has(index)) kept[index] = null;
+  }
+  return [...kept.filter((line): line is DraftLine => line !== null), ...added].slice(
+    0,
+    MAX_ORDER_LINES,
+  );
 }
 
 /** Selling units in one ordered unit: a carton holds case_size, a dozen 12. */

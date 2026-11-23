@@ -26,7 +26,7 @@ import {
   inputClass,
 } from "@/components/ui";
 import type { DraftLine, OrderView, SavedLine } from "@/domain/schema";
-import { isConfirmPhrase, isDonePhrase } from "@/domain/speech";
+import { isConfirmPhrase, isDonePhrase, isReadAllPhrase } from "@/domain/speech";
 import { send } from "@/lib/client/api";
 import { rupees } from "@/lib/client/format";
 import {
@@ -43,6 +43,7 @@ import { UtteranceRecorder, type RecorderError } from "@/lib/client/utteranceRec
 import { Waveform, type Playback } from "@/components/Waveform";
 import { applyParsed } from "@/lib/orders/compute";
 import { questionKind } from "@/lib/orders/price";
+import { linesSpeech, removalSpeech, spokenName } from "@/lib/orders/summary";
 import { useT } from "@/lib/i18n";
 
 const RECORDER_ERRORS: Record<RecorderError, string> = {
@@ -55,12 +56,14 @@ const EXAMPLES = [
   { say: "Parle-G छोटा 2 carton", does: "Order में जुड़ेगा" },
   { say: "Maggi 5 नहीं 8 carton", does: "सुधार" },
   { say: "1 carton के कितने रुपये?", does: "दाम पूछिये" },
+  { say: "Maggi हटा दो", does: "Line हटाइये" },
+  { say: "पूरा सुनाओ", does: "हर item सुनिये" },
   { say: "बस", does: "पूरा order सुनिये" },
   { say: "हाँ, भेज दो", does: "Distributor को भेजिये" },
 ];
 
 type Banner = { tone: "info" | "done"; text: string; link?: { href: string; label: string } };
-type FeedKind = "added" | "asked" | "answered" | "summary" | "done" | "missed";
+type FeedKind = "added" | "removed" | "asked" | "answered" | "summary" | "done" | "missed";
 type FeedItem = { id: number; kind: FeedKind; text: string; heard: string | null };
 
 /** What is sent back when saving: a saved line without its computed fields. */
@@ -217,6 +220,7 @@ function LineRow({
 
 const FEED_STYLE: Record<FeedKind, string> = {
   added: "bg-brand-soft text-brand",
+  removed: "bg-line/70 text-ink-2",
   asked: "bg-warn-soft text-warn",
   answered: "bg-info-soft text-info",
   summary: "bg-info-soft text-info",
@@ -257,8 +261,11 @@ export function OrderDesk() {
     setFeed((current) => [{ id, kind, text, heard: heardText }, ...current].slice(0, 5));
   }
 
-  /** Speaks without waiting; the mic pauses for exactly as long as audio plays. */
-  function say(text: string) {
+  /**
+   * Speaks without waiting; the mic pauses for exactly as long as audio plays.
+   * A list is spoken one sentence after another.
+   */
+  function say(text: string | string[]) {
     speechRef.current ??= new SpeechPlayer({
       onStart: (playing) => {
         recorderRef.current?.mute();
@@ -274,7 +281,8 @@ export function OrderDesk() {
     void speechRef.current.say(text);
   }
 
-  function show(next: OrderView) {
+  /** Shows the saved order. Returns true if it asked a new question aloud. */
+  function show(next: OrderView): boolean {
     orderRef.current = next;
     setOrder(next);
 
@@ -284,7 +292,9 @@ export function OrderDesk() {
     else if (question.question_hi !== spokenRef.current) {
       spokenRef.current = question.question_hi;
       say(question.question_hi);
+      return true;
     }
+    return false;
   }
 
   /** Handles "unauthorized" and failure; returns the value only on success. */
@@ -344,6 +354,33 @@ export function OrderDesk() {
     } else setNotice("Summary नहीं बन पाया");
   }
 
+  /** "पूरा सुनाओ": every line aloud, then the summary and "भेज दूं?". */
+  async function readAll(heardText: string) {
+    const current = orderRef.current;
+    if (!current) return;
+    if (current.lines.length === 0) {
+      setNotice("अभी order खाली है");
+      return;
+    }
+    const lines = linesSpeech(current.lines);
+    const result = await fetchSummary(current.id);
+    if (!result.ok && result.reason === "unauthorized") {
+      router.push("/store/login");
+      return;
+    }
+    log("summary", t("पूरा order सुनाया · {n} items", { n: current.lines.length }), heardText);
+    if (result.ok) {
+      // The summary closes the reading, and a yes after it sends the order.
+      awaitingConfirmRef.current = true;
+      setBanner({ tone: "info", text: result.summary_hi });
+      say([...lines, result.speech_text]);
+      return;
+    }
+    // A question is still open, or the summary failed: read the lines, then ask again.
+    const open = current.lines.find((line) => line.clarification)?.clarification;
+    say(open ? [...lines, open.question_hi] : lines);
+  }
+
   /** Sends the order to the distributor's inbox and opens the next one. */
   async function sendOrder(heardText: string | null = null) {
     const current = orderRef.current;
@@ -388,6 +425,13 @@ export function OrderDesk() {
     awaitingConfirmRef.current = false;
     if (wasAwaiting && isConfirmPhrase(said)) {
       await sendOrder(said);
+      return;
+    }
+
+    // "पूरा सुनाओ": he wants to hear every line. Checked before "बस", so
+    // "बस, पूरा सुनाओ" reads everything and not only the summary.
+    if (isReadAllPhrase(said)) {
+      await readAll(said);
       return;
     }
 
@@ -436,7 +480,11 @@ export function OrderDesk() {
       else setNotice("समझ नहीं पाया, फिर से बोलिये");
       return;
     }
-    if (parsed.data.lines.length === 0) {
+    // "Maggi हटा दो": the lines he asked to take off, as they are on the order now.
+    const removed = (parsed.data.removes_line_indexes ?? [])
+      .map((index) => current.lines[index])
+      .filter((line): line is SavedLine => line !== undefined);
+    if (parsed.data.lines.length === 0 && removed.length === 0) {
       // Heard, but neither an order line nor a question we can answer.
       setNotice("समझ नहीं आया। Item और कितना चाहिए, बोलिये");
       log("missed", "समझ नहीं आया", said);
@@ -446,13 +494,31 @@ export function OrderDesk() {
     const lines = applyParsed(current.lines.map(toDraft), parsed.data);
     const saved = unwrap(await saveOrderLines(current.id, lines), "Order save नहीं हुआ");
     if (!saved) return;
-    show(saved.order);
+    const askedAloud = show(saved.order);
+
+    if (removed.length > 0) {
+      log(
+        "removed",
+        removed.length === 1
+          ? t("हटा दिया: {name}", { name: lineName(removed[0]) })
+          : t("{n} items हटा दीं", { n: removed.length }),
+        said,
+      );
+      // Said aloud as well, so it works hands-free. A new question goes first.
+      if (!askedAloud) say(removalSpeech(removed.map(spokenName)));
+    }
+    if (parsed.data.lines.length === 0) return;
+
     const asked = parsed.data.clarifications.length;
+    const only = parsed.data.lines.length === 1 ? parsed.data.lines[0] : null;
     log(
       asked > 0 ? "asked" : "added",
       asked > 0
         ? t("{n} item, {q} सवाल", { n: parsed.data.lines.length, q: asked })
-        : t("{n} item order में", { n: parsed.data.lines.length }),
+        : only && only.replaces_line_index !== null
+          ? // He corrected or re-said a line that was already there.
+            t("सुधार: {name}", { name: spokenName({ ...only, label: null }) })
+          : t("{n} item order में", { n: parsed.data.lines.length }),
       said,
     );
   }

@@ -32,7 +32,7 @@ A store login never opens the distributor site, and the other way round. Each si
 | Screen | What it is for |
 |---|---|
 | **Home** `/store` | Today's order at a glance, this month's orders, recent orders, most-ordered items |
-| **Order बोलिये** `/store/order` | Speak the order. A waveform shows your voice as you speak and the app's voice as it answers. Lines appear with catalogue matches and an estimated total; questions are spoken and can be answered by voice or tap. "बस" reads the order back; "हाँ, भेज दो" sends it |
+| **Order बोलिये** `/store/order` | Speak the order. A waveform shows your voice as you speak and the app's voice as it answers. Lines appear with catalogue matches and an estimated total; questions are spoken and can be answered by voice or tap. "Maggi हटा दो" takes a line off; "पूरा सुनाओ" reads every line; "बस" reads the summary; "हाँ, भेज दो" sends it |
 | **Orders** `/store/orders` | Every order and where it stands with the distributor, with any message they wrote. Repeat a past order, or take back one the distributor has not acted on |
 | **Catalogue** `/store/catalogue` | The distributor's items and prices (read only), and the words this shop uses for each item |
 | **Activity** `/store/activity` | What was heard and how long hearing and understanding took |
@@ -69,7 +69,7 @@ Sign-in: `POST /api/auth/login { role, login_id, password }`, `POST /api/auth/lo
 Store, under `/api/store` (needs a store session; everything is limited to that shop):
 
 - `POST stt` — audio in, transcript out
-- `POST parse` — `{ order_id, utterance_id }` in, `{ lines, clarifications }` out (needs `ANTHROPIC_API_KEY`)
+- `POST parse` — `{ order_id, utterance_id }` in, `{ lines, clarifications, removes_line_indexes }` out (needs `ANTHROPIC_API_KEY`)
 - `GET orders`, `POST orders` (the open draft), `GET orders/:id`
 - `PUT orders/:id/lines` — replace a draft's lines; re-checked and re-totalled in code
 - `POST orders/:id/resolve` — answer a line's question by voice or tap
@@ -128,9 +128,9 @@ The folder-by-folder map and the rules every route follows are at the end of thi
 
 1. **Record.** One tap opens the microphone. The browser sends a clip each time the speaker pauses for 1.2 seconds (`lib/client/utteranceRecorder.ts`).
 2. **Hear.** `POST /api/store/stt` passes the clip to Sarvam (`saaras:v4`, code-mixed Hindi and English), stores the clip and the transcript, and returns the transcript. A failed upload is retried once.
-3. **Fixed phrases first.** Code, not a model, handles words with a fixed meaning: "बस" reads the order back, "हाँ, भेज दो" straight after the readback sends it, and a price or carton question is answered from the catalogue (`domain/speech.ts`, `lib/orders/price.ts`). If a question is open, the words are tried as its answer.
+3. **Fixed phrases first.** Code, not a model, handles words with a fixed meaning: "बस" reads the summary, "पूरा सुनाओ" reads every line and then the summary, "हाँ, भेज दो" straight after either sends the order, and a price or carton question is answered from the catalogue (`domain/speech.ts`, `lib/orders/price.ts`). If a question is open, the words are tried as its answer.
 4. **Understand.** Anything else goes to `POST /api/store/parse`. The server cuts the transcript into product phrases, fetches up to five catalogue candidates for each from Postgres, and asks Claude for order lines and questions in a fixed shape. Code then checks every value (`lib/parse/validate.ts`): a catalogue item must be one of the candidates offered, and anything doubtful becomes a question to the shopkeeper.
-5. **Save.** The browser merges the lines into the draft, including corrections such as "5 नहीं 8", and saves them with `PUT /api/store/orders/:id/lines`. The server re-checks and re-totals them and replaces the lines in one transaction.
+5. **Save.** The browser merges the result into the draft and saves it with `PUT /api/store/orders/:id/lines`. A correction such as "5 नहीं 8" replaces its line, "Maggi हटा दो" takes a line off, and a product said again while its line is still waiting on him replaces that line instead of adding a second one. The server re-checks and re-totals them and replaces the lines in one transaction.
 6. **Ask.** A line the app is unsure of carries a question, shown on screen and spoken (`POST /api/store/tts`, Sarvam `bulbul:v4-flash`). The answer comes by voice or tap, and teaches the app that shop's word for the item.
 7. **Send.** The order moves to `sent` and appears in the distributor's inbox, which re-checks every 15 seconds. Accept, dispatch and deliver are each a conditional update.
 
@@ -251,7 +251,7 @@ The build fails if a required environment variable is missing.
 
 ### The phrase set
 
-`tests/phrases.json` holds 30 Hinglish phrases with the lines each should produce. Every change to `domain/prompts.ts`, the model or a threshold is judged against it, and it must stay at 27 of 30 or better. It calls the real model (about 30 short requests), so it is not part of `npm test` or CI:
+`tests/phrases.json` holds 40 Hinglish phrases with what each should produce: the lines, and any line it should take off. Every change to `domain/prompts.ts`, the model or a threshold is judged against it, and it must pass nine in ten or better (27 of the first 30; 36 of 40 today). It calls the real model once per phrase, so it is not part of `npm test` or CI:
 
 ```bash
 npm run eval
@@ -259,11 +259,12 @@ npm run eval
 
 To compare models, set `PARSE_MODEL` for that run, for example `PARSE_MODEL=claude-haiku-5-5 npm run eval`.
 
-Results on 21 Nov 2026, from a laptop, five calls at a time. "Time" is matching plus parsing.
+Results from a laptop, five calls at a time. "Time" is matching plus parsing. The first row is 23 Nov 2026, after removal by voice and re-said lines were added; the rest are 21 Nov, on the first 30 phrases.
 
 | Setting | Passed | Median time | Slowest |
 |---|---|---|---|
-| `claude-sonnet-5-5` with catalogue (current) | 30 of 30 | 2.5 s | 3.4 s |
+| `claude-sonnet-5-5` with catalogue (current) | 40 of 40 | 2.3 s | 3.7 s |
+| `claude-sonnet-5-5` with catalogue | 30 of 30 | 2.5 s | 3.4 s |
 | `claude-sonnet-5-5`, no catalogue | 30 of 30 | 2.1 s | 2.7 s |
 | `claude-sonnet-5-5`, no catalogue, `PARSE_THINKING=between_tools` | 30 of 30 | 2.2 s | 3.4 s |
 | `claude-haiku-5-5`, no catalogue | 29 of 30 | 1.3 s | 2.0 s |
@@ -290,7 +291,7 @@ Playback stays a plain audio element; the decode is only for drawing, so a failu
 
 The voice is one line, `TTS_SPEAKER` in `domain/speech.ts`. Listen to the files in `voice-samples/` (not committed) and pick one. While the app is speaking the mic is paused, so it does not transcribe its own voice.
 
-The summary sentence is written by code, not by a model, so the item count and total always match the saved order. The words that mean "I'm done" (`बस`, `हो गया`, …) are a fixed list in the same file.
+The summary sentence is written by code, not by a model, so the item count and total always match the saved order. So is the full reading for "पूरा सुनाओ": one sentence per saved line, sent to speech in pieces of at most 500 characters and played one after another. The words that mean "I'm done" (`बस`, `हो गया`, …) and "read me everything" are fixed lists in the same file.
 
 ## The catalogue
 
