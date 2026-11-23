@@ -26,7 +26,7 @@ import {
   inputClass,
 } from "@/components/ui";
 import type { DraftLine, OrderView, SavedLine } from "@/domain/schema";
-import { isConfirmPhrase, isDonePhrase, isReadAllPhrase } from "@/domain/speech";
+import { isConfirmPhrase, isDonePhrase, isReadAllPhrase, isSendPhrase } from "@/domain/speech";
 import { send } from "@/lib/client/api";
 import { rupees } from "@/lib/client/format";
 import {
@@ -423,7 +423,7 @@ export function OrderDesk() {
     // the model never decides to send.
     const wasAwaiting = awaitingConfirmRef.current;
     awaitingConfirmRef.current = false;
-    if (wasAwaiting && isConfirmPhrase(said)) {
+    if (wasAwaiting && (isConfirmPhrase(said) || isSendPhrase(said))) {
       await sendOrder(said);
       return;
     }
@@ -435,8 +435,10 @@ export function OrderDesk() {
       return;
     }
 
-    // "बस", "हो गया": he has finished, so read the order back.
-    if (isDonePhrase(said)) {
+    // "बस", "हो गया": he has finished, so read the order back. "Send it" said
+    // before he has heard the order does the same: the summary comes first,
+    // and a yes (or "send it" again) after it sends.
+    if (isDonePhrase(said) || isSendPhrase(said)) {
       await readBack(said);
       return;
     }

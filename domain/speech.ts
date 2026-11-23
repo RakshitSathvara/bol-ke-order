@@ -73,3 +73,27 @@ export function isConfirmPhrase(transcript: string): boolean {
     (phrase) => said === phrase || said.startsWith(`${phrase} `) || said.endsWith(` ${phrase}`),
   );
 }
+
+/**
+ * "Send", "send it", "भेज दो", "order भेज दो": the command to send the order.
+ * Only the bare command counts. "Maggi 2 carton भेज दो" is how a shopkeeper
+ * often words an order line, so anything with a number or a product in it is
+ * not a send. Matched in code; the model never decides to send.
+ */
+const SEND_FILLER = new Set([
+  "हाँ", "हां", "जी", "ठीक", "है", "अब", "तो", "बस", "अच्छा", "इसे", "इसको", "ये", "यह", "को", "order", "ऑर्डर",
+  "ok", "okay", "yes", "please", "the", "it", "this", "my", "now",
+]);
+const SEND_COMMANDS = new Set([
+  "send", "send कर दो", "send कर दीजिये", "send कर दीजिए", "send करो",
+  "भेज दो", "भेज दीजिये", "भेज दीजिए", "भेजो", "भेज देना",
+  "bhej do", "bhej dijiye", "bhejo",
+]);
+
+export function isSendPhrase(transcript: string): boolean {
+  const said = normalise(transcript);
+  if (said === "" || /\d/.test(said) || REFUSALS.test(said)) return false;
+  const words = said.split(" ");
+  if (words.length > 6) return false;
+  return SEND_COMMANDS.has(words.filter((word) => !SEND_FILLER.has(word)).join(" "));
+}

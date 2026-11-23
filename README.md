@@ -32,7 +32,7 @@ A store login never opens the distributor site, and the other way round. Each si
 | Screen | What it is for |
 |---|---|
 | **Home** `/store` | Today's order at a glance, this month's orders, recent orders, most-ordered items |
-| **Order बोलिये** `/store/order` | Speak the order. A waveform shows your voice as you speak and the app's voice as it answers. Lines appear with catalogue matches and an estimated total; questions are spoken and can be answered by voice or tap. "Maggi हटा दो" takes a line off; "पूरा सुनाओ" reads every line; "बस" reads the summary; "हाँ, भेज दो" sends it |
+| **Order बोलिये** `/store/order` | Speak the order. A waveform shows your voice as you speak and the app's voice as it answers. Lines appear with catalogue matches and an estimated total; questions are spoken and can be answered by voice or tap. "Maggi हटा दो" takes a line off; "पूरा सुनाओ" reads every line; "बस" or "send it" reads the summary; "हाँ" or "भेज दो" after it sends the order |
 | **Orders** `/store/orders` | Every order and where it stands with the distributor, with any message they wrote. Repeat a past order, or take back one the distributor has not acted on |
 | **Catalogue** `/store/catalogue` | The distributor's items and prices (read only), and the words this shop uses for each item |
 | **Activity** `/store/activity` | What was heard and how long hearing and understanding took |
@@ -291,7 +291,7 @@ Playback stays a plain audio element; the decode is only for drawing, so a failu
 
 The voice is one line, `TTS_SPEAKER` in `domain/speech.ts`. Listen to the files in `voice-samples/` (not committed) and pick one. While the app is speaking the mic is paused, so it does not transcribe its own voice.
 
-The summary sentence is written by code, not by a model, so the item count and total always match the saved order. So is the full reading for "पूरा सुनाओ": one sentence per saved line, sent to speech in pieces of at most 500 characters and played one after another. The words that mean "I'm done" (`बस`, `हो गया`, …) and "read me everything" are fixed lists in the same file.
+The summary sentence is written by code, not by a model, so the item count and total always match the saved order. So is the full reading for "पूरा सुनाओ": one sentence per saved line, sent to speech in pieces of at most 500 characters and played one after another. The words that mean "I'm done" (`बस`, `हो गया`, …), "read me everything" and "send it" are fixed lists in the same file.
 
 ## The catalogue
 

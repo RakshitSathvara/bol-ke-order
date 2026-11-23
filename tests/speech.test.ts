@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OrderView, SavedLine } from "@/domain/schema";
-import { TTS_MODEL, TTS_SPEAKER, isConfirmPhrase, isDonePhrase, isReadAllPhrase } from "@/domain/speech";
+import {
+  TTS_MODEL,
+  TTS_SPEAKER,
+  isConfirmPhrase,
+  isDonePhrase,
+  isReadAllPhrase,
+  isSendPhrase,
+} from "@/domain/speech";
 import { SpeakError, sarvamSpeaker } from "@/lib/adapters/speak";
 import { linesSpeech, removalSpeech, spokenName, summariseOrder } from "@/lib/orders/summary";
 
@@ -58,6 +65,44 @@ const line = (overrides: Partial<SavedLine> = {}): SavedLine => ({
   ...overrides,
 });
 const order = (lines: SavedLine[], estimated_total: number | null): Pick<OrderView, "lines" | "estimated_total"> => ({ lines, estimated_total });
+
+describe("isSendPhrase", () => {
+  it("hears the bare command to send the order", () => {
+    for (const said of [
+      "Send.",
+      "send it",
+      "Send the order",
+      "भेज दो",
+      "order भेज दो।",
+      "हाँ, भेज दो",
+      "ठीक है, अब भेज दो",
+      "बस भेज दो",
+      "send कर दो",
+      "भेज दीजिये",
+      "bhej do",
+    ]) {
+      expect(isSendPhrase(said), said).toBe(true);
+    }
+  });
+
+  it("is not set off by an order line that asks for goods to be sent", () => {
+    for (const said of [
+      "Maggi 2 carton भेज दो",
+      "Parle-G भेज दो",
+      "2 carton भेज देना",
+      "Surf Excel भेजो",
+      "send 5 carton Maggi",
+    ]) {
+      expect(isSendPhrase(said), said).toBe(false);
+    }
+  });
+
+  it("is not set off by a refusal, a bare yes or silence", () => {
+    for (const said of ["मत भेजो", "अभी नहीं भेजो", "don't send, wait", "हाँ", "", "बस"]) {
+      expect(isSendPhrase(said), said).toBe(false);
+    }
+  });
+});
 
 describe("isReadAllPhrase", () => {
   it("hears a request to read every line", () => {
