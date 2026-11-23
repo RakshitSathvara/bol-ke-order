@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ParsedOrder } from "@/domain/schema";
 import type { CatalogueCandidate } from "@/lib/adapters/parseOrder";
+import { pickUnique } from "@/lib/orders/compute";
 import { splitPhrases } from "./phrases";
 
 /** Top catalogue candidates for one product phrase. */
@@ -58,4 +60,33 @@ export async function buildCandidates(
     for (const candidate of results[index]) candidateIds.add(candidate.catalogue_item_id);
   });
   return { candidates, candidateIds };
+}
+
+/**
+ * A second look for lines the model understood but left without a catalogue
+ * item. That happens when the words he just said did not name the product,
+ * for example "250 g वाला" in answer to "which pack?": the model fills in the
+ * product from the line it replaces, but no candidate was offered for it.
+ *
+ * The product and pack the model wrote are matched again as one phrase, in
+ * code. Only a single clear winner is taken, and never for a line that
+ * carries a question, so an honest "which one?" is not papered over. If the
+ * lookup fails, the line simply stays unmatched.
+ */
+export async function matchUnresolved(parsed: ParsedOrder, match: MatchFn): Promise<ParsedOrder> {
+  const asked = new Set(parsed.clarifications.map((clarification) => clarification.line_index));
+  const lines = await Promise.all(
+    parsed.lines.map(async (line, index) => {
+      if (line.catalogue_item_id !== null || asked.has(index)) return line;
+      const phrase = [line.item, line.variant, line.pack_size].filter(Boolean).join(" ").toLowerCase();
+      if (phrase === "") return line;
+      try {
+        const winner = pickUnique(await match(phrase));
+        return winner ? { ...line, catalogue_item_id: winner.catalogue_item_id } : line;
+      } catch {
+        return line;
+      }
+    }),
+  );
+  return { ...parsed, lines };
 }

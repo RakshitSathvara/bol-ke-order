@@ -6,7 +6,7 @@ import {
 } from "@/lib/adapters/parseOrder";
 import { storeScope, unauthorized } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
-import { buildCandidates, supabaseMatchFn } from "@/lib/match/matcher";
+import { buildCandidates, matchUnresolved, supabaseMatchFn } from "@/lib/match/matcher";
 import { env } from "@/lib/env";
 import { PLACED_STATUSES } from "@/lib/orders/store";
 import { validateParsedOrder } from "@/lib/parse/validate";
@@ -129,12 +129,10 @@ export async function POST(request: Request) {
   }
 
   // Catalogue candidates for each product phrase, from this distributor only.
+  const matchFn = supabaseMatchFn(db(), scope.distributorId, scope.shopId);
   let matched;
   try {
-    matched = await buildCandidates(
-      transcript,
-      supabaseMatchFn(db(), scope.distributorId, scope.shopId),
-    );
+    matched = await buildCandidates(transcript, matchFn);
   } catch {
     console.error("parse: catalogue match failed");
     return NextResponse.json({ error: "server" }, { status: 500 });
@@ -161,7 +159,7 @@ export async function POST(request: Request) {
   }
   const parseMs = Math.round(performance.now() - startedAt);
 
-  const result = validateParsedOrder(parsed, {
+  const checked = validateParsedOrder(parsed, {
     // A copied or corrected line may keep the id it already had.
     candidateIds: new Set([
       ...matched.candidateIds,
@@ -171,6 +169,8 @@ export async function POST(request: Request) {
     ]),
     currentLineCount: currentLines.length,
   });
+  // Lines the model understood but could not tie to a catalogue item get a second look.
+  const result = await matchUnresolved(checked, matchFn);
 
   const timing = await db()
     .from("utterances")

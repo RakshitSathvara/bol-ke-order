@@ -11,7 +11,12 @@ import type { OrderLine } from "@/domain/schema";
 import { ParseError, claudeOrderParser, type CurrentLine } from "@/lib/adapters/parseOrder";
 import { createClient } from "@supabase/supabase-js";
 import { DEMO_DISTRIBUTOR_ID } from "@/domain/demo";
-import { buildCandidates, supabaseMatchFn, type CandidateSet } from "@/lib/match/matcher";
+import {
+  buildCandidates,
+  matchUnresolved,
+  supabaseMatchFn,
+  type CandidateSet,
+} from "@/lib/match/matcher";
 import { validateParsedOrder } from "@/lib/parse/validate";
 import phrases from "../phrases.json";
 import { scorePhrase, type Phrase, type SlimLine } from "./score";
@@ -86,10 +91,12 @@ describe.skipIf(!apiKey)(`parser phrase set (${model})`, () => {
               lastOrderLines: (phrase.last_order_lines ?? []).map(toLine),
               candidates: matched.candidates,
             });
-            const checked = validateParsedOrder(parsed, {
+            const validated = validateParsedOrder(parsed, {
               candidateIds: matched.candidateIds,
               currentLineCount: currentLines.length,
             });
+            // As in the app: unmatched lines get a second look in the catalogue.
+            const checked = match ? await matchUnresolved(validated, match) : validated;
             problems = scorePhrase(
               phrase.expect,
               checked,

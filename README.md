@@ -127,9 +127,9 @@ The folder-by-folder map and the rules every route follows are at the end of thi
 ### What happens when the shopkeeper speaks
 
 1. **Record.** One tap opens the microphone. The browser sends a clip each time the speaker pauses for 1.2 seconds (`lib/client/utteranceRecorder.ts`).
-2. **Hear.** `POST /api/store/stt` passes the clip to Sarvam (`saaras:v4`, code-mixed Hindi and English), stores the clip and the transcript, and returns the transcript. A failed upload is retried once.
-3. **Fixed phrases first.** Code, not a model, handles words with a fixed meaning: "बस" reads the summary, "पूरा सुनाओ" reads every line and then the summary, "हाँ, भेज दो" straight after either sends the order, and a price or carton question is answered from the catalogue (`domain/speech.ts`, `lib/orders/price.ts`). If a question is open, the words are tried as its answer.
-4. **Understand.** Anything else goes to `POST /api/store/parse`. The server cuts the transcript into product phrases, fetches up to five catalogue candidates for each from Postgres, and asks Claude for order lines and questions in a fixed shape. Code then checks every value (`lib/parse/validate.ts`): a catalogue item must be one of the candidates offered, and anything doubtful becomes a question to the shopkeeper.
+2. **Hear.** `POST /api/store/stt` passes the clip to Sarvam (`saaras:v4`, code-mixed Hindi and English) with the shop's language and up to 50 names to listen for, stores the clip and the transcript, and returns the transcript. The language is `shops.language_code`, Hindi unless changed; left to guess, Sarvam wrote some short clips in Punjabi script. The names come from the catalogue (`domain/keyterms.ts`): what this shop orders first, then the names that cover the most items. Without them, "Parle-G" was heard as "Sparle जी" on real clips. A failed upload is retried once.
+3. **Fixed phrases first.** Code, not a model, handles words with a fixed meaning: "बस" reads the summary, "पूरा सुनाओ" reads every line and then the summary, and "हाँ" or "भेज दो" straight after either sends the order. "Send it" said before he has heard the order reads the summary first; only the bare command counts, because "Maggi 2 carton भेज दो" is an order line. A price or carton question is answered from the catalogue (`domain/speech.ts`, `lib/orders/price.ts`). If a question is open, the words are tried as its answer.
+4. **Understand.** Anything else goes to `POST /api/store/parse`. The server cuts the transcript into product phrases, fetches up to five catalogue candidates for each from Postgres, and asks Claude for order lines and questions in a fixed shape. Code then checks every value (`lib/parse/validate.ts`): a catalogue item must be one of the candidates offered, and anything doubtful becomes a question to the shopkeeper. A line the model understood but could not tie to a catalogue item gets a second lookup in code, by the product and pack it wrote; only a single clear match is taken.
 5. **Save.** The browser merges the result into the draft and saves it with `PUT /api/store/orders/:id/lines`. A correction such as "5 नहीं 8" replaces its line, "Maggi हटा दो" takes a line off, and a product said again while its line is still waiting on him replaces that line instead of adding a second one. The server re-checks and re-totals them and replaces the lines in one transaction.
 6. **Ask.** A line the app is unsure of carries a question, shown on screen and spoken (`POST /api/store/tts`, Sarvam `bulbul:v4-flash`). The answer comes by voice or tap, and teaches the app that shop's word for the item.
 7. **Send.** The order moves to `sent` and appears in the distributor's inbox, which re-checks every 15 seconds. Accept, dispatch and deliver are each a conditional update.
@@ -251,7 +251,7 @@ The build fails if a required environment variable is missing.
 
 ### The phrase set
 
-`tests/phrases.json` holds 40 Hinglish phrases with what each should produce: the lines, and any line it should take off. Every change to `domain/prompts.ts`, the model or a threshold is judged against it, and it must pass nine in ten or better (27 of the first 30; 36 of 40 today). It calls the real model once per phrase, so it is not part of `npm test` or CI:
+`tests/phrases.json` holds 41 Hinglish phrases with what each should produce: the lines, and any line it should take off. Every change to `domain/prompts.ts`, the model or a threshold is judged against it, and it must pass nine in ten or better (27 of the first 30; 37 of 41 today). It calls the real model once per phrase, so it is not part of `npm test` or CI:
 
 ```bash
 npm run eval
@@ -263,7 +263,7 @@ Results from a laptop, five calls at a time. "Time" is matching plus parsing. Th
 
 | Setting | Passed | Median time | Slowest |
 |---|---|---|---|
-| `claude-sonnet-5-5` with catalogue (current) | 40 of 40 | 2.3 s | 3.7 s |
+| `claude-sonnet-5-5` with catalogue (current) | 41 of 41 | 2.3 s | 4.2 s |
 | `claude-sonnet-5-5` with catalogue | 30 of 30 | 2.5 s | 3.4 s |
 | `claude-sonnet-5-5`, no catalogue | 30 of 30 | 2.1 s | 2.7 s |
 | `claude-sonnet-5-5`, no catalogue, `PARSE_THINKING=between_tools` | 30 of 30 | 2.2 s | 3.4 s |

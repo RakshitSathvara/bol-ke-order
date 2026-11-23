@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { catalogueIdForCode } from "@/domain/catalogueId.mjs";
-import { UNITS } from "@/domain/schema";
-import { buildCandidates } from "@/lib/match/matcher";
+import { UNITS, type OrderLine, type ParsedOrder } from "@/domain/schema";
+import { buildCandidates, matchUnresolved } from "@/lib/match/matcher";
 import { MAX_PHRASES, splitPhrases } from "@/lib/match/phrases";
 
 describe("splitPhrases", () => {
@@ -81,5 +81,67 @@ describe("catalogue", () => {
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(catalogueIdForCode("BKO-0001")).toBe(id);
     expect(catalogueIdForCode("BKO-0002")).not.toBe(id);
+  });
+});
+
+describe("matchUnresolved", () => {
+  const parsedLine = (overrides: Partial<OrderLine> = {}): OrderLine => ({
+    raw_phrase: "250 g वाला",
+    brand: "Parle",
+    item: "Parle-G",
+    variant: null,
+    pack_size: "250 g",
+    quantity: 1,
+    unit: "packet",
+    needs_quantity: false,
+    catalogue_item_id: null,
+    confidence: 0.7,
+    replaces_line_index: 0,
+    ...overrides,
+  });
+  const order = (lines: OrderLine[], asked: number[] = []): ParsedOrder => ({
+    lines,
+    clarifications: asked.map((line_index) => ({ line_index, question_hi: "कौन सा?", options: [] })),
+    removes_line_indexes: [],
+  });
+  const candidate = (id: string, score: number) => ({ catalogue_item_id: id, label: id, score });
+
+  it("ties an understood line to the one catalogue item that clearly fits", async () => {
+    const asked: string[] = [];
+    const result = await matchUnresolved(order([parsedLine()]), async (phrase) => {
+      asked.push(phrase);
+      return [candidate("parle-g-250", 0.92), candidate("parle-g-65", 0.61)];
+    });
+    // It looks up the product and pack the model wrote, not the words he said.
+    expect(asked).toEqual(["parle-g 250 g"]);
+    expect(result.lines[0].catalogue_item_id).toBe("parle-g-250");
+    expect(result.lines[0].replaces_line_index).toBe(0);
+  });
+
+  it("leaves the line unmatched when two items fit about equally, or none fits well", async () => {
+    const close = await matchUnresolved(order([parsedLine()]), async () => [
+      candidate("a", 0.8),
+      candidate("b", 0.78),
+    ]);
+    expect(close.lines[0].catalogue_item_id).toBeNull();
+    const weak = await matchUnresolved(order([parsedLine()]), async () => [candidate("a", 0.4)]);
+    expect(weak.lines[0].catalogue_item_id).toBeNull();
+  });
+
+  it("does not touch a line that carries a question, or one already matched", async () => {
+    const lookups = vi.fn(async () => [candidate("x", 0.99)]);
+    const result = await matchUnresolved(
+      order([parsedLine(), parsedLine({ catalogue_item_id: "kept" })], [0]),
+      lookups,
+    );
+    expect(lookups).not.toHaveBeenCalled();
+    expect(result.lines.map((line) => line.catalogue_item_id)).toEqual([null, "kept"]);
+  });
+
+  it("keeps the order as it was if the lookup fails", async () => {
+    const result = await matchUnresolved(order([parsedLine()]), async () => {
+      throw new Error("database down");
+    });
+    expect(result.lines[0].catalogue_item_id).toBeNull();
   });
 });
