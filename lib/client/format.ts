@@ -11,14 +11,16 @@ export function seconds(ms: number | null | undefined): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
-type Lang = "en" | "hi";
+type Lang = "hinglish" | "en" | "gu";
 
 const dayMonth = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
 const clock = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" });
-const LOCALE = { en: "en-IN", hi: "hi-IN" } as const;
+// Hinglish writes its dates the English way: "Sunday, 29 November".
+const LOCALE = { hinglish: "en-IN", en: "en-IN", gu: "gu-IN" } as const;
 const WORDS = {
+  hinglish: { today: "Aaj", yesterday: "Kal", daysAgo: (days: number) => `${days} din pehle` },
   en: { today: "Today", yesterday: "Yesterday", daysAgo: (days: number) => `${days} days ago` },
-  hi: { today: "आज", yesterday: "कल", daysAgo: (days: number) => `${days} दिन पहले` },
+  gu: { today: "આજે", yesterday: "ગઈકાલે", daysAgo: (days: number) => `${days} દિવસ પહેલાં` },
 } as const;
 
 function daysBetween(a: Date, b: Date): number {
@@ -26,7 +28,7 @@ function daysBetween(a: Date, b: Date): number {
   return Math.round((start(a) - start(b)) / 86_400_000);
 }
 
-/** "Today", "Yesterday", "12 days ago" (or "आज", "कल", "12 दिन पहले"); after a month, "14 Nov". */
+/** "Today", "Yesterday", "12 days ago" (or "Aaj", "Kal", "12 din pehle"); after a month, "14 Nov". */
 export function relativeDay(iso: string, lang: Lang = "en", now = new Date()): string {
   const date = new Date(iso);
   const days = daysBetween(now, date);
@@ -46,14 +48,14 @@ export function timeOfDay(iso: string): string {
   return clock.format(new Date(iso));
 }
 
-/** "Saturday, 21 November" or "शनिवार, 21 नवंबर" */
+/** "Saturday, 21 November", or in Gujarati "શનિવાર, 21 નવેમ્બર" */
 export function todayLine(lang: Lang = "en", now = new Date()): string {
   const weekday = new Intl.DateTimeFormat(LOCALE[lang], { weekday: "long" }).format(now);
   const date = new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "long" }).format(now);
   return `${weekday}, ${date}`;
 }
 
-/** "Today, 9:45 pm", "Yesterday, 2:10 pm", "14 Nov, 9:45 pm" (or "आज, 9:45 pm"). */
+/** "Today, 9:45 pm", "Yesterday, 2:10 pm", "14 Nov, 9:45 pm" (or "Aaj, 9:45 pm"). */
 export function whenText(iso: string | null, lang: Lang = "en", now = new Date()): string {
   if (!iso) return "—";
   const date = new Date(iso);

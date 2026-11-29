@@ -23,6 +23,11 @@ function Svg({ size = 20, children, ...props }: IconProps) {
   );
 }
 
+export const MenuIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Svg>
+);
 export const HomeIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />

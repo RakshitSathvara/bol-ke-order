@@ -6,32 +6,31 @@ To run it on your own machine with one command and no keys, see [Run with Docker
 
 ## What works today
 
-Two sites in one app, each with its own pages and its own look. There is no sign-in: the address opens the shop's dashboard, and the button in the top-right corner of each site opens the other.
+Two sites in one app, each with its own pages and its own look. There is no sign-in: the address opens the shop's order page, and the button in the top-right corner of each site opens the other.
 
 | | Store site `/store` | Distributor site `/distributor` |
 |---|---|---|
 | Who | The kirana owner | The wholesale distributor |
 | Opens at | `/` and `/store` | `/distributor`, or the top-right button on the store site |
-| Language | English first; Hindi from the switch | English first; Hindi from the switch |
+| Language | Hinglish in Latin script first; English and Gujarati from the switch | The same switch; screens in English until translated |
 | Accent | Green | Blue |
 
 ### Language
 
-Both sites open in English. The `English | हिन्दी` switch (in the sidebar, and
-in the top bar on a phone) changes every screen and is remembered on that device. Screen text lives in `lib/i18n/dictionary.ts`;
-`tests/i18n.test.ts` fails if a string on screen has no translation.
+Both sites open in Hinglish, written in Latin script, as Activity 2 asks. The `Hinglish | English | ગુજરાતી` switch changes the screens and is remembered on that device. On the store site it is in the top bar on a laptop and in the menu on a phone; on the distributor site, in the sidebar and the phone's top bar. The order page and the store's frame are translated in full; other screens show English until they are. Screen text lives in `lib/i18n/dictionary.ts`, and `tests/i18n.test.ts` fails if a string on screen has no English, or a string on the order page has no Hinglish or Gujarati.
 
-The switch covers the screens only. The app still listens in Hindi and Hinglish,
-and its spoken questions, order summary and price answers stay in Hindi.
+The switch covers the screens only. The app still listens in Hindi and Hinglish, and its spoken questions, order summary and price answers stay in Hindi. On screen that Hindi is written in Latin letters, the way a shop types it on WhatsApp (`lib/i18n/latin.ts`): "Maggi kisse mangayein: Sharma Traders ya Gupta Agency?".
 
 Both sites work on one demo shop and its two distributors, Sharma Traders and Gupta Agency. Anyone with the address can use both, so treat the live site as a demo: see [No sign-in](#no-sign-in) and [Before going live](#before-going-live).
 
 ### Store site
 
+The order page is the store's home and has the whole screen. The other screens are in the menu (☰) in the top bar, and the top-right corner opens the distributor site.
+
 | Screen | What it is for |
 |---|---|
-| **Home** `/store` | Today's order at a glance, this month's orders, recent orders, most-ordered items |
-| **Order बोलिये** `/store/order` | Speak the order. A waveform shows your voice as you speak and the app's voice as it answers. Lines appear with catalogue matches, a tag for the distributor each goes to, and an estimated total; questions are spoken and can be answered by voice or tap. "Maggi हटा दो" takes a line off; "Maggi Gupta से मंगाओ" moves it to the other distributor; "वापस" undoes the last change; "पूरा सुनाओ" reads every line; "बस" or "send it" reads the summary, distributor by distributor; "भेज दो" after it sends one order to each distributor, and "सिर्फ Sharma को भेज दो" sends only that one |
+| **Order** `/store` | The store's home: one page in four states. **Home** is one large mic, "Bolna shuru karein". **Listening** says "Boliye", shows what was heard, and adds each line with a tag for its distributor and a tick; a question is spoken and shown large at the top with up to three buttons. **Review**, after "bas", groups the order by distributor with each one's count and value. **Sent** shows where each order went. A waveform shows your voice as you speak and the app's voice as it answers. "Maggi हटा दो" takes a line off; "Maggi Gupta से मंगाओ" moves it to the other distributor; "वापस" undoes the last change; "पूरा सुनाओ" reads every line; "बस" or "send it" reads the summary, distributor by distributor; "भेज दो" after it sends one order to each distributor, and "सिर्फ Sharma को भेज दो" sends only that one |
+| **Dashboard** `/store/dashboard` | Today's order at a glance, this month's orders, recent orders, most-ordered items |
 | **Orders** `/store/orders` | Every order, the distributor it went to and where it stands there, with any message they wrote. Repeat a past order (it replaces that distributor's lines on the open order), or take back one the distributor has not acted on |
 | **Catalogue** `/store/catalogue` | Both distributors' items and prices (read only), each marked with its distributor, and the words this shop uses for each item |
 | **Activity** `/store/activity` | What was heard and how long hearing and understanding took |
@@ -125,7 +124,7 @@ The folder-by-folder map and the rules every route follows are at the end of thi
 
 ### What happens when the shopkeeper speaks
 
-1. **Record.** One tap opens the microphone. The browser sends a clip each time the speaker pauses for 1.2 seconds (`lib/client/utteranceRecorder.ts`).
+1. **Record.** One tap opens the microphone and the app says "Boliye". The browser sends a clip each time the speaker pauses for 1.5 seconds (`lib/client/utteranceRecorder.ts`).
 2. **Hear.** `POST /api/store/stt` passes the clip to Sarvam (`saaras:v4`, code-mixed Hindi and English) with the shop's language and up to 50 names to listen for, stores the clip and the transcript, and returns the transcript. The language is `shops.language_code`, Hindi unless changed; left to guess, Sarvam wrote some short clips in Punjabi script. The names come from the catalogue (`domain/keyterms.ts`): what this shop orders first, then the names that cover the most items. Without them, "Parle-G" was heard as "Sparle जी" on real clips. A failed upload is retried once.
 3. **Fixed phrases first.** Code, not a model, handles words with a fixed meaning: "बस" reads the summary, "पूरा सुनाओ" reads every line and then the summary, and "भेज दो" straight after either sends the orders. A bare "हाँ" does not send; the summary ends by saying what to say. "सिर्फ Sharma को भेज दो" sends one distributor's order, "Maggi Gupta से मंगाओ" moves a line to the other distributor if it stocks the item, and "वापस" puts the order back as it was before the last change. "Send it" said before he has heard the order reads the summary first; only the bare command counts, because "Maggi 2 carton भेज दो" is an order line. A price or carton question is answered from the catalogue (`domain/speech.ts`, `lib/orders/price.ts`). If a question is open, the words are tried as its answer.
 4. **Understand.** Anything else goes to `POST /api/store/parse`. The server cuts the transcript into product phrases, fetches up to five catalogue candidates for each from Postgres, one per product across the shop's distributors, and asks Claude for order lines and questions in a fixed shape. The model also sees each distributor's last order. Code then checks every value (`lib/parse/validate.ts`): a catalogue item must be one of the candidates offered, and anything doubtful becomes a question to the shopkeeper. A line the model understood but could not tie to a catalogue item gets a second lookup in code, by the product and pack it wrote; only a single clear match is taken.
@@ -173,7 +172,7 @@ One command builds and starts the whole app with its own demo database. No keys 
 docker compose up --build
 ```
 
-Then open http://localhost:3000. The first build takes a few minutes. It opens on the shop's dashboard, and the button in the top-right corner opens the distributor's. There is nothing to sign in to.
+Then open http://localhost:3000. The first build takes a few minutes. It opens on the shop's order page, and the button in the top-right corner opens the distributor's. There is nothing to sign in to.
 
 **What works without keys:** both sites, two distributors' catalogues (120 items each, 30 products in both), three past orders with each, the distributor picker, repeating an order, changing quantities, sending each distributor's order to its inbox, and accepting, dispatching and delivering it. Voice needs two vendor keys, so the order screen says voice is off and leaves the mic disabled.
 
@@ -225,7 +224,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`: it opens on the shop's dashboard, and the button in the top-right corner switches to the distributor's. To watch both sides at once, open each in its own tab.
+Open `http://localhost:3000`: it opens on the shop's order page, and the button in the top-right corner switches to the distributor's. To watch both sides at once, open each in its own tab.
 
 The microphone needs HTTPS or `localhost`, so testing on a phone means deploying.
 

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Hind } from "next/font/google";
+import { Hind, Hind_Vadodara } from "next/font/google";
 import { LanguageProvider } from "@/lib/i18n";
 import "./globals.css";
 
@@ -10,6 +10,13 @@ const hind = Hind({
   weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-app",
+});
+// Hind's Gujarati sister, for the Gujarati screens (Plan 03, decision 3).
+const hindGujarati = Hind_Vadodara({
+  subsets: ["gujarati"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-gujarati",
 });
 
 export const metadata: Metadata = {
@@ -28,10 +35,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // The page starts in English; LanguageProvider sets lang when Hindi is chosen.
+    // The page starts in Hinglish, written in Latin letters; LanguageProvider sets lang when another is chosen.
     // translate="no": browsers otherwise offer to translate the page, which
     // rewrites transcripts on screen and hides what was really heard.
-    <html lang="en" translate="no" className={`notranslate ${hind.variable}`}>
+    <html lang="hi-Latn" translate="no" className={`notranslate ${hind.variable} ${hindGujarati.variable}`}>
       <body>
         <LanguageProvider>{children}</LanguageProvider>
       </body>

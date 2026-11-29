@@ -175,9 +175,10 @@ describe("format", () => {
 
   it("describes a day relative to today", () => {
     const now = new Date(2026, 10, 21, 14, 0);
-    expect(relativeDay(new Date(2026, 10, 21, 9, 0).toISOString(), "hi", now)).toBe("आज");
-    expect(relativeDay(new Date(2026, 10, 20, 23, 0).toISOString(), "hi", now)).toBe("कल");
-    expect(relativeDay(new Date(2026, 10, 14, 21, 45).toISOString(), "hi", now)).toBe("7 दिन पहले");
+    expect(relativeDay(new Date(2026, 10, 21, 9, 0).toISOString(), "hinglish", now)).toBe("Aaj");
+    expect(relativeDay(new Date(2026, 10, 20, 23, 0).toISOString(), "hinglish", now)).toBe("Kal");
+    expect(relativeDay(new Date(2026, 10, 14, 21, 45).toISOString(), "hinglish", now)).toBe("7 din pehle");
+    expect(relativeDay(new Date(2026, 10, 14, 21, 45).toISOString(), "gu", now)).toBe("7 દિવસ પહેલાં");
     expect(relativeDay(new Date(2026, 10, 14, 21, 45).toISOString(), "en", now)).toBe("7 days ago");
     expect(relativeDay(new Date(2026, 8, 1).toISOString(), "en", now)).toBe("1 Sept");
   });

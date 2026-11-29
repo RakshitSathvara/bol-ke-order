@@ -63,6 +63,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/", destination: "/store", permanent: false },
       { source: "/store/login", destination: "/store", permanent: false },
+      // The order page is the store's home now (Plan 03, step 6).
+      { source: "/store/order", destination: "/store", permanent: false },
       { source: "/distributor/login", destination: "/distributor", permanent: false },
     ];
   },

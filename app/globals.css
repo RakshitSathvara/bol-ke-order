@@ -112,7 +112,8 @@
   --shadow-pop: var(--shadow-pop);
 
   /* Hind is drawn for interfaces in both Devanagari and Latin. */
-  --font-sans: var(--font-app), system-ui, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  --font-sans: var(--font-app), var(--font-gujarati), system-ui, "Noto Sans", "Noto Sans Devanagari",
+    "Noto Sans Gujarati", sans-serif;
 }
 
 html {

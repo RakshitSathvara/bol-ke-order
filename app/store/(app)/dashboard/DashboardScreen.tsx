@@ -30,7 +30,7 @@ import { useT } from "@/lib/i18n";
 const heroButton =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50";
 
-export function HomeScreen() {
+export function DashboardScreen() {
   const t = useT();
   const router = useRouter();
   const overview = useResource<Overview>("/api/store/overview");
@@ -40,7 +40,7 @@ export function HomeScreen() {
   async function repeatLast(orderId: string) {
     setRepeating(true);
     const result = await send("POST", `/api/store/orders/${orderId}/repeat`);
-    if (result.ok) router.push("/store/order");
+    if (result.ok) router.push("/store");
     else setRepeating(false);
   }
 
@@ -117,7 +117,7 @@ export function HomeScreen() {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <Link href="/store/order" className={`${heroButton} bg-on-brand text-brand`}>
+            <Link href="/store" className={`${heroButton} bg-on-brand text-brand`}>
               <MicIcon size={20} strokeWidth={2} />
               {draft.line_count === 0 ? t("Order बोलिये") : t("जारी रखिये")}
             </Link>

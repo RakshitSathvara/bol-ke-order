@@ -10,7 +10,8 @@
  * Tune the constants on the rehearsal recordings, not by ear.
  */
 
-const SILENCE_MS = 1200;
+// 1.5 s, as Activity 2 asks: a shopkeeper pauses mid-list to look at the shelf.
+const SILENCE_MS = 1500;
 const MAX_UTTERANCE_MS = 25_000;
 /** Restart a clip that has heard nothing, so leading silence stays short. */
 const IDLE_RESTART_MS = 5000;

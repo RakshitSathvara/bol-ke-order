@@ -88,7 +88,7 @@ function OrderDetail({
   async function repeat() {
     setBusy(true);
     const result = await send("POST", `/api/store/orders/${id}/repeat`);
-    if (result.ok) router.push("/store/order");
+    if (result.ok) router.push("/store");
     else {
       setBusy(false);
       setFailed(t("Order दोहराया नहीं जा सका"));
@@ -242,7 +242,7 @@ function OrderDetail({
             ) : (
               <div className="mt-4 flex flex-wrap gap-2">
                 {order.status === "draft" ? (
-                  <Link href="/store/order" className={buttonClass("primary")}>
+                  <Link href="/store" className={buttonClass("primary")}>
                     <MicIcon size={18} />
                     {t("जारी रखिये")}
                   </Link>
@@ -288,7 +288,7 @@ export function OrdersScreen() {
         title={t("Orders")}
         subtitle={t("आपके सारे orders और distributor के पास उनकी हालत।")}
         actions={
-          <Link href="/store/order" className={buttonClass("primary")}>
+          <Link href="/store" className={buttonClass("primary")}>
             <MicIcon size={18} />
             {t("नया order")}
           </Link>

@@ -23,7 +23,16 @@ const OTHER_SITE: Record<Role, { href: string; label: string; short: string; ico
   distributor: { href: "/store", label: "Shop dashboard", short: "Shop", icon: StoreIcon },
 };
 
-export function Logo({ role, compact = false }: { role: Role; compact?: boolean }) {
+export function Logo({
+  role,
+  compact = false,
+  squeeze = false,
+}: {
+  role: Role;
+  compact?: boolean;
+  /** Drop the name on a narrow phone, where the top bar is full. */
+  squeeze?: boolean;
+}) {
   const t = useT();
   const Mark = role === "store" ? MicIcon : TruckIcon;
   return (
@@ -31,7 +40,7 @@ export function Logo({ role, compact = false }: { role: Role; compact?: boolean 
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand text-on-brand">
         <Mark size={20} strokeWidth={2} />
       </span>
-      <span className="leading-tight">
+      <span className={`leading-tight ${squeeze ? "hidden min-[380px]:block" : ""}`}>
         <span className="block text-[17px] font-bold tracking-tight">{t("Bol ke Order")}</span>
         {!compact && (
           <span className="block text-xs font-medium text-ink-3">
@@ -44,7 +53,7 @@ export function Logo({ role, compact = false }: { role: Role; compact?: boolean 
 }
 
 /** The other site's dashboard: its full name on a laptop, a short one on a phone. */
-function SiteSwitch({ role, compact = false }: { role: Role; compact?: boolean }) {
+export function SiteSwitch({ role, compact = false }: { role: Role; compact?: boolean }) {
   const t = useT();
   const other = OTHER_SITE[role];
   const Icon = other.icon;
@@ -157,7 +166,7 @@ export function PortalShell({
         <header className="no-print sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur lg:hidden">
           <div className="flex h-14 items-center justify-between px-4">
             <Link href={home} className="shrink-0 rounded-xl">
-              <Logo role={role} compact />
+              <Logo role={role} compact squeeze />
             </Link>
             <span className="flex min-w-0 items-center gap-2 pl-2">
               {/* A narrow phone has no room for the name; each page shows it as its heading. */}

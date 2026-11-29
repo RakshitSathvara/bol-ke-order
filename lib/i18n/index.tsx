@@ -9,30 +9,38 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { EN, HI } from "./dictionary";
+import { EN, GU, HINGLISH } from "./dictionary";
 
 /**
- * Two languages for the screens: English (the default) and Hindi.
+ * Three languages for the screens (Plan 03, decision 3): Hinglish in Latin
+ * script, the default; English; and Gujarati.
  *
- * Text is written in the code once, in whichever language it was first written
- * in, and looked up in a dictionary for the other. `t("Add item")` gives
- * "Add item" in English and its Hindi from HI; `t("सुनाइये")` gives "सुनाइये"
- * in Hindi and its English from EN. A string missing from the dictionary is
- * shown as written, so nothing ever goes blank.
+ * Text is written in the code once, in English or in Devanagari Hindi. EN
+ * gives the English of text written in Hindi; HINGLISH and GU are keyed by
+ * the text as it is written. Text that HINGLISH or GU does not have yet is
+ * shown in English, so a screen not translated yet reads in English and never
+ * goes blank. The order page is translated in full.
  *
  * This covers the screens only. What the app says aloud, and what it hears,
- * stays Hindi and Hinglish whichever language the screen is in.
+ * stays Hindi and Hinglish whichever language the screen is in; on screen,
+ * that Hindi is written in Latin letters (lib/i18n/latin.ts).
  */
 
-export type Lang = "en" | "hi";
-export const DEFAULT_LANG: Lang = "en";
+export type Lang = "hinglish" | "en" | "gu";
+export const LANGS: readonly Lang[] = ["hinglish", "en", "gu"];
+export const DEFAULT_LANG: Lang = "hinglish";
 const STORAGE_KEY = "bko_lang";
 const CHANGED = "bko-lang-changed";
+/** The page's lang attribute for each. */
+const HTML_LANG: Record<Lang, string> = { hinglish: "hi-Latn", en: "en", gu: "gu" };
 
 export type Translate = ((text: string, values?: Record<string, string | number>) => string) & {
   /** The language in use, for dates and other things that are formatted rather than looked up. */
   lang: Lang;
 };
+
+const lookup = (dictionary: Record<string, string>, text: string): string | undefined =>
+  Object.hasOwn(dictionary, text) ? dictionary[text] : undefined;
 
 /** Looks a string up for a language and fills in {placeholders}. Pure, so it is tested. */
 export function translate(
@@ -40,7 +48,13 @@ export function translate(
   text: string,
   values?: Record<string, string | number>,
 ): string {
-  const found = (lang === "en" ? EN[text] : HI[text]) ?? text;
+  const english = lookup(EN, text) ?? text;
+  const found =
+    lang === "hinglish"
+      ? (lookup(HINGLISH, text) ?? english)
+      : lang === "gu"
+        ? (lookup(GU, text) ?? english)
+        : english;
   if (!values) return found;
   return found.replace(/\{(\w+)\}/g, (whole, name: string) =>
     name in values ? String(values[name]) : whole,
@@ -49,9 +63,11 @@ export function translate(
 
 function readStored(): Lang {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === "hi" ? "hi" : DEFAULT_LANG;
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    // "hi", the Devanagari Hindi that Hinglish replaced, opens in Hinglish.
+    return LANGS.includes(stored as Lang) ? (stored as Lang) : DEFAULT_LANG;
   } catch {
-    return DEFAULT_LANG; // storage blocked: stay in English
+    return DEFAULT_LANG; // storage blocked: stay in the default
   }
 }
 
@@ -71,7 +87,7 @@ const LanguageContext = createContext<{ lang: Lang; setLang: (lang: Lang) => voi
 
 /** Remembers the chosen language on this device and shares it with every screen. */
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  // The server always renders English; the saved choice applies once the page is live.
+  // The server always renders the default; the saved choice applies once the page is live.
   const lang = useSyncExternalStore(subscribe, readStored, () => DEFAULT_LANG);
 
   const setLang = useCallback((next: Lang) => {
@@ -84,7 +100,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
+    document.documentElement.lang = HTML_LANG[lang];
   }, [lang]);
 
   const value = useMemo(() => ({ lang, setLang }), [lang, setLang]);

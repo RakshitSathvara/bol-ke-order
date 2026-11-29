@@ -3,10 +3,11 @@ import { originAllowed } from "@/lib/auth/access";
 import nextConfig from "../next.config";
 
 describe("no sign-in", () => {
-  it("opens the shop's dashboard at the front door, and the old sign-in pages lead to their site", async () => {
+  it("opens the shop's order page at the front door, and old addresses lead to their site", async () => {
     expect(await nextConfig.redirects?.()).toEqual([
       { source: "/", destination: "/store", permanent: false },
       { source: "/store/login", destination: "/store", permanent: false },
+      { source: "/store/order", destination: "/store", permanent: false },
       { source: "/distributor/login", destination: "/distributor", permanent: false },
     ]);
   });

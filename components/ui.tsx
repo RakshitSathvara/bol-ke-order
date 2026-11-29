@@ -134,7 +134,7 @@ export function StatusPill({
   );
 }
 
-const DELTA: Record<Delta, { label: string; tone: Tone }> = {
+export const DELTA: Record<Delta, { label: string; tone: Tone }> = {
   new: { label: "नया", tone: "info" },
   more: { label: "पिछली बार से ज़्यादा", tone: "brand" },
   less: { label: "पिछली बार से कम", tone: "warn" },
