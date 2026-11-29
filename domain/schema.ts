@@ -30,10 +30,14 @@ export type OrderLine = {
   replaces_line_index: number | null;
 };
 
+/** "distributor": which distributor should get it. Otherwise a question about the product. */
+export type LineQuestionKind = "distributor";
+
 export type Clarification = {
   line_index: number;
   question_hi: string;
   options: string[];
+  kind?: LineQuestionKind;
 };
 
 export type ParsedOrder = {
@@ -43,19 +47,30 @@ export type ParsedOrder = {
   removes_line_indexes: number[];
 };
 
+/** A parsed line after routing: which distributor it goes to; null while that is being asked. */
+export type RoutedLine = OrderLine & { distributor_id: string | null };
+
+export type RoutedOrder = Omit<ParsedOrder, "lines"> & { lines: RoutedLine[] };
+
 /** The open question on a saved line. */
 export type LineQuestion = {
   question_hi: string;
   options: string[];
+  kind?: LineQuestionKind;
 };
 
 export type ResolvedBy = "auto" | "voice" | "tap";
 export type Delta = "new" | "same" | "more" | "less";
 
+/** One of the shop's distributors. */
+export type Distributor = { id: string; name: string };
+
 /** A line as the phone sends it to be saved. */
 export type DraftLine = Omit<OrderLine, "needs_quantity" | "replaces_line_index"> & {
   clarification: LineQuestion | null;
   resolved_by: ResolvedBy | null;
+  /** Whose order the line goes on. A matched line always has its catalogue row's distributor. */
+  distributor_id: string | null;
 };
 
 /** A saved line as the server returns it, with what the screen needs. */
@@ -92,4 +107,8 @@ export type OrderView = {
   distributor_note: string | null;
   estimated_total: number | null;
   lines: SavedLine[];
+  /** Whose inbox a placed order is in; null for the draft, which spans distributors. */
+  distributor_id: string | null;
+  /** The shop's distributors, in the shop's order, for names and grouping. */
+  distributors: Distributor[];
 };

@@ -9,31 +9,66 @@ export type MatchFn = (phrase: string) => Promise<CatalogueCandidate[]>;
 
 export const MATCH_LIMIT = 5;
 
+/** A row from match_catalogue_many: one distributor's catalogue row. */
+export type MatchRow = {
+  catalogue_item_id: string;
+  label: string;
+  score: number;
+  item_distributor_id: string;
+  item_product_key: string | null;
+};
+
 /**
- * Calls the match_catalogue SQL function for one distributor's catalogue.
- * With a shop, that shop's own words for products count as well as the names
- * that came with the catalogue; without one, only the catalogue's names do.
+ * One candidate per product. Two distributors' rows for the same product
+ * share a product key and come back as one candidate: the better score, and
+ * on a tie the row of the distributor listed first. Which distributor gets
+ * the line is decided afterwards, in code (lib/orders/route.ts).
+ */
+export function oneRowPerProduct(rows: MatchRow[], distributorIds: string[]): CatalogueCandidate[] {
+  const rank = (id: string) => {
+    const at = distributorIds.indexOf(id);
+    return at === -1 ? distributorIds.length : at;
+  };
+  // Stable: rows with the same score and distributor keep the database's order.
+  const sorted = [...rows].sort(
+    (a, b) => b.score - a.score || rank(a.item_distributor_id) - rank(b.item_distributor_id),
+  );
+  const seen = new Set<string>();
+  const candidates: CatalogueCandidate[] = [];
+  for (const row of sorted) {
+    const key = row.item_product_key ?? row.catalogue_item_id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    candidates.push({
+      catalogue_item_id: row.catalogue_item_id,
+      label: row.label,
+      score: Math.round(row.score * 100) / 100,
+    });
+  }
+  return candidates;
+}
+
+/**
+ * Calls the match_catalogue_many SQL function over the shop's distributors'
+ * catalogues. With a shop, that shop's own words for products count as well as
+ * the names that came with the catalogue; without one, only the catalogue's do.
  */
 export function supabaseMatchFn(
   client: SupabaseClient,
-  distributorId: string,
+  distributorIds: string | string[],
   shopId: string | null = null,
 ): MatchFn {
+  const ids = Array.isArray(distributorIds) ? distributorIds : [distributorIds];
   return async (phrase) => {
-    const { data, error } = await client.rpc("match_catalogue", {
-      p_distributor_id: distributorId,
+    const { data, error } = await client.rpc("match_catalogue_many", {
+      p_distributor_ids: ids,
       p_phrase: phrase,
       p_shop_id: shopId,
-      p_limit: MATCH_LIMIT,
+      // A product two distributors stock comes back twice; ask for enough rows.
+      p_limit: MATCH_LIMIT * Math.max(ids.length, 1),
     });
-    if (error) throw new Error(`match_catalogue failed: ${error.code ?? "unknown"}`);
-    return (data as { catalogue_item_id: string; label: string; score: number }[]).map(
-      (row) => ({
-        catalogue_item_id: row.catalogue_item_id,
-        label: row.label,
-        score: Math.round(row.score * 100) / 100,
-      }),
-    );
+    if (error) throw new Error(`match_catalogue_many failed: ${error.code ?? "unknown"}`);
+    return oneRowPerProduct(data as MatchRow[], ids).slice(0, MATCH_LIMIT);
   };
 }
 

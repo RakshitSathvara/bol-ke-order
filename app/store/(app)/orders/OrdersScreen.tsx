@@ -59,13 +59,13 @@ function statusLine(order: OrderView, t: Translate): string {
 
 function OrderDetail({
   id,
-  draftLines,
+  draft,
   onClose,
   onChanged,
 }: {
   id: string;
-  /** Lines on the open draft, which repeating an order would replace. */
-  draftLines: number;
+  /** The open draft, part of which repeating an order replaces. */
+  draft: Pick<OrderSummary, "line_count" | "lines_per_distributor"> | null;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -76,6 +76,14 @@ function OrderDetail({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const order = detail.data?.order;
+  const distributorName =
+    order?.distributors.find((distributor) => distributor.id === order.distributor_id)?.name ?? null;
+  // Repeating an order replaces only its own distributor's lines on the draft.
+  const draftLines = !draft
+    ? 0
+    : order?.distributor_id
+      ? (draft.lines_per_distributor[order.distributor_id] ?? 0)
+      : draft.line_count;
 
   async function repeat() {
     setBusy(true);
@@ -122,6 +130,9 @@ function OrderDetail({
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-xl font-bold">{dateTime(order.created_at)}</h2>
                 <StatusPill status={order.status} />
+                {distributorName && order.status !== "draft" && (
+                  <span className="text-[15px] font-semibold text-ink-2">{distributorName}</span>
+                )}
               </div>
               <p className="mt-0.5 text-sm text-ink-2">{statusLine(order, t)}</p>
               {order.distributor_note && (
@@ -198,7 +209,12 @@ function OrderDetail({
             {asking === "repeat" ? (
               <div className="mt-4 rounded-xl border border-warn-line bg-warn-soft p-3.5">
                 <p className="font-semibold text-warn">
-                  {t("चालू order की {n} items हट जाएँगी और यह order उनकी जगह आ जाएगा।", { n: draftLines })}
+                  {distributorName
+                    ? t("चालू order में {name} की {n} items हट जाएँगी और यह order उनकी जगह आ जाएगा।", {
+                        name: distributorName,
+                        n: draftLines,
+                      })
+                    : t("चालू order की {n} items हट जाएँगी और यह order उनकी जगह आ जाएगा।", { n: draftLines })}
                 </p>
                 <div className="mt-3 flex gap-2">
                   <Button size="sm" disabled={busy} onClick={repeat}>
@@ -264,7 +280,7 @@ export function OrdersScreen() {
   const orders = list.data?.orders ?? [];
   const has = FILTERS.find((entry) => entry.key === filter)!.has;
   const shown = orders.filter((order) => has(order.status));
-  const draftLines = orders.find((order) => order.status === "draft")?.line_count ?? 0;
+  const draft = orders.find((order) => order.status === "draft") ?? null;
 
   return (
     <>
@@ -348,7 +364,7 @@ export function OrdersScreen() {
               <OrderDetail
                 key={selected}
                 id={selected}
-                draftLines={draftLines}
+                draft={draft}
                 onClose={() => setSelected(null)}
                 onChanged={list.reload}
               />

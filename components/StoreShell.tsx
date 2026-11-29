@@ -28,7 +28,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
       tabs={TABS}
       action={{ href: "/store/order", label: "Order बोलिये" }}
       title={shop.data?.shop.name}
-      subtitle={shop.data ? t("Distributor: {name}", { name: shop.data.distributor.name }) : undefined}
+      subtitle={
+        shop.data
+          ? t("Distributors: {names}", { names: shop.data.distributors.map((one) => one.name).join(", ") })
+          : undefined
+      }
     >
       {children}
     </PortalShell>

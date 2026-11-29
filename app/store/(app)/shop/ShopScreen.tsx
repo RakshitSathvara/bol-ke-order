@@ -94,18 +94,18 @@ export function ShopScreen() {
           <ShopForm info={info} onSaved={(next) => shop.setData(next)} />
 
           <Card className="p-5 lg:p-6">
-            <h2 className="text-lg font-bold">{t("Distributor")}</h2>
+            <h2 className="text-lg font-bold">{t("Distributors")}</h2>
             <p className="text-sm text-ink-2">{t("आपके orders इन्हीं के पास जाते हैं।")}</p>
-            <dl className="mt-4 space-y-3">
-              <div>
-                <dt className="text-sm font-semibold text-ink-3">{t("नाम")}</dt>
-                <dd className="text-[17px] font-medium">{info.distributor.name}</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-semibold text-ink-3">{t("WhatsApp")}</dt>
-                <dd className="text-[17px] font-medium tabular-nums">{info.distributor.whatsapp_number}</dd>
-              </div>
-            </dl>
+            <ul className="mt-4 divide-y divide-line">
+              {info.distributors.map((distributor) => (
+                <li key={distributor.id} className="py-3 first:pt-0 last:pb-0">
+                  <p className="text-[17px] font-medium">{distributor.name}</p>
+                  <p className="text-sm tabular-nums text-ink-3">
+                    {t("WhatsApp")} {distributor.whatsapp_number}
+                  </p>
+                </li>
+              ))}
+            </ul>
             <p className="mt-4 text-sm text-ink-3">
               {t("यह जानकारी distributor अपनी site से बदलते हैं।")}
             </p>

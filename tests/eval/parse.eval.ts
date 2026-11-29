@@ -10,7 +10,7 @@ import { PARSE_MODEL } from "@/domain/prompts";
 import type { OrderLine } from "@/domain/schema";
 import { ParseError, claudeOrderParser, type CurrentLine } from "@/lib/adapters/parseOrder";
 import { createClient } from "@supabase/supabase-js";
-import { DEMO_DISTRIBUTOR_ID } from "@/domain/demo";
+import { DEMO_DISTRIBUTOR_ID, DEMO_SECOND_DISTRIBUTOR_ID } from "@/domain/demo";
 import {
   buildCandidates,
   matchUnresolved,
@@ -57,7 +57,7 @@ const match =
   supabaseUrl && supabaseKey && process.env.EVAL_NO_CATALOGUE !== "1"
     ? supabaseMatchFn(
         createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } }),
-        DEMO_DISTRIBUTOR_ID,
+        [DEMO_DISTRIBUTOR_ID, DEMO_SECOND_DISTRIBUTOR_ID],
       )
     : undefined;
 const NO_CANDIDATES: CandidateSet = { candidates: {}, candidateIds: new Set() };

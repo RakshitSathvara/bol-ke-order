@@ -24,9 +24,18 @@ import {
   StatusPill,
   inputClass,
 } from "@/components/ui";
-import type { DraftLine, OrderView, SavedLine } from "@/domain/schema";
+import type { Distributor, DraftLine, OrderView, SavedLine } from "@/domain/schema";
 import type { ShopInfo } from "@/lib/shop/types";
-import { isConfirmPhrase, isDonePhrase, isReadAllPhrase, isSendPhrase } from "@/domain/speech";
+import {
+  isConfirmPhrase,
+  isDonePhrase,
+  isReadAllPhrase,
+  isSendPhrase,
+  isUndoPhrase,
+  moveCommandOf,
+  sendTargetOf,
+  type MoveCommand,
+} from "@/domain/speech";
 import { send, useResource } from "@/lib/client/api";
 import { rupees } from "@/lib/client/format";
 import {
@@ -57,9 +66,12 @@ const EXAMPLES = [
   { say: "Maggi 5 नहीं 8 carton", does: "सुधार" },
   { say: "1 carton के कितने रुपये?", does: "दाम पूछिये" },
   { say: "Maggi हटा दो", does: "Line हटाइये" },
+  { say: "Maggi Gupta से मंगाओ", does: "दूसरे distributor से मंगाइये" },
+  { say: "वापस", does: "पिछला बदलाव हटाइये" },
   { say: "पूरा सुनाओ", does: "हर item सुनिये" },
   { say: "बस", does: "पूरा order सुनिये" },
-  { say: "हाँ, भेज दो", does: "Distributor को भेजिये" },
+  { say: "हाँ, भेज दो", does: "Distributors को भेजिये" },
+  { say: "सिर्फ Sharma को भेज दो", does: "एक distributor को भेजिये" },
 ];
 
 type Banner = { tone: "info" | "done"; text: string; link?: { href: string; label: string } };
@@ -80,15 +92,22 @@ function toDraft(line: SavedLine): DraftLine {
     confidence: line.confidence,
     clarification: line.clarification,
     resolved_by: line.resolved_by,
+    distributor_id: line.distributor_id,
   };
 }
 
 const lineName = (line: SavedLine) =>
   line.label ?? [line.item, line.variant, line.pack_size].filter(Boolean).join(" · ");
 
+/** One colour per distributor, in the shop's order. */
+const TAG_STYLES = ["bg-brand-soft text-brand-strong", "bg-info-soft text-info", "bg-warn-soft text-warn"];
+
+type DistributorTag = { name: string; slot: number };
+
 function LineRow({
   line,
   index,
+  distributor,
   busy,
   onOption,
   onQuantity,
@@ -96,6 +115,8 @@ function LineRow({
 }: {
   line: SavedLine;
   index: number;
+  /** Whose order the line goes on; null while that is being asked. */
+  distributor: DistributorTag | null;
   busy: boolean;
   onOption: (optionIndex: number) => void;
   onQuantity: (quantity: number) => void;
@@ -125,10 +146,17 @@ function LineRow({
         <div className="col-start-2 row-start-1 min-w-0">
           <p className="text-[17px] font-semibold leading-snug">{name}</p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {distributor && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${TAG_STYLES[distributor.slot % TAG_STYLES.length]}`}
+              >
+                {distributor.name}
+              </span>
+            )}
             <DeltaPill delta={line.delta_vs_last} />
             {line.label === null && !question && <Pill tone="warn">{t("Catalogue में नहीं मिला")}</Pill>}
-            {/* Build Spec: 0.6 to 0.85 is accepted but highlighted. */}
-            {!question && line.confidence < 0.85 && line.label !== null && (
+            {/* Below 0.8 the app asks (Plan 03); 0.8 to 0.9 is accepted but highlighted. */}
+            {!question && line.confidence < 0.9 && line.label !== null && (
               <Pill tone="warn">{t("एक बार देख लीजिये")}</Pill>
             )}
           </div>
@@ -259,6 +287,12 @@ export function OrderDesk() {
   // True right after the readback: only then does "हाँ" confirm the order.
   const awaitingConfirmRef = useRef(false);
   const feedIdRef = useRef(1);
+  // The draft before each change, for "वापस". Cleared once anything is sent.
+  const historyRef = useRef<DraftLine[][]>([]);
+
+  function remember(order: OrderView) {
+    historyRef.current = [...historyRef.current, order.lines.map(toDraft)].slice(-20);
+  }
 
   function log(kind: FeedKind, text: string, heardText: string | null = null) {
     const id = feedIdRef.current++;
@@ -378,13 +412,17 @@ export function OrderDesk() {
     say(open ? [...lines, open.question_hi] : lines);
   }
 
-  /** Sends the order to the distributor's inbox and opens the next one. */
-  async function sendOrder(heardText: string | null = null) {
+  /**
+   * Places the draft with its distributors, one order each, or with one only
+   * ("सिर्फ Sharma को भेज दो"). Whatever is not sent stays on the draft.
+   */
+  async function sendOrder(heardText: string | null = null, onlyDistributorId: string | null = null) {
     const current = orderRef.current;
     if (!current) return;
-    const result = await send<{ sent: OrderView; draft: OrderView }>(
+    const result = await send<{ sent: OrderView[]; draft: OrderView }>(
       "POST",
       `/api/store/orders/${current.id}/send`,
+      onlyDistributorId ? { distributor_id: onlyDistributorId } : {},
     );
     if (!result.ok) {
       if (result.error === "not_ready") setNotice("पहले सवाल का जवाब दीजिये");
@@ -392,13 +430,24 @@ export function OrderDesk() {
       return;
     }
     const { sent, draft } = result.data;
-    const text = t("Order distributor को भेज दिया · {n} items, {amount}", {
-      n: sent.lines.length,
-      amount: rupees(sent.estimated_total),
-    });
+    // What went out cannot be taken back with "वापस".
+    historyRef.current = [];
+    const nameOf = (id: string | null) =>
+      current.distributors.find((distributor) => distributor.id === id)?.name ?? "Distributor";
+    const text = sent
+      .map((order) =>
+        t("{name}: {n} items, {amount}", {
+          name: nameOf(order.distributor_id),
+          n: order.lines.length,
+          amount: rupees(order.estimated_total),
+        }),
+      )
+      .join(" · ");
     show(draft);
     setBanner({ tone: "done", text, link: { href: "/store/orders", label: "Orders में देखिये" } });
-    say("Order भेज दिया।");
+    if (sent.length === 1) say(`${nameOf(sent[0].distributor_id)} को order भेज दिया।`);
+    else if (sent.length === 2) say("दोनों order भेज दिए।");
+    else say("सब order भेज दिए।");
     log("done", text, heardText);
   }
 
@@ -415,12 +464,34 @@ export function OrderDesk() {
     setHeard(said);
     setBanner(null); // an earlier answer no longer applies to these words
 
-    // "हाँ, भेज दो" right after the readback sends the order. Matched in code:
-    // the model never decides to send.
+    // "भेज दो" right after the readback sends the order; "सिर्फ Sharma को भेज दो"
+    // sends one distributor's. Matched in code: the model never decides to send,
+    // and a bare "हाँ" does not send either.
+    const distributors = current.distributors;
     const wasAwaiting = awaitingConfirmRef.current;
     awaitingConfirmRef.current = false;
-    if (wasAwaiting && (isConfirmPhrase(said) || isSendPhrase(said))) {
-      await sendOrder(said);
+    const sendTo = sendTargetOf(said, distributors);
+    if (wasAwaiting && (sendTo || isSendPhrase(said))) {
+      await sendOrder(said, sendTo?.id ?? null);
+      return;
+    }
+    if (wasAwaiting && isConfirmPhrase(said)) {
+      awaitingConfirmRef.current = true;
+      setNotice("भेजने के लिए “भेज दो” बोलिये");
+      say("भेजने के लिए भेज दो बोलिये।");
+      return;
+    }
+
+    // "Maggi Gupta से मंगाओ": the line goes to another distributor.
+    const move = moveCommandOf(said, distributors);
+    if (move) {
+      await moveLine(move, said);
+      return;
+    }
+
+    // "वापस": the order as it was before the last change.
+    if (isUndoPhrase(said)) {
+      await undo(said);
       return;
     }
 
@@ -434,7 +505,7 @@ export function OrderDesk() {
     // "बस", "हो गया": he has finished, so read the order back. "Send it" said
     // before he has heard the order does the same: the summary comes first,
     // and a yes (or "send it" again) after it sends.
-    if (isDonePhrase(said) || isSendPhrase(said)) {
+    if (isDonePhrase(said) || isSendPhrase(said) || sendTo) {
       await readBack(said);
       return;
     }
@@ -458,10 +529,12 @@ export function OrderDesk() {
     // If a question is open, these words may be its answer.
     const openIndex = current.lines.findIndex((line) => line.clarification);
     if (openIndex !== -1) {
+      remember(current);
       const answer = unwrap(
         await resolveByVoice(current.id, openIndex, stt.data.utterance_id),
         "जवाब save नहीं हुआ",
       );
+      if (!answer?.resolved) historyRef.current.pop();
       if (answer?.resolved) {
         show(answer.order);
         log("answered", t("जवाब मिला: {name}", { name: lineName(answer.order.lines[openIndex]) }), said);
@@ -488,8 +561,12 @@ export function OrderDesk() {
     }
 
     const lines = applyParsed(current.lines.map(toDraft), parsed.data);
+    remember(current);
     const saved = unwrap(await saveOrderLines(current.id, lines), "Order save नहीं हुआ");
-    if (!saved) return;
+    if (!saved) {
+      historyRef.current.pop();
+      return;
+    }
     const askedAloud = show(saved.order);
 
     if (removed.length > 0) {
@@ -517,6 +594,90 @@ export function OrderDesk() {
           : t("{n} item order में", { n: parsed.data.lines.length }),
       said,
     );
+    // A corrected line is said back, so the change is heard hands-free.
+    if (only && only.replaces_line_index !== null && !askedAloud) {
+      const changed = saved.order.lines[only.replaces_line_index];
+      if (changed) say(linesSpeech([changed]));
+    }
+  }
+
+  /** "Maggi Gupta से मंगाओ": the line goes on that distributor's order, if it stocks it. */
+  async function moveLine(move: MoveCommand<Distributor>, heardText: string) {
+    const current = orderRef.current;
+    if (!current) return;
+    const words = move.productWords;
+    const all = current.lines.map((line, index) => ({ line, index }));
+    // With no product named: the line asking "किससे मंगाएं?", else the last one.
+    const asking = all.filter(({ line }) => line.clarification?.kind === "distributor");
+    const found =
+      words.length === 0
+        ? (asking.length > 0 ? asking : all).slice(-1)
+        : all.filter(({ line }) => {
+            // As written in the catalogue, and as he said it ("मैगी").
+            const name = `${line.label ?? ""} ${line.brand ?? ""} ${line.item} ${line.raw_phrase}`.toLowerCase();
+            return words.every((word) => name.includes(word));
+          });
+    if (found.length !== 1) {
+      setNotice("कौन सा item? नाम के साथ बोलिये");
+      say("कौन सा item? नाम के साथ बोलिये।");
+      log("missed", t("कौन सा item? नाम के साथ बोलिये"), heardText);
+      return;
+    }
+    const { line, index } = found[0];
+    const name = spokenName(line);
+    const distributor = move.distributor.name;
+    if (line.distributor_id === move.distributor.id) {
+      say(`${name} पहले से ${distributor} से है।`);
+      log("answered", t("{name} पहले से {distributor} से है", { name, distributor }), heardText);
+      return;
+    }
+    remember(current);
+    const lines = current.lines.map(toDraft).map((draft, i) =>
+      i !== index
+        ? draft
+        : {
+            ...draft,
+            distributor_id: move.distributor.id,
+            // Naming the distributor answers "किससे मंगाएं?".
+            ...(draft.clarification?.kind === "distributor"
+              ? { clarification: null, resolved_by: "voice" as const }
+              : {}),
+          },
+    );
+    const saved = unwrap(await saveOrderLines(current.id, lines), "Order save नहीं हुआ");
+    if (!saved) {
+      historyRef.current.pop();
+      return;
+    }
+    show(saved.order);
+    if (saved.order.lines[index]?.distributor_id === move.distributor.id) {
+      say(`${name} अब ${distributor} से।`);
+      log("answered", t("{name} अब {distributor} से", { name, distributor }), heardText);
+    } else {
+      // That distributor does not stock it, so the line stayed where it was.
+      historyRef.current.pop();
+      const text = t("{distributor} के पास {name} नहीं है", { name, distributor });
+      setNotice(text);
+      say(`${distributor} के पास ${name} नहीं है।`);
+      log("missed", text, heardText);
+    }
+  }
+
+  /** "वापस": the order as it was before the last change. */
+  async function undo(heardText: string) {
+    const current = orderRef.current;
+    if (!current) return;
+    const previous = historyRef.current.pop();
+    if (!previous) {
+      setNotice("वापस करने को कुछ नहीं है");
+      say("वापस करने को कुछ नहीं है।");
+      return;
+    }
+    const saved = unwrap(await saveOrderLines(current.id, previous), "Order save नहीं हुआ");
+    if (!saved) return;
+    show(saved.order);
+    say("पिछला बदलाव हटा दिया।");
+    log("removed", t("पिछला बदलाव हटा दिया"), heardText);
   }
 
   function handleUtterance(audio: Blob, durationMs: number) {
@@ -529,10 +690,12 @@ export function OrderDesk() {
     enqueue(async () => {
       const current = orderRef.current;
       if (!current) return;
+      remember(current);
       const answer = unwrap(
         await resolveByTap(current.id, lineIndex, optionIndex),
         "जवाब save नहीं हुआ",
       );
+      if (!answer?.resolved) historyRef.current.pop();
       if (!answer) return;
       show(answer.order);
       if (!answer.resolved) setNotice("यह जवाब काफ़ी नहीं था, फिर बताइये");
@@ -546,11 +709,13 @@ export function OrderDesk() {
     enqueue(async () => {
       const current = orderRef.current;
       if (!current) return;
+      remember(current);
       const saved = unwrap(
         await saveOrderLines(current.id, change(current.lines.map(toDraft))),
         "Order save नहीं हुआ",
       );
       if (saved) show(saved.order);
+      else historyRef.current.pop();
     });
   }
 
@@ -605,7 +770,13 @@ export function OrderDesk() {
   const lines = order?.lines ?? [];
   const busy = working > 0;
   const openQuestions = lines.filter((line) => line.clarification).length;
-  const canFinish = lines.length > 0 && openQuestions === 0 && !busy;
+  // Every line needs a distributor before anything can be sent.
+  const canFinish =
+    lines.length > 0 && openQuestions === 0 && lines.every((line) => line.distributor_id) && !busy;
+  const tagFor = (line: SavedLine): DistributorTag | null => {
+    const slot = order ? order.distributors.findIndex((distributor) => distributor.id === line.distributor_id) : -1;
+    return order && slot !== -1 ? { name: order.distributors[slot].name, slot } : null;
+  };
 
   const status = notice
     ? { text: notice, className: "text-danger" }
@@ -682,6 +853,7 @@ export function OrderDesk() {
                   key={`${index}-${line.raw_phrase}-${line.catalogue_item_id}`}
                   line={line}
                   index={index}
+                  distributor={tagFor(line)}
                   busy={busy}
                   onOption={(optionIndex) => chooseOption(index, optionIndex)}
                   onQuantity={(quantity) => setQuantity(index, quantity)}

@@ -7,6 +7,8 @@ export type InboxStatus = Exclude<OrderStatus, "draft" | "cancelled">;
 
 export type DistributorProfile = {
   distributor: { id: string; name: string; whatsapp_number: string };
+  /** Every distributor, for the site's picker: there is no sign-in to tell them apart. */
+  distributors: { id: string; name: string }[];
 };
 
 export type InboxOrder = {

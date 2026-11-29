@@ -8,9 +8,11 @@ import { storeScope, unauthorized } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
 import { buildCandidates, matchUnresolved, supabaseMatchFn } from "@/lib/match/matcher";
 import { env } from "@/lib/env";
-import { PLACED_STATUSES } from "@/lib/orders/store";
+import { routeParsed } from "@/lib/orders/route";
+import { PLACED_STATUSES, routingFor } from "@/lib/orders/store";
 import { validateParsedOrder } from "@/lib/parse/validate";
 import type { OrderLine } from "@/domain/schema";
+import { asciiDigits } from "@/domain/speech";
 
 export const maxDuration = 30;
 
@@ -35,12 +37,20 @@ type LineRow = Pick<
   "brand" | "item" | "variant" | "pack_size" | "quantity" | "unit" | "raw_phrase" | "catalogue_item_id"
 > & { confidence: number | null };
 
-/** A line on the open order also says whether it is still waiting on the shopkeeper. */
-type CurrentRow = LineRow & { clarification: unknown };
+/** A line on the open order also says whether it is still waiting on the shopkeeper, and whose it is. */
+type CurrentRow = LineRow & { clarification: unknown; distributor_id: string | null };
 
+/** Only these fields reach the model: not whose line it is, nor its position. */
 function toOrderLine(row: LineRow): OrderLine {
   return {
-    ...row,
+    brand: row.brand,
+    item: row.item,
+    variant: row.variant,
+    pack_size: row.pack_size,
+    quantity: row.quantity,
+    unit: row.unit,
+    raw_phrase: row.raw_phrase,
+    catalogue_item_id: row.catalogue_item_id,
     confidence: row.confidence ?? 0,
     needs_quantity: row.quantity === null,
     replaces_line_index: null,
@@ -87,49 +97,58 @@ export async function POST(request: Request) {
   if (!utterance.data) {
     return NextResponse.json({ error: "utterance_not_found" }, { status: 404 });
   }
-  const transcript = (utterance.data.transcript ?? "").trim();
+  const transcript = asciiDigits((utterance.data.transcript ?? "").trim());
   if (!transcript) {
     return NextResponse.json({ lines: [], clarifications: [], removes_line_indexes: [] });
   }
 
-  // Lines already on this order, and the shop's last sent order.
-  const [current, lastOrder] = await Promise.all([
+  // Lines already on this order, and recent placed orders: the newest one of
+  // each distributor is that distributor's last order.
+  const [current, placed] = await Promise.all([
     db()
       .from("order_lines")
-      .select(`${LINE_COLUMNS}, clarification`)
+      .select(`${LINE_COLUMNS}, clarification, distributor_id`)
       .eq("order_id", orderId)
       .order("line_index"),
     db()
       .from("orders")
-      .select(`id, order_lines(${LINE_COLUMNS}, line_index)`)
+      .select(`id, distributor_id, order_lines(${LINE_COLUMNS}, line_index)`)
       .eq("shop_id", scope.shopId)
       .in("status", PLACED_STATUSES)
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+      .limit(20),
   ]);
-  if (current.error || lastOrder.error) {
+  if (current.error || placed.error) {
     console.error("parse: order context lookup failed");
     return NextResponse.json({ error: "server" }, { status: 500 });
   }
-  const currentLines = (current.data as CurrentRow[]).map(({ clarification, ...row }) => ({
+  const currentRows = current.data as CurrentRow[];
+  const currentLines = currentRows.map((row) => ({
     ...toOrderLine(row),
     // An open question, or no catalogue match: he may say this one again.
-    unresolved: clarification !== null || row.catalogue_item_id === null,
+    unresolved: row.clarification !== null || row.catalogue_item_id === null,
   }));
-  const lastOrderLines = (
-    (lastOrder.data?.order_lines ?? []) as (LineRow & { line_index: number })[]
-  )
-    .sort((a, b) => a.line_index - b.line_index)
-    .map(toOrderLine);
+  const seen = new Set<string>();
+  const lastOrderLines = placed.data
+    .filter((order) => {
+      if (!order.distributor_id || seen.has(order.distributor_id)) return false;
+      seen.add(order.distributor_id);
+      return true;
+    })
+    .flatMap((order) =>
+      ((order.order_lines ?? []) as (LineRow & { line_index: number })[])
+        .sort((a, b) => a.line_index - b.line_index)
+        .map(toOrderLine),
+    );
 
   const apiKey = env().ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: "parser_not_configured" }, { status: 503 });
   }
 
-  // Catalogue candidates for each product phrase, from this distributor only.
-  const matchFn = supabaseMatchFn(db(), scope.distributorId, scope.shopId);
+  // Catalogue candidates for each product phrase, from the shop's distributors.
+  const distributorIds = scope.distributors.map((distributor) => distributor.id);
+  const matchFn = supabaseMatchFn(db(), distributorIds, scope.shopId);
   let matched;
   try {
     matched = await buildCandidates(transcript, matchFn);
@@ -170,7 +189,28 @@ export async function POST(request: Request) {
     currentLineCount: currentLines.length,
   });
   // Lines the model understood but could not tie to a catalogue item get a second look.
-  const result = await matchUnresolved(checked, matchFn);
+  const matchedLines = await matchUnresolved(checked, matchFn);
+
+  // Which distributor each line goes to, decided in code (lib/orders/route.ts).
+  let result;
+  try {
+    const routing = await routingFor(
+      scope.shopId,
+      scope.distributors,
+      matchedLines.lines
+        .map((line) => line.catalogue_item_id)
+        .filter((id): id is string => id !== null),
+    );
+    result = routeParsed(matchedLines, {
+      distributors: scope.distributors,
+      offersFor: routing.offersFor,
+      lastSupplierFor: routing.lastSupplierFor,
+      currentDistributors: currentRows.map((row) => row.distributor_id),
+    });
+  } catch {
+    console.error("parse: routing lookup failed");
+    return NextResponse.json({ error: "server" }, { status: 500 });
+  }
 
   const timing = await db()
     .from("utterances")

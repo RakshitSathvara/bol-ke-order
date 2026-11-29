@@ -29,7 +29,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid_phrase" }, { status: 400 });
   }
 
-  const match = supabaseMatchFn(db(), scope.distributorId, scope.shopId);
+  const match = supabaseMatchFn(
+    db(),
+    scope.distributors.map((distributor) => distributor.id),
+    scope.shopId,
+  );
   try {
     const phrases = await Promise.all(
       splitPhrases(phrase).map(async (part) => ({

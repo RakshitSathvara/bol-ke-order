@@ -289,6 +289,8 @@ export function OrderRowBody({
     created_at: string;
     estimated_total: number | null;
     line_count: number;
+    /** Whose inbox a placed order is in. */
+    distributor_name?: string | null;
   };
 }) {
   const t = useT();
@@ -298,6 +300,7 @@ export function OrderRowBody({
         <span className="block font-semibold">{dateTime(order.created_at)}</span>
         <span className="block truncate text-sm text-ink-3">
           {relativeDay(order.created_at, t.lang)} · {t("{n} items", { n: order.line_count })}
+          {order.distributor_name ? ` · ${order.distributor_name}` : ""}
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-3">

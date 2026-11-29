@@ -26,6 +26,7 @@ const draft = (overrides: Partial<DraftLine> = {}): DraftLine => ({
   confidence: 0.9,
   clarification: null,
   resolved_by: "auto",
+  distributor_id: null,
   ...overrides,
 });
 
@@ -35,6 +36,42 @@ const catalogue = new Map<string, CatalogueInfo>([
   ["sku-sugar", { id: "sku-sugar", label: "Sugar", mrp: 46, case_size: null }],
 ]);
 const known = new Set(catalogue.keys());
+
+describe("sanitizeLines and distributors", () => {
+  const ROW_OF: Record<string, string> = { "sku-parle": "sharma", "sku-lux": "gupta" };
+  const check = { of: (id: string) => ROW_OF[id], allowed: new Set(["sharma", "gupta"]) };
+  const asking = {
+    question_hi: "Parle-G किससे मंगाएं: Sharma Traders या Gupta Agency?",
+    options: ["Sharma Traders", "Gupta Agency"],
+    kind: "distributor" as const,
+  };
+
+  it("gives a matched line its catalogue row's distributor", () => {
+    const [line] = sanitizeLines([draft({ distributor_id: "gupta" })], known, check)!;
+    expect(line.distributor_id).toBe("sharma");
+  });
+
+  it("keeps an unmatched line's distributor only if it is one of the shop's", () => {
+    const [kept] = sanitizeLines([draft({ catalogue_item_id: null, distributor_id: "gupta" })], known, check)!;
+    expect(kept.distributor_id).toBe("gupta");
+    const [dropped] = sanitizeLines([draft({ catalogue_item_id: null, distributor_id: "elsewhere" })], known, check)!;
+    expect(dropped.distributor_id).toBeNull();
+  });
+
+  it("leaves the distributor open while it is asked, or still to be asked", () => {
+    const [open] = sanitizeLines([draft({ distributor_id: "sharma", clarification: asking, resolved_by: null })], known, check)!;
+    expect(open).toMatchObject({ distributor_id: null, clarification: asking, resolved_by: null });
+    const [later] = sanitizeLines([draft({ distributor_id: null, quantity: null })], known, check)!;
+    expect(later.distributor_id).toBeNull();
+  });
+
+  it("gives a line from an older screen, sent with no distributor field, its row's", () => {
+    const { distributor_id: _ignored, ...old } = draft();
+    void _ignored;
+    const [line] = sanitizeLines([old], known, check)!;
+    expect(line.distributor_id).toBe("sharma");
+  });
+});
 
 describe("sanitizeLines", () => {
   it("keeps a valid line", () => {
@@ -93,6 +130,25 @@ describe("applyParsed", () => {
     confidence: 0.9,
     replaces_line_index: null,
     ...overrides,
+  });
+
+  it("brings each routed line's distributor, and a distributor question's kind", () => {
+    const result = applyParsed([], {
+      lines: [
+        { ...parsedLine(), distributor_id: "gupta" },
+        { ...parsedLine({ item: "Kurkure" }), distributor_id: null },
+      ],
+      clarifications: [
+        { line_index: 1, question_hi: "Kurkure किससे मंगाएं?", options: ["Sharma Traders", "Gupta Agency"], kind: "distributor" },
+      ],
+      removes_line_indexes: [],
+    });
+    expect(result.map((line) => line.distributor_id)).toEqual(["gupta", null]);
+    expect(result[1].clarification).toEqual({
+      question_hi: "Kurkure किससे मंगाएं?",
+      options: ["Sharma Traders", "Gupta Agency"],
+      kind: "distributor",
+    });
   });
 
   it("appends new lines and attaches their questions", () => {
@@ -213,6 +269,16 @@ describe("deltaVsLast", () => {
   it("falls back to item and pack when a line has no catalogue id", () => {
     const unmatched = draft({ catalogue_item_id: null });
     expect(deltaVsLast(unmatched, [draft({ catalogue_item_id: null, quantity: 2 })], catalogue)).toBe("same");
+  });
+
+  it("knows one product in two distributors' catalogues by its product key", () => {
+    const shared = new Map<string, CatalogueInfo>([
+      ["sharma-maggi", { id: "sharma-maggi", label: "Maggi 70 g", mrp: 14, case_size: 96, distributor_id: "sharma", product_key: "BKO-0001" }],
+      ["gupta-maggi", { id: "gupta-maggi", label: "Maggi 70 g", mrp: 14, case_size: 96, distributor_id: "gupta", product_key: "BKO-0001" }],
+    ]);
+    const now = draft({ catalogue_item_id: "gupta-maggi", quantity: 2 });
+    expect(deltaVsLast(now, [draft({ catalogue_item_id: "sharma-maggi", quantity: 2 })], shared)).toBe("same");
+    expect(deltaVsLast(now, [draft({ catalogue_item_id: "sharma-maggi", quantity: 1 })], shared)).toBe("more");
   });
 });
 

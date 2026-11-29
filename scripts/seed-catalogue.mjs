@@ -1,23 +1,34 @@
 /**
- * Loads domain/catalogue.csv into the Supabase project named in .env.local.
+ * Loads domain/catalogue.csv into the database named in .env.local (or the
+ * environment). Its "distributors" column says who stocks each product:
+ * Sharma Traders, Gupta Agency or both. Each distributor gets a row of its own
+ * with its own code (lib.mjs), and the rows for one product share its
+ * product_key, the code in the file.
+ *
  * Safe to run again: rows are upserted by id, and the names that came with the
- * catalogue are replaced. Each shop's own words are kept. Note that prices and
- * carton sizes edited on the distributor site are overwritten by the file.
+ * catalogue are replaced. Each shop's own words are kept. Prices and carton
+ * sizes edited on the distributor site are overwritten by the file. A row the
+ * file no longer lists is deleted, unless an order still points at it; then it
+ * is kept and reported.
  *
  *   npm run seed:catalogue
  *   npm run seed:catalogue -- --forget-learned   also deletes every shop's own
  *       words (added by hand or learned from answers)
  */
 import { catalogueIdForCode } from "../domain/catalogueId.mjs";
-import { DISTRIBUTOR_ID, database, fail, readCatalogue } from "./lib.mjs";
+import { DISTRIBUTORS, database, fail, readCatalogue, stockedBy } from "./lib.mjs";
 
 const rows = readCatalogue();
 const blank = (value) => (value === "" ? null : value);
 
-const items = rows.map((row) => ({
-  id: catalogueIdForCode(row.code),
-  distributor_id: DISTRIBUTOR_ID,
-  distributor_item_code: row.code,
+// One entry per distributor that stocks a product.
+const entries = rows.flatMap((row) => stockedBy(row).map((stock) => ({ row, stock })));
+
+const items = entries.map(({ row, stock }) => ({
+  id: catalogueIdForCode(stock.code),
+  distributor_id: stock.id,
+  distributor_item_code: stock.code,
+  product_key: row.code,
   brand: blank(row.brand),
   name: row.name,
   variant: blank(row.variant),
@@ -27,9 +38,9 @@ const items = rows.map((row) => ({
   case_size: row.case_size === "" ? null : Number(row.case_size),
 }));
 
-const aliases = rows.flatMap((row) =>
+const aliases = entries.flatMap(({ row, stock }) =>
   [...new Set(row.aliases.split("|").map((alias) => alias.trim().toLowerCase()).filter(Boolean))].map(
-    (alias) => ({ catalogue_item_id: catalogueIdForCode(row.code), alias, source: "seed" }),
+    (alias) => ({ catalogue_item_id: catalogueIdForCode(stock.code), alias, source: "seed" }),
   ),
 );
 
@@ -65,4 +76,48 @@ if (process.argv.includes("--forget-learned")) {
   console.log(`Forgot ${forgotten.data.length} of the shops' own words.`);
 }
 
-console.log(`Loaded ${items.length} items and ${aliases.length} aliases.`);
+// Rows these distributors had that the file no longer lists.
+const listed = new Set(ids);
+const existing = await db
+  .from("catalogue_items")
+  .select("id, distributor_item_code")
+  .in("distributor_id", Object.values(DISTRIBUTORS).map((distributor) => distributor.id));
+if (existing.error) fail("catalogue lookup", existing.error);
+const stale = existing.data.filter((row) => !listed.has(row.id));
+
+let removed = 0;
+const kept = [];
+for (let i = 0; i < stale.length; i += 100) {
+  const batch = stale.slice(i, i + 100);
+  const used = await db
+    .from("order_lines")
+    .select("catalogue_item_id")
+    .in("catalogue_item_id", batch.map((row) => row.id));
+  if (used.error) fail("order line lookup", used.error);
+  const onOrders = new Set(used.data.map((row) => row.catalogue_item_id));
+  for (const row of batch) {
+    if (onOrders.has(row.id)) {
+      // Still on an order: keep it, grouped with the product it is.
+      const code = row.distributor_item_code ?? "";
+      const keptRow = await db
+        .from("catalogue_items")
+        .update({ product_key: code.replace(/^GUP-/, "BKO-") || null })
+        .eq("id", row.id);
+      if (keptRow.error) fail("stale row update", keptRow.error);
+      kept.push(code || row.id);
+      continue;
+    }
+    const aliasesGone = await db.from("catalogue_aliases").delete().eq("catalogue_item_id", row.id);
+    if (aliasesGone.error) fail("stale alias cleanup", aliasesGone.error);
+    const gone = await db.from("catalogue_items").delete().eq("id", row.id);
+    if (gone.error) fail("stale row delete", gone.error);
+    removed += 1;
+  }
+}
+
+const per = Object.entries(DISTRIBUTORS)
+  .map(([name, distributor]) => `${name} ${items.filter((item) => item.distributor_id === distributor.id).length}`)
+  .join(", ");
+console.log(`Loaded ${items.length} rows for ${rows.length} products (${per}) and ${aliases.length} aliases.`);
+if (removed > 0) console.log(`Removed ${removed} rows the file no longer lists.`);
+if (kept.length > 0) console.log(`Kept ${kept.length} unlisted rows that orders still use: ${kept.join(", ")}`);

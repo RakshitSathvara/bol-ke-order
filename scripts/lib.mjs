@@ -2,8 +2,32 @@
 import fs from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
-export const DISTRIBUTOR_ID = "00000000-0000-4000-8000-000000000001"; // domain/demo.ts
+export const DISTRIBUTOR_ID = "00000000-0000-4000-8000-000000000001"; // Sharma Traders; domain/demo.ts
+export const SECOND_DISTRIBUTOR_ID = "00000000-0000-4000-8000-000000000004"; // Gupta Agency
 export const SHOP_ID = "00000000-0000-4000-8000-000000000002";
+
+/**
+ * The names used in domain/catalogue.csv's "distributors" column. Each
+ * distributor's rows get its own item code: Sharma Traders keeps the file's
+ * BKO- code, Gupta Agency the same number as GUP-.
+ */
+export const DISTRIBUTORS = {
+  sharma: { id: DISTRIBUTOR_ID, codePrefix: "BKO-" },
+  gupta: { id: SECOND_DISTRIBUTOR_ID, codePrefix: "GUP-" },
+};
+
+/** Who stocks one product of the CSV, with each distributor's own code. */
+export function stockedBy(row) {
+  return row.distributors
+    .split("|")
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .map((name) => {
+      const distributor = DISTRIBUTORS[name];
+      if (!distributor) throw new Error(`Unknown distributor "${name}" for ${row.code}`);
+      return { name, id: distributor.id, code: row.code.replace(/^BKO-/, distributor.codePrefix) };
+    });
+}
 
 export function readEnv(name) {
   if (process.env[name]) return process.env[name];

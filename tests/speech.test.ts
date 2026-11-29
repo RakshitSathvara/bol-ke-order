@@ -3,10 +3,15 @@ import type { OrderView, SavedLine } from "@/domain/schema";
 import {
   TTS_MODEL,
   TTS_SPEAKER,
+  asciiDigits,
+  distributorNamed,
   isConfirmPhrase,
   isDonePhrase,
   isReadAllPhrase,
   isSendPhrase,
+  isUndoPhrase,
+  moveCommandOf,
+  sendTargetOf,
 } from "@/domain/speech";
 import { SpeakError, sarvamSpeaker } from "@/lib/adapters/speak";
 import { linesSpeech, removalSpeech, spokenName, summariseOrder } from "@/lib/orders/summary";
@@ -62,9 +67,20 @@ const line = (overrides: Partial<SavedLine> = {}): SavedLine => ({
   delta_vs_last: "same",
   label: "Parle-G 65 g",
   line_total: 1440,
+  distributor_id: "sharma",
   ...overrides,
 });
-const order = (lines: SavedLine[], estimated_total: number | null): Pick<OrderView, "lines" | "estimated_total"> => ({ lines, estimated_total });
+const SHARMA = { id: "sharma", name: "Sharma Traders" };
+const GUPTA = { id: "gupta", name: "Gupta Agency" };
+const DISTRIBUTORS = [SHARMA, GUPTA];
+const order = (
+  lines: SavedLine[],
+  estimated_total: number | null,
+): Pick<OrderView, "lines" | "estimated_total" | "distributors"> => ({
+  lines,
+  estimated_total,
+  distributors: DISTRIBUTORS,
+});
 
 describe("isSendPhrase", () => {
   it("hears the bare command to send the order", () => {
@@ -97,10 +113,95 @@ describe("isSendPhrase", () => {
     }
   });
 
+  it("hears it in Hinglish and Gujarati, with a yes in front, and for both orders", () => {
+    for (const said of ["haan bhej do", "ji bhej do", "mokli do", "મોકલી દો", "હા, મોકલી દો", "दोनों को भेज दो", "सब भेज दो"]) {
+      expect(isSendPhrase(said), said).toBe(true);
+    }
+  });
+
   it("is not set off by a refusal, a bare yes or silence", () => {
-    for (const said of ["मत भेजो", "अभी नहीं भेजो", "don't send, wait", "हाँ", "", "बस"]) {
+    for (const said of ["मत भेजो", "अभी नहीं भेजो", "don't send, wait", "हाँ", "haan", "ji", "ok", "हाँ जी", "", "बस"]) {
       expect(isSendPhrase(said), said).toBe(false);
     }
+  });
+});
+
+describe("distributorNamed", () => {
+  it.each([
+    ["Gupta", "gupta"],
+    ["गुप्ता", "gupta"],
+    ["Sharma Traders", "sharma"],
+    ["traders वाले", "sharma"],
+    ["Agency से", "gupta"],
+  ])("hears %s as one distributor", (said, id) => {
+    expect(distributorNamed(said, DISTRIBUTORS)?.id).toBe(id);
+  });
+
+  it.each(["Sharma या Gupta", "दोनों", "Maggi", ""])("hears no one distributor in %s", (said) => {
+    expect(distributorNamed(said, DISTRIBUTORS)).toBeNull();
+  });
+});
+
+describe("sendTargetOf", () => {
+  it.each([
+    ["सिर्फ Sharma को भेज दो", "sharma"],
+    ["sirf Sharma ko bhej do", "sharma"],
+    ["Gupta Agency को भेज दो", "gupta"],
+    ["only Gupta, send it", "gupta"],
+    ["केवल गुप्ता को भेज दीजिये", "gupta"],
+  ])("%s sends one distributor's order", (said, id) => {
+    expect(sendTargetOf(said, DISTRIBUTORS)?.id).toBe(id);
+  });
+
+  it.each([
+    "भेज दो",
+    "Sharma Traders",
+    "Sharma को 2 carton Maggi भेज दो",
+    "Maggi Gupta से मंगाओ",
+    "Sharma को मत भेजो",
+    "Sharma और Gupta को भेज दो",
+  ])("%s does not", (said) => {
+    expect(sendTargetOf(said, DISTRIBUTORS)).toBeNull();
+  });
+});
+
+describe("moveCommandOf", () => {
+  it.each([
+    ["Maggi Gupta से मंगाओ", "gupta", ["maggi"]],
+    ["Maggi Gupta se mangao", "gupta", ["maggi"]],
+    ["Maggi Gupta Agency se le lo", "gupta", ["maggi"]],
+    ["Parle-G शर्मा से मंगा लो", "sharma", ["parle-g"]],
+    ["ये Sharma से मंगाओ", "sharma", []],
+  ])("%s moves a line", (said, id, words) => {
+    const move = moveCommandOf(said, DISTRIBUTORS);
+    expect(move?.distributor.id).toBe(id);
+    expect(move?.productWords).toEqual(words);
+  });
+
+  it.each(["Maggi 2 carton Gupta से मंगाओ", "Gupta से", "Maggi Gupta", "Gupta को भेज दो", "Maggi 2 carton"])(
+    "%s does not",
+    (said) => {
+      expect(moveCommandOf(said, DISTRIBUTORS)).toBeNull();
+    },
+  );
+});
+
+describe("isUndoPhrase", () => {
+  it.each(["वापस", "वापस करो", "wapas kar do", "Undo.", "पहले जैसा करो"])("%s undoes the last change", (said) => {
+    expect(isUndoPhrase(said)).toBe(true);
+  });
+
+  it.each(["Maggi वापस लो", "वापस भेजो", "", "बस"])("%s does not", (said) => {
+    expect(isUndoPhrase(said)).toBe(false);
+  });
+});
+
+describe("asciiDigits", () => {
+  it("reads Devanagari and Gujarati digits as ASCII ones", () => {
+    expect(asciiDigits("Maggi २ carton")).toBe("Maggi 2 carton");
+    expect(asciiDigits("१२ piece")).toBe("12 piece");
+    expect(asciiDigits("૨૫ packet")).toBe("25 packet");
+    expect(asciiDigits("Parle-G 70 g")).toBe("Parle-G 70 g");
   });
 });
 
@@ -185,32 +286,41 @@ describe("reading every line aloud", () => {
 });
 
 describe("summariseOrder", () => {
-  it("states the count, the new items and the total from the saved rows", () => {
-    const lines = [...Array.from({ length: 9 }, () => line()), ...Array.from({ length: 3 }, () => line({ delta_vs_last: "new" }))];
+  const sharma = (overrides: Partial<SavedLine> = {}) => line({ distributor_id: SHARMA.id, ...overrides });
+  const gupta = (overrides: Partial<SavedLine> = {}) => line({ distributor_id: GUPTA.id, ...overrides });
+
+  it("says each distributor's count and the total, from the saved rows", () => {
+    const lines = [...Array.from({ length: 8 }, () => sharma()), ...Array.from({ length: 4 }, () => gupta())];
     expect(summariseOrder(order(lines, 18400.4))).toEqual({
       ok: true,
-      summary_hi: "12 items, 3 नए, कुल लगभग ₹18,400. भेज दूं?",
-      speech_text: "12 items, 3 नए, कुल लगभग 18400 रुपये। भेज दूं?",
+      summary_hi: "Sharma Traders को 8 items, Gupta Agency को 4 items, कुल लगभग ₹18,400. भेज दूं? “भेज दो” बोलिये।",
+      speech_text: "Sharma Traders को 8 items, Gupta Agency को 4 items, कुल लगभग 18400 रुपये। भेज दूं? भेज दो बोलिये।",
     });
   });
 
-  it("leaves out the new count when nothing or everything is new", () => {
-    const none = summariseOrder(order([line(), line()], 2880));
-    expect(none.ok && none.summary_hi).toBe("2 items, कुल लगभग ₹2,880. भेज दूं?");
-    const all = summariseOrder(order([line({ delta_vs_last: "new" })], 1440));
-    expect(all.ok && all.summary_hi).toBe("1 item, कुल लगभग ₹1,440. भेज दूं?");
+  it("leaves out a distributor with nothing on the order", () => {
+    const two = summariseOrder(order([gupta(), gupta()], 2880));
+    expect(two.ok && two.summary_hi).toBe("Gupta Agency को 2 items, कुल लगभग ₹2,880. भेज दूं? “भेज दो” बोलिये।");
+    const one = summariseOrder(order([sharma()], 1440));
+    expect(one.ok && one.summary_hi).toBe("Sharma Traders को 1 item, कुल लगभग ₹1,440. भेज दूं? “भेज दो” बोलिये।");
   });
 
-  it("always ends by asking to send", () => {
-    const result = summariseOrder(order([line()], 1440));
-    expect(result.ok && result.summary_hi.endsWith("भेज दूं?")).toBe(true);
+  it("asks to send and says what to say, since a bare yes does not send", () => {
+    const result = summariseOrder(order([sharma(), gupta()], 1440));
+    expect(result.ok && result.summary_hi).toContain("भेज दूं?");
+    expect(result.ok && result.summary_hi.endsWith("“भेज दो” बोलिये।")).toBe(true);
+    expect(result.ok && result.speech_text.endsWith("भेज दो बोलिये।")).toBe(true);
     expect(result.ok && result.summary_hi.length).toBeLessThan(160);
   });
 
-  it("refuses an empty order or one with a question still open", () => {
+  it("refuses an empty order, an open question, or a line still waiting on a distributor", () => {
     expect(summariseOrder(order([], 0))).toEqual({ ok: false, reason: "empty" });
-    const open = line({ quantity: null, clarification: { question_hi: "कितने?", options: [] } });
-    expect(summariseOrder(order([line(), open], 1440))).toEqual({ ok: false, reason: "open_questions" });
+    const open = sharma({ quantity: null, clarification: { question_hi: "कितने?", options: [] } });
+    expect(summariseOrder(order([sharma(), open], 1440))).toEqual({ ok: false, reason: "open_questions" });
+    expect(summariseOrder(order([sharma(), line({ distributor_id: null })], 1440))).toEqual({
+      ok: false,
+      reason: "open_questions",
+    });
   });
 });
 

@@ -70,6 +70,7 @@ export function PortalShell({
   action,
   title,
   subtitle,
+  picker,
   children,
 }: {
   role: Role;
@@ -82,6 +83,8 @@ export function PortalShell({
   /** Whose site this is, shown at the foot of the sidebar. */
   title?: string;
   subtitle?: string;
+  /** Whose site this is, chosen in the top bar: beside the other site's link on a laptop, on a row of its own on a phone. */
+  picker?: ReactNode;
   children: ReactNode;
 }) {
   const t = useT();
@@ -141,21 +144,29 @@ export function PortalShell({
 
       <div className="flex min-h-dvh min-w-0 flex-col">
         {/* Laptop: top bar, with the other site in the top-right corner */}
-        <header className="no-print hidden h-16 shrink-0 items-center justify-end border-b border-line bg-surface px-10 lg:flex">
+        <header
+          className={`no-print hidden h-16 shrink-0 items-center gap-4 border-b border-line bg-surface px-10 lg:flex ${
+            picker ? "justify-between" : "justify-end"
+          }`}
+        >
+          {picker}
           <SiteSwitch role={role} />
         </header>
 
-        {/* Phone: top bar */}
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/90 px-4 backdrop-blur lg:hidden">
-          <Link href={home} className="shrink-0 rounded-xl">
-            <Logo role={role} compact />
-          </Link>
-          <span className="flex min-w-0 items-center gap-2 pl-2">
-            {/* A narrow phone has no room for the name; each page shows it as its heading. */}
-            <span className="hidden truncate text-sm font-medium text-ink-2 sm:block">{title}</span>
-            <LanguageSwitch compact />
-            <SiteSwitch role={role} compact />
-          </span>
+        {/* Phone: top bar, and the picker on a row of its own */}
+        <header className="no-print sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur lg:hidden">
+          <div className="flex h-14 items-center justify-between px-4">
+            <Link href={home} className="shrink-0 rounded-xl">
+              <Logo role={role} compact />
+            </Link>
+            <span className="flex min-w-0 items-center gap-2 pl-2">
+              {/* A narrow phone has no room for the name; each page shows it as its heading. */}
+              {!picker && <span className="hidden truncate text-sm font-medium text-ink-2 sm:block">{title}</span>}
+              <LanguageSwitch compact />
+              <SiteSwitch role={role} compact />
+            </span>
+          </div>
+          {picker && <div className="border-t border-line px-4 py-2">{picker}</div>}
         </header>
 
         <main className="flex-1 px-4 pb-28 pt-5 lg:px-10 lg:pb-12 lg:pt-9">

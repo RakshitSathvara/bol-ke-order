@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { catalogueIdForCode } from "@/domain/catalogueId.mjs";
 import { UNITS, type OrderLine, type ParsedOrder } from "@/domain/schema";
-import { buildCandidates, matchUnresolved } from "@/lib/match/matcher";
+import { buildCandidates, matchUnresolved, oneRowPerProduct, supabaseMatchFn } from "@/lib/match/matcher";
 import { MAX_PHRASES, splitPhrases } from "@/lib/match/phrases";
 
 describe("splitPhrases", () => {
@@ -63,7 +63,9 @@ describe("catalogue", () => {
     .map((line) => line.split(","));
 
   it("has the expected columns and about 200 valid rows", () => {
-    expect(header).toEqual(["code", "brand", "name", "variant", "pack_size", "unit", "mrp", "case_size", "aliases"]);
+    expect(header).toEqual([
+      "code", "brand", "name", "variant", "pack_size", "unit", "mrp", "case_size", "aliases", "distributors",
+    ]);
     expect(rows.length).toBeGreaterThanOrEqual(200);
     expect(new Set(rows.map((row) => row[0])).size).toBe(rows.length);
     for (const row of rows) {
@@ -73,7 +75,15 @@ describe("catalogue", () => {
       expect(UNITS).toContain(row[5]);
       expect(Number(row[6])).toBeGreaterThan(0);
       expect(row[8]).not.toBe("");
+      expect(row[9]).toMatch(/^(sharma|gupta|sharma\|gupta)$/);
     }
+  });
+
+  it("gives each distributor 120 products, 30 of them stocked by both (Activity 2)", () => {
+    const stockists = rows.map((row) => row[9].split("|"));
+    expect(stockists.filter((who) => who.includes("sharma"))).toHaveLength(120);
+    expect(stockists.filter((who) => who.includes("gupta"))).toHaveLength(120);
+    expect(stockists.filter((who) => who.length === 2)).toHaveLength(30);
   });
 
   it("derives a stable, valid id from each code", () => {
@@ -81,6 +91,58 @@ describe("catalogue", () => {
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(catalogueIdForCode("BKO-0001")).toBe(id);
     expect(catalogueIdForCode("BKO-0002")).not.toBe(id);
+  });
+});
+
+describe("oneRowPerProduct", () => {
+  const row = (catalogue_item_id: string, distributor: string, score: number, key: string | null = "BKO-0001") => ({
+    catalogue_item_id,
+    label: "Maggi Noodles 70 g",
+    score,
+    item_distributor_id: distributor,
+    item_product_key: key,
+  });
+
+  it("gives a product both distributors stock once, the better-scoring row", () => {
+    expect(oneRowPerProduct([row("sharma-maggi", "sharma", 0.8), row("gupta-maggi", "gupta", 0.9)], ["sharma", "gupta"]))
+      .toEqual([{ catalogue_item_id: "gupta-maggi", label: "Maggi Noodles 70 g", score: 0.9 }]);
+  });
+
+  it("breaks a tie by the shop's order of distributors", () => {
+    const rows = [row("gupta-maggi", "gupta", 1), row("sharma-maggi", "sharma", 1)];
+    expect(oneRowPerProduct(rows, ["sharma", "gupta"])[0].catalogue_item_id).toBe("sharma-maggi");
+    expect(oneRowPerProduct(rows, ["gupta", "sharma"])[0].catalogue_item_id).toBe("gupta-maggi");
+  });
+
+  it("keeps different products apart, best first", () => {
+    const rows = [row("sharma-parle", "sharma", 0.5, "BKO-0002"), row("gupta-surf", "gupta", 0.7, null), row("sharma-maggi", "sharma", 0.6)];
+    expect(oneRowPerProduct(rows, ["sharma", "gupta"]).map((candidate) => candidate.catalogue_item_id)).toEqual([
+      "gupta-surf",
+      "sharma-maggi",
+      "sharma-parle",
+    ]);
+  });
+});
+
+describe("supabaseMatchFn", () => {
+  it("searches every distributor's catalogue at once and returns five products at most", async () => {
+    const rows = Array.from({ length: 12 }, (_, index) => ({
+      catalogue_item_id: `row-${index}`,
+      label: `Item ${index}`,
+      score: 1 - index / 20,
+      item_distributor_id: index % 2 ? "gupta" : "sharma",
+      item_product_key: `KEY-${Math.floor(index / 2)}`,
+    }));
+    const rpc = vi.fn(async () => ({ data: rows, error: null }));
+    const match = supabaseMatchFn({ rpc } as unknown as Parameters<typeof supabaseMatchFn>[0], ["sharma", "gupta"], "shop");
+    const candidates = await match("maggi");
+    expect(rpc).toHaveBeenCalledWith("match_catalogue_many", {
+      p_distributor_ids: ["sharma", "gupta"],
+      p_phrase: "maggi",
+      p_shop_id: "shop",
+      p_limit: 10,
+    });
+    expect(candidates.map((candidate) => candidate.catalogue_item_id)).toEqual(["row-0", "row-2", "row-4", "row-6", "row-8"]);
   });
 });
 

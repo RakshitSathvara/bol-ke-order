@@ -95,8 +95,13 @@ export function scorePhrase(
       problems.push(`line ${index}: expected a clarification`);
     }
     if (want.sku !== undefined && checkCatalogue) {
-      const wantId = want.sku === null ? null : catalogueIdForCode(want.sku);
-      if (got.catalogue_item_id !== wantId) {
+      // The CSV code is the product; each distributor has its own row of it
+      // (scripts/lib.mjs), and either is the right product.
+      const wantIds: (string | null)[] =
+        want.sku === null
+          ? [null]
+          : [catalogueIdForCode(want.sku), catalogueIdForCode(want.sku.replace(/^BKO-/, "GUP-"))];
+      if (!wantIds.includes(got.catalogue_item_id)) {
         problems.push(
           `line ${index}: catalogue item ${got.catalogue_item_id ?? "none"}, expected ${want.sku ?? "none"}`,
         );

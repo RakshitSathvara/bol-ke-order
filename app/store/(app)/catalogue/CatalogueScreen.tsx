@@ -14,7 +14,7 @@ import {
 } from "@/components/ui";
 import { send, useResource } from "@/lib/client/api";
 import { rupees } from "@/lib/client/format";
-import type { CatalogueRow } from "@/lib/shop/types";
+import type { CatalogueRow, ShopInfo } from "@/lib/shop/types";
 import { useT } from "@/lib/i18n";
 
 const PAGE = 60;
@@ -180,6 +180,12 @@ function ItemPanel({
 export function CatalogueScreen() {
   const t = useT();
   const catalogue = useResource<{ items: CatalogueRow[] }>("/api/store/catalogue");
+  // Both distributors' rows are listed; a product they share appears once for each.
+  const shop = useResource<ShopInfo>("/api/store/shop");
+  const distributorName = useMemo(
+    () => new Map((shop.data?.distributors ?? []).map((distributor) => [distributor.id, distributor.name])),
+    [shop.data],
+  );
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -302,6 +308,9 @@ export function CatalogueScreen() {
                             <span className="block font-medium leading-snug">{labelOf(item)}</span>
                             <span className="block truncate text-sm text-ink-3">
                               {item.brand ?? t("खुला माल")}
+                              {distributorName.has(item.distributor_id)
+                                ? ` · ${distributorName.get(item.distributor_id)}`
+                                : ""}
                               <span className="@2xl:hidden">
                                 {item.case_size ? ` · ${t("carton में {n}", { n: item.case_size })}` : ""}
                                 {own > 0 ? ` · ${t("{n} अपने शब्द", { n: own })}` : ""}

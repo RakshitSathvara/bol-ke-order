@@ -82,12 +82,18 @@ export function isConfirmPhrase(transcript: string): boolean {
  */
 const SEND_FILLER = new Set([
   "हाँ", "हां", "जी", "ठीक", "है", "अब", "तो", "बस", "अच्छा", "इसे", "इसको", "ये", "यह", "को", "order", "ऑर्डर",
-  "ok", "okay", "yes", "please", "the", "it", "this", "my", "now",
+  "ok", "okay", "yes", "please", "the", "it", "this", "my", "now", "haan", "haa", "ha", "ji", "हा",
+  // A Gujarati yes.
+  "હા", "હાં",
+  // Both orders: "दोनों को भेज दो", "सब भेज दो", "send all", "બંને મોકલી દો".
+  "दोनों", "dono", "both", "सब", "sab", "सबको", "sabko", "सारे", "saare", "all", "બંને",
 ]);
 const SEND_COMMANDS = new Set([
   "send", "send कर दो", "send कर दीजिये", "send कर दीजिए", "send करो",
   "भेज दो", "भेज दीजिये", "भेज दीजिए", "भेजो", "भेज देना",
   "bhej do", "bhej dijiye", "bhejo",
+  // Gujarati: "mokli do" is "send it".
+  "mokli do", "mokli dyo", "મોકલી દો", "મોકલી દ્યો",
 ]);
 
 export function isSendPhrase(transcript: string): boolean {
@@ -96,4 +102,122 @@ export function isSendPhrase(transcript: string): boolean {
   const words = said.split(" ");
   if (words.length > 6) return false;
   return SEND_COMMANDS.has(words.filter((word) => !SEND_FILLER.has(word)).join(" "));
+}
+
+/** Devanagari and Gujarati digits ("२ carton", "૨ carton") as ASCII ones, so every check sees one kind of number. */
+export function asciiDigits(text: string): string {
+  return text.replace(/[\u0966-\u096F\u0AE6-\u0AEF]/g, (digit) => {
+    const code = digit.charCodeAt(0);
+    return String(code >= 0x0ae6 ? code - 0x0ae6 : code - 0x0966);
+  });
+}
+
+// --- Distributors, by voice -------------------------------------------------
+
+/** A distributor as these phrases need it. */
+export type NamedDistributor = { id: string; name: string };
+
+/**
+ * How the words of a distributor's name come back from speech-to-text: as
+ * written, and in Devanagari for the common ones. Any other word is matched
+ * as written.
+ */
+const NAME_FORMS: Record<string, string[]> = {
+  sharma: ["sharma", "शर्मा"],
+  gupta: ["gupta", "गुप्ता"],
+  traders: ["traders", "trader", "ट्रेडर्स", "ट्रेडर"],
+  agency: ["agency", "एजेंसी"],
+};
+
+function nameForms(name: string): Set<string> {
+  return new Set(
+    name
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((word) => word.length > 2)
+      .flatMap((word) => NAME_FORMS[word] ?? [word]),
+  );
+}
+
+/** The one distributor the words name, or null when they name none or several. */
+export function distributorNamed<T extends NamedDistributor>(
+  transcript: string,
+  distributors: T[],
+): T | null {
+  const words = new Set(normalise(transcript).split(" "));
+  const named = distributors.filter((distributor) =>
+    [...nameForms(distributor.name)].some((form) => words.has(form)),
+  );
+  return named.length === 1 ? named[0] : null;
+}
+
+const ONLY_WORDS = new Set(["sirf", "सिर्फ", "केवल", "keval", "only", "bas", "बस"]);
+const TO_WORDS = new Set(["ko", "को", "ke", "के", "liye", "लिए", "wale", "वाले", "ka", "का", "to"]);
+
+/**
+ * "सिर्फ Sharma को भेज दो", "sirf Sharma ko bhej do", "only Sharma, send it":
+ * send one distributor's order and keep the rest on the draft. Returns that
+ * distributor, or null when the words are not such a command.
+ */
+export function sendTargetOf<T extends NamedDistributor>(
+  transcript: string,
+  distributors: T[],
+): T | null {
+  const said = normalise(transcript);
+  if (said === "" || /\d/.test(said) || REFUSALS.test(said)) return null;
+  const target = distributorNamed(said, distributors);
+  if (!target) return null;
+  const forms = nameForms(target.name);
+  const rest = said
+    .split(" ")
+    .filter((word) => !forms.has(word) && !ONLY_WORDS.has(word) && !TO_WORDS.has(word))
+    .join(" ");
+  return isSendPhrase(rest) ? target : null;
+}
+
+const FROM_WORDS = new Set(["se", "से", "from"]);
+const ORDER_VERB = /^(मंग|मँग|mang|le$|ले$|lo$|लो$|order|ऑर्डर)/;
+const MOVE_FILLER = new Set(["ab", "अब", "ye", "yeh", "ये", "यह", "wala", "वाला", "wali", "वाली", "bhi", "भी"]);
+
+export type MoveCommand<T extends NamedDistributor> = {
+  distributor: T;
+  /** The words before the distributor's name: which product to move. May be empty. */
+  productWords: string[];
+};
+
+/**
+ * "Maggi Gupta से मंगाओ", "Maggi Gupta se mangao", "Maggi Gupta Agency se le lo":
+ * move a line to the other distributor. Only a short command with no number
+ * counts, so "Maggi 2 carton Gupta se" stays an order line.
+ */
+export function moveCommandOf<T extends NamedDistributor>(
+  transcript: string,
+  distributors: T[],
+): MoveCommand<T> | null {
+  const words = normalise(transcript).split(" ").filter(Boolean);
+  if (words.length === 0 || words.length > 10 || /\d/.test(words.join(" "))) return null;
+  for (const distributor of distributors) {
+    const forms = nameForms(distributor.name);
+    const at = words.findIndex((word) => forms.has(word));
+    if (at === -1) continue;
+    let next = at + 1;
+    while (next < words.length && forms.has(words[next])) next++; // "Gupta Agency se"
+    if (!FROM_WORDS.has(words[next] ?? "")) continue;
+    if (!words.slice(next + 1).some((word) => ORDER_VERB.test(word))) continue;
+    return {
+      distributor,
+      productWords: words.slice(0, at).filter((word) => !MOVE_FILLER.has(word)),
+    };
+  }
+  return null;
+}
+
+const UNDO_PHRASES = new Set([
+  "वापस", "वापस करो", "वापस कर दो", "पहले जैसा", "पहले जैसा करो",
+  "wapas", "wapis", "vapas", "wapas karo", "wapas kar do", "pehle jaisa", "undo",
+]);
+
+/** "वापस", "wapas", "undo": put the order back as it was before the last change. */
+export function isUndoPhrase(transcript: string): boolean {
+  return UNDO_PHRASES.has(normalise(transcript));
 }

@@ -21,7 +21,8 @@ const NONE: HearingHints = { keyterms: [], languageCode: null };
 /** Never throws: a clip heard without hints is better than a clip not heard. */
 export async function hearingHintsFor(scope: {
   shopId: string;
-  distributorId: string;
+  /** The shop's distributors: their catalogues give the names to listen for. */
+  distributors: { id: string }[];
 }): Promise<HearingHints> {
   const now = Date.now();
   const kept = cache.get(scope.shopId);
@@ -32,7 +33,7 @@ export async function hearingHintsFor(scope: {
       db()
         .from("catalogue_items")
         .select("id, brand, name")
-        .eq("distributor_id", scope.distributorId)
+        .in("distributor_id", scope.distributors.map((distributor) => distributor.id))
         .order("brand")
         .order("name"),
       // What this shop has put on its orders, to rank its own names first.

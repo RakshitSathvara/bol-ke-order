@@ -40,7 +40,9 @@ export async function getProfile(scope: DistributorScope): Promise<DistributorPr
     .maybeSingle();
   if (error) fail("distributor lookup", error.code);
   if (!data) throw new ShopError("not_found");
-  return { distributor: data };
+  const all = await db().from("distributors").select("id, name").order("name");
+  if (all.error) fail("distributor list", all.error.code);
+  return { distributor: data, distributors: all.data! };
 }
 
 export async function updateProfile(
@@ -81,9 +83,9 @@ export async function listOrders(scope: DistributorScope, limit = 200): Promise<
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, status, shop_id, sent_at, updated_at, estimated_total, shops!inner(name, distributor_id), order_lines(line_index)",
+      "id, status, shop_id, sent_at, updated_at, estimated_total, shops!inner(name), order_lines(line_index)",
     )
-    .eq("shops.distributor_id", scope.distributorId)
+    .eq("distributor_id", scope.distributorId)
     .in("status", INBOX)
     .order("sent_at", { ascending: false })
     .limit(limit);
@@ -95,10 +97,10 @@ export async function getOrder(scope: DistributorScope, orderId: string): Promis
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, status, shop_id, sent_at, updated_at, estimated_total, distributor_note, shops!inner(name, owner_phone, distributor_id), order_lines(line_index, item, variant, pack_size, quantity, unit, catalogue_item_id, catalogue_items(distributor_item_code, name, variant, pack_size, unit, mrp, case_size))",
+      "id, status, shop_id, sent_at, updated_at, estimated_total, distributor_note, shops!inner(name, owner_phone), order_lines(line_index, item, variant, pack_size, quantity, unit, catalogue_item_id, catalogue_items(distributor_item_code, name, variant, pack_size, unit, mrp, case_size))",
     )
     .eq("id", orderId)
-    .eq("shops.distributor_id", scope.distributorId)
+    .eq("distributor_id", scope.distributorId)
     .in("status", INBOX)
     .maybeSingle();
   if (error) fail("inbox order lookup", error.code);
@@ -219,15 +221,17 @@ export async function addItem(scope: DistributorScope, item: ItemInput): Promise
 export async function listShops(scope: DistributorScope): Promise<ShopRow[]> {
   const [shops, orders] = await Promise.all([
     db()
-      .from("shops")
-      .select("id, name, owner_phone")
-      .eq("distributor_id", scope.distributorId)
-      .order("name"),
+      .from("shop_distributors")
+      .select("shops!inner(id, name, owner_phone)")
+      .eq("distributor_id", scope.distributorId),
     listOrders(scope, 2000),
   ]);
   if (shops.error) fail("shop list", shops.error.code);
 
-  return shops.data!.map((shop) => {
+  const linked = shops.data!
+    .map((row) => row.shops as unknown as { id: string; name: string; owner_phone: string | null })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return linked.map((shop) => {
     const placed = orders.filter((order) => order.shop_id === shop.id && order.status !== "declined");
     return {
       id: shop.id,
@@ -249,6 +253,10 @@ export async function addShop(scope: DistributorScope, shop: NewShop): Promise<S
     .single();
   if (created.error) fail("shop insert", created.error.code);
   const shopId = created.data!.id as string;
+  const linked = await db()
+    .from("shop_distributors")
+    .insert({ shop_id: shopId, distributor_id: scope.distributorId });
+  if (linked.error) fail("shop link insert", linked.error.code);
   return (await listShops(scope)).find((row) => row.id === shopId)!;
 }
 
@@ -322,8 +330,8 @@ export async function getOverview(scope: DistributorScope): Promise<DistributorO
     demand(scope),
     countRows(
       db()
-        .from("shops")
-        .select("id", { count: "exact", head: true })
+        .from("shop_distributors")
+        .select("shop_id", { count: "exact", head: true })
         .eq("distributor_id", scope.distributorId),
     ),
     countRows(

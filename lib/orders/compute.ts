@@ -4,6 +4,8 @@ import {
   type DraftLine,
   type LineQuestion,
   type ParsedOrder,
+  type RoutedLine,
+  type RoutedOrder,
   type Unit,
 } from "@/domain/schema";
 import type { CatalogueCandidate } from "@/lib/adapters/parseOrder";
@@ -28,6 +30,10 @@ export type CatalogueInfo = {
   pack_size?: string | null;
   /** What one of it is called: piece, packet, kg. */
   unit?: Unit;
+  /** Whose catalogue row this is. */
+  distributor_id?: string;
+  /** Shared by every distributor's row for the same product; null for a product of its own. */
+  product_key?: string | null;
 };
 
 const text = (value: unknown): string | null => {
@@ -38,23 +44,39 @@ const text = (value: unknown): string | null => {
 
 function question(value: unknown): LineQuestion | null {
   if (typeof value !== "object" || value === null) return null;
-  const raw = value as { question_hi?: unknown; options?: unknown };
+  const raw = value as { question_hi?: unknown; options?: unknown; kind?: unknown };
   const questionHi = text(raw.question_hi);
   if (!questionHi) return null;
   const options = Array.isArray(raw.options)
     ? raw.options.map(text).filter((option): option is string => option !== null).slice(0, 3)
     : [];
-  return { question_hi: questionHi, options };
+  return raw.kind === "distributor"
+    ? { question_hi: questionHi, options, kind: "distributor" }
+    : { question_hi: questionHi, options };
 }
+
+/** What the save check knows about the shop's distributors. */
+export type DistributorCheck = {
+  /** The distributor whose catalogue row this is. */
+  of: (catalogueItemId: string) => string | undefined;
+  /** The shop's distributors. */
+  allowed: ReadonlySet<string>;
+};
 
 /**
  * Cleans lines sent by the phone before they are saved. Anything malformed is
- * dropped or reset; a catalogue id is kept only if it is in `knownIds`
- * (this distributor's catalogue).
+ * dropped or reset; a catalogue id is kept only if it is in `knownIds` (the
+ * shop's distributors' catalogues).
+ *
+ * The distributor: a matched line gets its catalogue row's, and an unmatched
+ * one keeps the one it was given if that is one of the shop's. A line sent
+ * with none keeps none: its distributor is still to be routed or asked (see
+ * the save in lib/orders/store.ts), never taken from whichever row matched.
  */
 export function sanitizeLines(
   input: unknown,
   knownIds: ReadonlySet<string>,
+  distributors?: DistributorCheck,
 ): DraftLine[] | null {
   if (!Array.isArray(input) || input.length > MAX_ORDER_LINES) return null;
   const lines: DraftLine[] = [];
@@ -86,6 +108,17 @@ export function sanitizeLines(
     if (quantity === null && !clarification) {
       clarification = { question_hi: `${item} कितने ${raw.unit}?`, options: [] };
     }
+    // While "किससे मंगाएं?" is open, or still to come, the line has no
+    // distributor yet, even if its catalogue row (the first distributor's)
+    // says otherwise.
+    const given =
+      typeof raw.distributor_id === "string" && distributors?.allowed.has(raw.distributor_id)
+        ? raw.distributor_id
+        : null;
+    const distributorId =
+      clarification?.kind === "distributor" || raw.distributor_id === null
+        ? null
+        : ((catalogueId ? distributors?.of(catalogueId) : undefined) ?? given);
 
     lines.push({
       raw_phrase: text(raw.raw_phrase) ?? "",
@@ -102,6 +135,7 @@ export function sanitizeLines(
           : 0,
       clarification,
       resolved_by: clarification ? null : (resolvedBy ?? "auto"),
+      distributor_id: distributorId,
     });
   }
   return lines;
@@ -110,8 +144,9 @@ export function sanitizeLines(
 /**
  * Applies one parsed utterance to the order: a correction replaces its target,
  * a line he asked to take off is dropped, and everything else is added at the end.
+ * Routed lines (lib/orders/route.ts) bring their distributor with them.
  */
-export function applyParsed(current: DraftLine[], parsed: ParsedOrder): DraftLine[] {
+export function applyParsed(current: DraftLine[], parsed: ParsedOrder | RoutedOrder): DraftLine[] {
   const kept: (DraftLine | null)[] = [...current];
   const added: DraftLine[] = [];
   const corrected = new Set<number>();
@@ -128,9 +163,14 @@ export function applyParsed(current: DraftLine[], parsed: ParsedOrder): DraftLin
       catalogue_item_id: line.catalogue_item_id,
       confidence: line.confidence,
       clarification: asked
-        ? { question_hi: asked.question_hi, options: asked.options }
+        ? {
+            question_hi: asked.question_hi,
+            options: asked.options,
+            ...(asked.kind ? { kind: asked.kind } : {}),
+          }
         : null,
       resolved_by: asked ? null : "auto",
+      distributor_id: (line as Partial<RoutedLine>).distributor_id ?? null,
     };
     const target = line.replaces_line_index;
     if (target !== null && target >= 0 && target < current.length) {
@@ -176,17 +216,27 @@ export function estimateTotal(
 
 type Comparable = Pick<DraftLine, "catalogue_item_id" | "item" | "pack_size" | "quantity" | "unit">;
 
-const lineKey = (line: Comparable) =>
-  line.catalogue_item_id ?? `${line.item}|${line.pack_size ?? ""}`.toLowerCase();
+/**
+ * The product a line is for. Two distributors' rows for one product share a
+ * product_key, so the same product compares as the same whoever stocks it.
+ */
+const lineKey = (line: Comparable, catalogue: ReadonlyMap<string, CatalogueInfo>) =>
+  (line.catalogue_item_id ? catalogue.get(line.catalogue_item_id)?.product_key : null) ??
+  line.catalogue_item_id ??
+  `${line.item}|${line.pack_size ?? ""}`.toLowerCase();
 
-/** How a line compares with the same product on the previous order. */
+/**
+ * How a line compares with the same product on the previous order: pass that
+ * distributor's last order, and a catalogue that covers both orders' rows.
+ */
 export function deltaVsLast(
   line: Comparable,
   lastOrder: Comparable[],
   catalogue: ReadonlyMap<string, CatalogueInfo>,
 ): Delta | null {
   if (line.quantity === null) return null;
-  const before = lastOrder.find((other) => lineKey(other) === lineKey(line));
+  const key = lineKey(line, catalogue);
+  const before = lastOrder.find((other) => lineKey(other, catalogue) === key);
   if (!before || before.quantity === null) return "new";
   const caseSize = catalogue.get(line.catalogue_item_id ?? "")?.case_size ?? null;
   const now = line.quantity * unitsPerOrderUnit(line.unit, caseSize);

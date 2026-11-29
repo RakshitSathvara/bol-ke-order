@@ -4,8 +4,8 @@ import type { OrderStatus, Unit } from "@/domain/schema";
 
 export type ShopInfo = {
   shop: { id: string; name: string; owner_phone: string | null; language_code: string };
-  /** The distributor this shop buys from. Only the distributor can change it. */
-  distributor: { name: string; whatsapp_number: string };
+  /** The distributors this shop buys from, in the shop's order. Only each distributor can change its own. */
+  distributors: { id: string; name: string; whatsapp_number: string }[];
   services: {
     /** Speech in and out (Sarvam). Off when the server has no speech key. */
     speech: boolean;
@@ -23,6 +23,10 @@ export type OrderSummary = {
   estimated_total: number | null;
   line_count: number;
   open_questions: number;
+  /** Whose inbox a placed order is in; null for the draft. */
+  distributor_name: string | null;
+  /** Lines per distributor id: on the draft, what repeating that distributor's order replaces. */
+  lines_per_distributor: Record<string, number>;
 };
 
 /** `own`: a word this shop added or taught; otherwise it came with the catalogue. */
@@ -30,6 +34,8 @@ export type CatalogueAlias = { id: string; alias: string; own: boolean };
 
 export type CatalogueRow = {
   id: string;
+  /** Whose catalogue row this is. */
+  distributor_id: string;
   /** The distributor's item code, when it has one. */
   code: string | null;
   brand: string | null;

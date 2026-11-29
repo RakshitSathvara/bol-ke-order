@@ -1,5 +1,5 @@
 import "server-only";
-import type { Unit } from "@/domain/schema";
+import type { Distributor, Unit } from "@/domain/schema";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { PLACED_STATUSES, ensureDraft, getOrder } from "@/lib/orders/store";
@@ -17,10 +17,16 @@ import type { ShopPatch } from "./validate";
 
 /**
  * Data for the store's screens. Every call names the shop that is asking
- * (lib/auth/guard.ts), and nothing outside that shop or its distributor's
- * catalogue is ever returned.
+ * (lib/auth/guard.ts), and nothing outside that shop or its distributors'
+ * catalogues is ever returned.
  */
-export type StoreScope = { shopId: string; distributorId: string };
+export type StoreScope = {
+  shopId: string;
+  /** The distributors the shop buys from, in the shop's order. */
+  distributors: Distributor[];
+};
+
+const distributorIdsOf = (scope: StoreScope) => scope.distributors.map((distributor) => distributor.id);
 
 export class ShopError extends Error {
   constructor(readonly code: "not_found" | "conflict" | "server") {
@@ -35,13 +41,19 @@ export const fail = (label: string, code?: string): never => {
 };
 
 export async function getShop(scope: StoreScope): Promise<ShopInfo> {
-  const { data, error } = await db()
-    .from("shops")
-    .select("id, name, owner_phone, language_code, distributors!inner(name, whatsapp_number)")
-    .eq("id", scope.shopId)
-    .maybeSingle();
-  if (error) fail("shop lookup", error.code);
+  const [shop, distributors] = await Promise.all([
+    db()
+      .from("shops")
+      .select("id, name, owner_phone, language_code")
+      .eq("id", scope.shopId)
+      .maybeSingle(),
+    db().from("distributors").select("id, name, whatsapp_number").in("id", distributorIdsOf(scope)),
+  ]);
+  if (shop.error) fail("shop lookup", shop.error.code);
+  if (distributors.error) fail("distributor lookup", distributors.error.code);
+  const data = shop.data;
   if (!data) throw new ShopError("not_found");
+  const byId = new Map(distributors.data!.map((row) => [row.id as string, row]));
   return {
     shop: {
       id: data.id,
@@ -49,7 +61,10 @@ export async function getShop(scope: StoreScope): Promise<ShopInfo> {
       owner_phone: data.owner_phone,
       language_code: data.language_code,
     },
-    distributor: data.distributors as unknown as ShopInfo["distributor"],
+    distributors: scope.distributors
+      .map((distributor) => byId.get(distributor.id))
+      .filter((row) => row !== undefined)
+      .map((row) => ({ id: row.id, name: row.name, whatsapp_number: row.whatsapp_number })),
     services: {
       speech: Boolean(env().SARVAM_API_KEY),
       parsing: Boolean(env().ANTHROPIC_API_KEY),
@@ -70,8 +85,17 @@ type OrderRow = {
   sent_at: string | null;
   updated_at: string;
   estimated_total: number | string | null;
-  order_lines: { needs_clarification: boolean }[];
+  order_lines: { needs_clarification: boolean; distributor_id: string | null }[];
+  distributors: { name: string } | null;
 };
+
+function linesPerDistributor(lines: OrderRow["order_lines"]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const line of lines) {
+    if (line.distributor_id) counts[line.distributor_id] = (counts[line.distributor_id] ?? 0) + 1;
+  }
+  return counts;
+}
 
 const toSummary = (row: OrderRow): OrderSummary => ({
   id: row.id,
@@ -82,6 +106,9 @@ const toSummary = (row: OrderRow): OrderSummary => ({
   estimated_total: row.estimated_total === null ? null : Number(row.estimated_total),
   line_count: row.order_lines.length,
   open_questions: row.order_lines.filter((line) => line.needs_clarification).length,
+  // The draft spans distributors, so it has none of its own.
+  distributor_name: row.status === "draft" ? null : (row.distributors?.name ?? null),
+  lines_per_distributor: linesPerDistributor(row.order_lines),
 });
 
 /** The shop's orders, newest first. Cancelled orders and empty drafts are left out. */
@@ -89,23 +116,24 @@ export async function listOrders(scope: StoreScope, limit = 100): Promise<OrderS
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, status, created_at, sent_at, updated_at, estimated_total, order_lines(needs_clarification)",
+      "id, status, created_at, sent_at, updated_at, estimated_total, order_lines(needs_clarification, distributor_id), distributors(name)",
     )
     .eq("shop_id", scope.shopId)
     .neq("status", "cancelled")
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) fail("order list", error.code);
-  return (data as OrderRow[])
+  return (data as unknown as OrderRow[])
     .map(toSummary)
     .filter((order) => order.status !== "draft" || order.line_count > 0);
 }
 
 const ITEM_COLUMNS =
-  "id, distributor_item_code, brand, name, variant, pack_size, unit, mrp, case_size, catalogue_aliases(id, alias, shop_id)";
+  "id, distributor_id, distributor_item_code, brand, name, variant, pack_size, unit, mrp, case_size, catalogue_aliases(id, alias, shop_id)";
 
 type ItemRow = {
   id: string;
+  distributor_id: string;
   distributor_item_code: string | null;
   brand: string | null;
   name: string;
@@ -125,6 +153,7 @@ export function toCatalogueRow(row: ItemRow, shopId: string | null): CatalogueRo
     .sort((a, b) => Number(b.own) - Number(a.own) || a.alias.localeCompare(b.alias));
   return {
     id: row.id,
+    distributor_id: row.distributor_id,
     code: row.distributor_item_code,
     brand: row.brand,
     name: row.name,
@@ -137,15 +166,17 @@ export function toCatalogueRow(row: ItemRow, shopId: string | null): CatalogueRo
   };
 }
 
-/** A distributor's whole catalogue. `shopId` decides whose own words are shown. */
+const asList = (ids: string | string[]) => (Array.isArray(ids) ? ids : [ids]);
+
+/** One or more distributors' whole catalogues. `shopId` decides whose own words are shown. */
 export async function catalogueRows(
-  distributorId: string,
+  distributorIds: string | string[],
   shopId: string | null,
 ): Promise<CatalogueRow[]> {
   const { data, error } = await db()
     .from("catalogue_items")
     .select(ITEM_COLUMNS)
-    .eq("distributor_id", distributorId)
+    .in("distributor_id", asList(distributorIds))
     .order("name")
     .order("variant", { nullsFirst: true })
     .limit(5000);
@@ -154,7 +185,7 @@ export async function catalogueRows(
 }
 
 export async function catalogueRow(
-  distributorId: string,
+  distributorIds: string | string[],
   shopId: string | null,
   itemId: string,
 ): Promise<CatalogueRow> {
@@ -162,7 +193,7 @@ export async function catalogueRow(
     .from("catalogue_items")
     .select(ITEM_COLUMNS)
     .eq("id", itemId)
-    .eq("distributor_id", distributorId)
+    .in("distributor_id", asList(distributorIds))
     .maybeSingle();
   if (error) fail("catalogue item lookup", error.code);
   if (!data) throw new ShopError("not_found");
@@ -170,7 +201,7 @@ export async function catalogueRow(
 }
 
 export const listCatalogue = (scope: StoreScope) =>
-  catalogueRows(scope.distributorId, scope.shopId);
+  catalogueRows(distributorIdsOf(scope), scope.shopId);
 
 /** Adds a name this shop uses for a product. An existing word is left as it is. */
 export async function addAlias(
@@ -178,14 +209,14 @@ export async function addAlias(
   itemId: string,
   alias: string,
 ): Promise<CatalogueRow> {
-  const item = await catalogueRow(scope.distributorId, scope.shopId, itemId);
+  const item = await catalogueRow(distributorIdsOf(scope), scope.shopId, itemId);
   if (!item.aliases.some((existing) => existing.alias === alias && existing.own)) {
     const { error } = await db()
       .from("catalogue_aliases")
       .insert({ catalogue_item_id: itemId, alias, source: "manual", shop_id: scope.shopId });
     if (error) fail("alias insert", error.code);
   }
-  return catalogueRow(scope.distributorId, scope.shopId, itemId);
+  return catalogueRow(distributorIdsOf(scope), scope.shopId, itemId);
 }
 
 /** Removes one of this shop's own words. Names that came with the catalogue stay. */
@@ -200,7 +231,7 @@ export async function removeAlias(scope: StoreScope, aliasId: string): Promise<C
   if (!data) throw new ShopError("not_found");
   const removed = await db().from("catalogue_aliases").delete().eq("id", aliasId);
   if (removed.error) fail("alias delete", removed.error.code);
-  return catalogueRow(scope.distributorId, scope.shopId, data.catalogue_item_id);
+  return catalogueRow(distributorIdsOf(scope), scope.shopId, data.catalogue_item_id);
 }
 
 /** Recent utterances with their timings. */
@@ -231,7 +262,7 @@ async function topItems(scope: StoreScope, limit = 6): Promise<TopItem[]> {
     )
     .eq("orders.shop_id", scope.shopId)
     .in("orders.status", PLACED_STATUSES)
-    .eq("catalogue_items.distributor_id", scope.distributorId)
+    .in("catalogue_items.distributor_id", distributorIdsOf(scope))
     .limit(2000);
   if (error) fail("top items", error.code);
 
@@ -298,7 +329,7 @@ export async function getOverview(scope: StoreScope): Promise<Overview> {
       db()
         .from("catalogue_items")
         .select("id", { count: "exact", head: true })
-        .eq("distributor_id", scope.distributorId),
+        .in("distributor_id", distributorIdsOf(scope)),
     ),
     countRows(
       db()
@@ -319,7 +350,7 @@ export async function getOverview(scope: StoreScope): Promise<Overview> {
 
   return {
     shop_name: shop.shop.name,
-    distributor_name: shop.distributor.name,
+    distributor_name: shop.distributors.map((distributor) => distributor.name).join(", "),
     draft: {
       id: draft.id,
       line_count: draft.lines.length,

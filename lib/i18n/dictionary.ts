@@ -253,6 +253,21 @@ export const EN: Record<string, string> = {
   "देख रहा हूँ…": "Checking…",
   "बंद है": "Down",
   "App ने क्या सुना और कितनी जल्दी समझा": "What the app heard and how fast it understood",
+
+  // Many distributors (Plan 03)
+  "दूसरे distributor से मंगाइये": "Order it from the other distributor",
+  "पिछला बदलाव हटाइये": "Undo the last change",
+  "Distributors को भेजिये": "Send to the distributors",
+  "एक distributor को भेजिये": "Send to one distributor",
+  "भेजने के लिए “भेज दो” बोलिये": "Say “भेज दो” to send",
+  "कौन सा item? नाम के साथ बोलिये": "Which item? Say it with its name",
+  "{name} पहले से {distributor} से है": "{name} is already from {distributor}",
+  "{name} अब {distributor} से": "{name} now from {distributor}",
+  "{distributor} के पास {name} नहीं है": "{distributor} does not stock {name}",
+  "पिछला बदलाव हटा दिया": "Last change undone",
+  "वापस करने को कुछ नहीं है": "Nothing to undo",
+  "चालू order में {name} की {n} items हट जाएँगी और यह order उनकी जगह आ जाएगा।":
+    "The {n} {name} items in your open order will be removed and replaced by this order.",
 };
 
 export const HI: Record<string, string> = {
@@ -428,4 +443,9 @@ export const HI: Record<string, string> = {
   "WhatsApp number": "WhatsApp number",
   "With country code, e.g. +919876543210": "Country code के साथ, जैसे +919876543210",
   "This is a placeholder number. Replace it with your real one.": "यह नकली number है। अपना असली number डालिये।",
+
+  // Many distributors (Plan 03)
+  "Distributors": "Distributors",
+  "Distributors: {names}": "Distributors: {names}",
+  "{name}: {n} items, {amount}": "{name}: {n} items, {amount}",
 };
