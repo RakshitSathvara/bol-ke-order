@@ -48,7 +48,8 @@ services:
       timeout: 5s
       retries: 60
 
-  # Loads the 233-item catalogue and three past orders.
+  # Loads both distributors' catalogues (120 items each, 30 products in both)
+  # and three past orders with each.
   # Runs on every start and finishes; the app waits for it.
   seed:
     build:

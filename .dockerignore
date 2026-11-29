@@ -15,6 +15,7 @@ tests
 .husky/_
 voice-samples
 *.docx
+*.pdf
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
