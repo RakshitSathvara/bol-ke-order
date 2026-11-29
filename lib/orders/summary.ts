@@ -2,21 +2,45 @@ import type { OrderView, SavedLine } from "@/domain/schema";
 import { MAX_SPEECH_CHARS } from "@/domain/speech";
 
 /**
- * The readback sentence, built in code from saved rows so the counts and the
- * total can never be misstated. Shape from Activity 2:
+ * The readback after "बस", built in code from saved rows so the counts and
+ * the total can never be misstated. Shape from Activity 2:
  * "Sharma Traders को 8 items, Gupta Agency को 4 items, कुल लगभग ₹18,400. भेज दूं?"
+ * Then "हाँ" or "भेज दो" sends. A send command said at any other time sends
+ * at once, and sentSpeech says what went to whom.
  *
- * The send command after it ("भेज दो") places each distributor's order in its
- * inbox. A bare "हाँ" does not send, so the question says what to say.
+ * The spoken versions come in short sentences, the way a person says them:
+ * Sarvam's guidance is that how text is written matters more to how natural
+ * the voice sounds than any setting.
  */
 const ASK = "भेज दूं?";
-const HOW = { screen: "“भेज दो” बोलिये।", spoken: "भेज दो बोलिये।" };
 
 export type OrderSummary =
   | { ok: true; summary_hi: string; speech_text: string }
   | { ok: false; reason: "empty" | "open_questions" };
 
 const items = (count: number) => `${count} ${count === 1 ? "item" : "items"}`;
+/** Said aloud, "3 item": the way it is said in Hindi, whatever the count. */
+const spokenItems = (count: number) => `${count} item`;
+
+/** "A, B और C". */
+const spokenList = (parts: string[]) =>
+  parts.length > 1 ? `${parts.slice(0, -1).join(", ")} और ${parts[parts.length - 1]}` : (parts[0] ?? "");
+
+/**
+ * What was just sent, said aloud so he hears it went through:
+ * "ठीक है। Sharma Traders को 3 item, लगभग 4140 रुपये का। Gupta Agency को 3
+ * item, लगभग 4168 रुपये का। दोनों order भेज दिए।"
+ */
+export function sentSpeech(orders: { name: string; items: number; total: number | null }[]): string {
+  const each = orders.map((order) => {
+    const total = Math.round(order.total ?? 0);
+    return total > 0
+      ? `${order.name} को ${spokenItems(order.items)}, लगभग ${total} रुपये का।`
+      : `${order.name} को ${spokenItems(order.items)}।`;
+  });
+  const done = orders.length === 1 ? "Order भेज दिया।" : orders.length === 2 ? "दोनों order भेज दिए।" : "सब order भेज दिए।";
+  return ["ठीक है।", ...each, done].join(" ");
+}
 
 export function summariseOrder(
   order: Pick<OrderView, "lines" | "estimated_total" | "distributors">,
@@ -38,12 +62,16 @@ export function summariseOrder(
     ? parts.map((part) => `${part.name} को ${items(part.count)}`).join(", ")
     : items(order.lines.length);
 
+  const spokenWho = parts.length > 0
+    ? spokenList(parts.map((part) => `${part.name} को ${spokenItems(part.count)}`))
+    : spokenItems(order.lines.length);
+
   return {
     ok: true,
     // On screen: rupee sign and Indian digit grouping.
-    summary_hi: `${who}, कुल लगभग ₹${total.toLocaleString("en-IN")}. ${ASK} ${HOW.screen}`,
-    // Spoken: plain digits and the word, which the voice reads cleanly.
-    speech_text: `${who}, कुल लगभग ${total} रुपये। ${ASK} ${HOW.spoken}`,
+    summary_hi: `${who}, कुल लगभग ₹${total.toLocaleString("en-IN")}. ${ASK}`,
+    // Spoken: short sentences, plain digits and the word, which the voice reads cleanly.
+    speech_text: `ठीक है। ${spokenWho}। कुल लगभग ${total} रुपये का order है। ${ASK}`,
   };
 }
 

@@ -32,7 +32,6 @@ export const NOTICE = {
   notSent: "The order could not be sent.",
   speechOff: "Voice is off on this server: the speech key is not set.",
   sayAgain: "Say it again.",
-  sayBhejDo: "To send, say “bhej do”.",
   whichItem: "Which item? Say it with its name.",
   nothingToUndo: "Nothing to undo.",
   whichProduct: "Which item do you mean? Say its name.",

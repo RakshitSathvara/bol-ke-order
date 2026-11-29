@@ -13,10 +13,11 @@ import {
   isUndoPhrase,
   moveCommandOf,
   sendTargetOf,
+  sentencesOf,
   spokenUnits,
 } from "@/domain/speech";
 import { SpeakError, sarvamSpeaker } from "@/lib/adapters/speak";
-import { linesSpeech, removalSpeech, spokenName, summariseOrder } from "@/lib/orders/summary";
+import { linesSpeech, removalSpeech, sentSpeech, spokenName, summariseOrder } from "@/lib/orders/summary";
 
 describe("isDonePhrase", () => {
   it.each(["बस", "बस।", "हो गया", "बस इतना ही", "हाँ बस", "और कुछ नहीं", "Bas", "ho gaya", "That's all."])(
@@ -218,6 +219,23 @@ describe("isRemovePhrase", () => {
   });
 });
 
+describe("sentencesOf", () => {
+  it("splits a reply where each sentence ends, so the first can play at once", () => {
+    expect(sentencesOf("ठीक है। Sharma Traders को 3 item। कुल लगभग 2160 रुपये का order है। भेज दूं?")).toEqual([
+      "ठीक है।",
+      "Sharma Traders को 3 item।",
+      "कुल लगभग 2160 रुपये का order है।",
+      "भेज दूं?",
+    ]);
+  });
+
+  it("keeps a number with a point whole, and a single sentence as it is", () => {
+    expect(sentencesOf("Frooti 1.5 लीटर, 2 piece।")).toEqual(["Frooti 1.5 लीटर, 2 piece।"]);
+    expect(sentencesOf("Maggi कितने packet?")).toEqual(["Maggi कितने packet?"]);
+    expect(sentencesOf("")).toEqual([]);
+  });
+});
+
 describe("spokenUnits", () => {
   it("says units as words, so the voice does not read g as a letter", () => {
     expect(spokenUnits("Parle-G 65 g, 20 piece")).toBe("Parle-G 65 ग्राम, 20 piece");
@@ -324,23 +342,23 @@ describe("summariseOrder", () => {
     const lines = [...Array.from({ length: 8 }, () => sharma()), ...Array.from({ length: 4 }, () => gupta())];
     expect(summariseOrder(order(lines, 18400.4))).toEqual({
       ok: true,
-      summary_hi: "Sharma Traders को 8 items, Gupta Agency को 4 items, कुल लगभग ₹18,400. भेज दूं? “भेज दो” बोलिये।",
-      speech_text: "Sharma Traders को 8 items, Gupta Agency को 4 items, कुल लगभग 18400 रुपये। भेज दूं? भेज दो बोलिये।",
+      summary_hi: "Sharma Traders को 8 items, Gupta Agency को 4 items, कुल लगभग ₹18,400. भेज दूं?",
+      speech_text: "ठीक है। Sharma Traders को 8 item और Gupta Agency को 4 item। कुल लगभग 18400 रुपये का order है। भेज दूं?",
     });
   });
 
   it("leaves out a distributor with nothing on the order", () => {
     const two = summariseOrder(order([gupta(), gupta()], 2880));
-    expect(two.ok && two.summary_hi).toBe("Gupta Agency को 2 items, कुल लगभग ₹2,880. भेज दूं? “भेज दो” बोलिये।");
+    expect(two.ok && two.summary_hi).toBe("Gupta Agency को 2 items, कुल लगभग ₹2,880. भेज दूं?");
     const one = summariseOrder(order([sharma()], 1440));
-    expect(one.ok && one.summary_hi).toBe("Sharma Traders को 1 item, कुल लगभग ₹1,440. भेज दूं? “भेज दो” बोलिये।");
+    expect(one.ok && one.summary_hi).toBe("Sharma Traders को 1 item, कुल लगभग ₹1,440. भेज दूं?");
   });
 
-  it("asks to send and says what to say, since a bare yes does not send", () => {
+  it("ends by asking to send, on screen and aloud", () => {
     const result = summariseOrder(order([sharma(), gupta()], 1440));
     expect(result.ok && result.summary_hi).toContain("भेज दूं?");
-    expect(result.ok && result.summary_hi.endsWith("“भेज दो” बोलिये।")).toBe(true);
-    expect(result.ok && result.speech_text.endsWith("भेज दो बोलिये।")).toBe(true);
+    expect(result.ok && result.summary_hi.endsWith("भेज दूं?")).toBe(true);
+    expect(result.ok && result.speech_text.endsWith("भेज दूं?")).toBe(true);
     expect(result.ok && result.summary_hi.length).toBeLessThan(160);
   });
 
@@ -352,6 +370,28 @@ describe("summariseOrder", () => {
       ok: false,
       reason: "open_questions",
     });
+  });
+});
+
+describe("sentSpeech", () => {
+  it("says what went to whom, then that it went", () => {
+    expect(
+      sentSpeech([
+        { name: "Sharma Traders", items: 3, total: 2160.4 },
+        { name: "Gupta Agency", items: 2, total: 740 },
+      ]),
+    ).toBe(
+      "ठीक है। Sharma Traders को 3 item, लगभग 2160 रुपये का। Gupta Agency को 2 item, लगभग 740 रुपये का। दोनों order भेज दिए।",
+    );
+    expect(sentSpeech([{ name: "Gupta Agency", items: 1, total: 920 }])).toBe(
+      "ठीक है। Gupta Agency को 1 item, लगभग 920 रुपये का। Order भेज दिया।",
+    );
+  });
+
+  it("leaves out a value it does not know", () => {
+    expect(sentSpeech([{ name: "Sharma Traders", items: 1, total: null }])).toBe(
+      "ठीक है। Sharma Traders को 1 item। Order भेज दिया।",
+    );
   });
 });
 

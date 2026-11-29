@@ -8,6 +8,8 @@ Updated later on 29 Nov:
 
 ## Progress
 
+**Changed after the first spoken test, 29 Nov:** no "Boliye" when the mic opens, since he can start at once; a send command sends straight away and says what went to whom (decision 2); and the voice is `ishita_enhi_customer_expressive` at temperature 0.8, chosen by ear.
+
 **Release 1, built 29 Nov** on the branch `feature/many-distributors`, not yet live: steps 1 to 4 and 8, with decision 2 as recommended.
 
 - **Done:**
@@ -66,7 +68,9 @@ The voice pipeline the Activities ask for mostly exists. What differs is the sha
 ## Decisions
 
 1. **The distributor site. Decided on 29 Nov: it stays, and it is how distributors receive and track orders.** Orders are not sent on WhatsApp. With two distributors and no sign-in, the site needs a picker in its top bar for Sharma Traders or Gupta Agency, and it shows only the chosen distributor's orders, catalogue and shops.
-2. **What sends.** Activity 2 sends only on "bhej do" or "haan bhej do". Today a bare "haan" or "ok" after the readback also sends, and so does "send it", which you asked for earlier. *Recommended:* only the spoken send command sends, in each of the three languages:
+2. **What sends. Changed on 29 Nov, after the first spoken test:** "bhej do", "send it" and "order kar do" send at once, whenever they are said, and the app says what went to whom; after the "bas" readback ("Bhej doon?"), a "haan" sends too. Asking for a second "bhej do" felt like a chore. What was recommended before that:
+
+   Activity 2 sends only on "bhej do" or "haan bhej do". Today a bare "haan" or "ok" after the readback also sends, and so does "send it", which you asked for earlier. *Recommended:* only the spoken send command sends, in each of the three languages:
    - "bhej do" or "haan bhej do";
    - "mokli do" or "haa mokli do";
    - "send it" or "yes, send it".

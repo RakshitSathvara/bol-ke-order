@@ -7,13 +7,26 @@
 export const TTS_MODEL = "bulbul:v4-flash";
 
 /**
- * One English-Hindi voice for the whole app. Choose by ear, then change this
- * one line. Other English-Hindi personas on bulbul:v4-flash: shubh_enhi_ads
- * (the model's default), shubh_enhi_banking, ishita_enhi_customer,
- * ishita_enhi_companion, simran_enhi_customer, simran_enhi_companion,
- * shalini_enhi_customer, sunny_enhi_customer.
+ * One English-Hindi voice for the whole app, chosen by ear on 29 Nov from
+ * samples of the app's own sentences: the expressive Ishita, after
+ * shubh_enhi_companion sounded robotic. Other English-Hindi personas on
+ * bulbul:v4-flash: shubh_enhi_ads (the model's default), shubh_enhi_banking,
+ * shubh_enhi_companion, ishita_enhi_customer, ishita_enhi_companion,
+ * sanchita_enhi_companion, shalini_enhi_companion, shalini_enhi_customer,
+ * simran_enhi_customer, simran_enhi_companion, simran_enhi_banking_expressive,
+ * sunny_enhi_customer. Hindi personas such as kabir_hi_conversational also work.
  */
-export const TTS_SPEAKER = "shubh_enhi_companion";
+export const TTS_SPEAKER = "ishita_enhi_customer_expressive";
+
+/**
+ * How lively the voice is, 0.01 to 1 (Sarvam's default 0.6): higher sounds
+ * more expressive and less flat, but too high can add artefacts. 0.8 since
+ * 29 Nov, by ear.
+ */
+export const TTS_TEMPERATURE = 0.8;
+
+/** 24 kHz: clearer than the 22.05 kHz default, still small as mp3. */
+export const TTS_SAMPLE_RATE = 24000;
 
 /** Short text keeps speech fast; Sarvam's own limit is 2,500. */
 export const MAX_SPEECH_CHARS = 500;
@@ -245,6 +258,19 @@ export function spokenUnits(text: string): string {
     .replace(/(\d)\s*(?:g|gm|gms|grams?)(?![a-z])/gi, "$1 ग्राम")
     .replace(/(\d)\s*ml(?![a-z])/gi, "$1 एमएल")
     .replace(/(\d)\s*(?:l|ltr|litres?|liters?)(?![a-z])/gi, "$1 लीटर");
+}
+
+/**
+ * A reply as its sentences. The speech player fetches them all at once and
+ * plays them in turn, so the first short one ("ठीक है।") starts in about a
+ * second while the longer ones are still being made. It splits only where a
+ * sentence ends before a space, so "1.5 litre" stays whole.
+ */
+export function sentencesOf(text: string): string[] {
+  return text
+    .split(/(?<=[।?!.])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
 }
 
 const UNDO_PHRASES = new Set([

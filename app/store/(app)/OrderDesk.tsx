@@ -13,6 +13,7 @@ import {
   isUndoPhrase,
   moveCommandOf,
   sendTargetOf,
+  sentencesOf,
   type MoveCommand,
 } from "@/domain/speech";
 import { send, useResource } from "@/lib/client/api";
@@ -33,7 +34,7 @@ import { useT } from "@/lib/i18n";
 import { toLatin } from "@/lib/i18n/latin";
 import { applyParsed } from "@/lib/orders/compute";
 import { questionKind } from "@/lib/orders/price";
-import { linesSpeech, removalSpeech, spokenName } from "@/lib/orders/summary";
+import { linesSpeech, removalSpeech, sentSpeech, spokenName } from "@/lib/orders/summary";
 import type { ShopInfo } from "@/lib/shop/types";
 import { LineRow, QuestionCard, lineName, type DistributorTag } from "./desk/LineRow";
 import { HomeStage, ReviewStage, SentStage, ServiceWarning, type SentOrder } from "./desk/stages";
@@ -119,7 +120,8 @@ export function OrderDesk() {
 
   /**
    * Speaks without waiting; the mic pauses for exactly as long as audio plays.
-   * A list is spoken one sentence after another.
+   * A list is spoken one part after another. A single reply is split into its
+   * sentences, so the voice starts with the first while the rest are made.
    */
   function say(text: string | string[]) {
     speechRef.current ??= new SpeechPlayer({
@@ -134,7 +136,7 @@ export function OrderDesk() {
         setPlayback(null);
       },
     });
-    void speechRef.current.say(text);
+    void speechRef.current.say(Array.isArray(text) ? text : sentencesOf(text));
   }
 
   /** Shows the saved order. Returns true if it asked a new question aloud. */
@@ -262,9 +264,8 @@ export function OrderDesk() {
     }
     recorderRef.current = recorder;
     setNotice(null);
+    // Nothing is said as the mic opens: he can start speaking at once.
     setListening(true);
-    // Activity 2: "Boliye" as the mic opens. The mic waits while it is said.
-    say("बोलिये");
   }
 
   /**
@@ -274,13 +275,30 @@ export function OrderDesk() {
   async function sendOrder(onlyDistributorId: string | null = null) {
     const current = orderRef.current;
     if (!current) return;
+    if (current.lines.length === 0) {
+      setNotice(NOTICE.empty);
+      say("अभी order खाली है।");
+      return;
+    }
+    const only = onlyDistributorId ? current.distributors.find((one) => one.id === onlyDistributorId) : null;
+    if (only && !current.lines.some((line) => line.distributor_id === only.id)) {
+      setNotice(t("Nothing on the order is for {name}.", { name: only.name }));
+      say(`${only.name} के लिए कोई item नहीं है।`);
+      return;
+    }
     const result = await send<{ sent: OrderView[]; draft: OrderView }>(
       "POST",
       `/api/store/orders/${current.id}/send`,
       onlyDistributorId ? { distributor_id: onlyDistributorId } : {},
     );
     if (!result.ok) {
-      setNotice(result.error === "not_ready" ? NOTICE.answerFirst : NOTICE.notSent);
+      if (result.error === "not_ready") {
+        // A question is still open: ask it, so he can answer and send again.
+        setNotice(NOTICE.answerFirst);
+        const open = current.lines.find((line) => line.clarification)?.clarification;
+        if (open) say(open.question_hi);
+        else say("पहले सवाल का जवाब दीजिये।");
+      } else setNotice(NOTICE.notSent);
       return;
     }
     const { sent: placed, draft } = result.data;
@@ -299,9 +317,16 @@ export function OrderDesk() {
       })),
       left: draft.lines.length,
     });
-    if (placed.length === 1) say(`${nameOf(placed[0].distributor_id)} को order भेज दिया।`);
-    else if (placed.length === 2) say("दोनों order भेज दिए।");
-    else say("सब order भेज दिए।");
+    // What went to whom, said aloud: he hears the order back as it goes.
+    say(
+      sentSpeech(
+        placed.map((placedOrder) => ({
+          name: nameOf(placedOrder.distributor_id),
+          items: placedOrder.lines.length,
+          total: placedOrder.estimated_total,
+        })),
+      ),
+    );
     // Nothing left to order: the mic closes, so the next words do not start an order by accident.
     if (draft.lines.length === 0) stopListening(false);
   }
@@ -318,21 +343,16 @@ export function OrderDesk() {
     setHeard(said);
     setBanner(null); // an earlier answer no longer applies to these words
 
-    // "भेज दो" right after the readback sends the order; "सिर्फ Sharma को भेज दो"
-    // sends one distributor's. Matched in code: the model never decides to send,
-    // and a bare "हाँ" does not send either.
+    // "भेज दो", "send it", "order कर दो": the order goes now, and the app says
+    // what went to whom. "सिर्फ Sharma को भेज दो" sends one distributor's, and
+    // "हाँ" right after "भेज दूं?" sends too. Matched in code: the model never
+    // decides to send.
     const distributors = current.distributors;
     const wasAwaiting = awaitingConfirmRef.current;
     awaitingConfirmRef.current = false;
     const sendTo = sendTargetOf(said, distributors);
-    if (wasAwaiting && (sendTo || isSendPhrase(said))) {
+    if (sendTo || isSendPhrase(said) || (wasAwaiting && isConfirmPhrase(said))) {
       await sendOrder(sendTo?.id ?? null);
-      return;
-    }
-    if (wasAwaiting && isConfirmPhrase(said)) {
-      awaitingConfirmRef.current = true;
-      setNotice(NOTICE.sayBhejDo);
-      say("भेजने के लिए भेज दो बोलिये।");
       return;
     }
 
@@ -356,10 +376,8 @@ export function OrderDesk() {
       return;
     }
 
-    // "बस", "हो गया": he has finished, so read the order back. "Send it" said
-    // before he has heard the order does the same: the summary comes first,
-    // and "भेज दो" after it sends.
-    if (isDonePhrase(said) || isSendPhrase(said) || sendTo) {
+    // "बस", "हो गया": he has finished, so read the order back and ask "भेज दूं?".
+    if (isDonePhrase(said)) {
       await readBack();
       return;
     }

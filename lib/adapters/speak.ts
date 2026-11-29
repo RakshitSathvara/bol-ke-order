@@ -54,10 +54,14 @@ export function sarvamSpeaker(options: {
   apiKey: string;
   model: string;
   speaker: string;
+  /** 0.01 to 1; higher is livelier. Sarvam's default when left out: 0.6. */
+  temperature?: number;
+  /** Hz; Sarvam's default when left out: 22050. */
+  sampleRate?: number;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
 }): Speaker {
-  const { apiKey, model, speaker, fetchImpl = fetch, timeoutMs = 15_000 } = options;
+  const { apiKey, model, speaker, temperature, sampleRate = 22050, fetchImpl = fetch, timeoutMs = 15_000 } = options;
 
   return {
     async speak({ text }) {
@@ -75,7 +79,8 @@ export function sarvamSpeaker(options: {
             model,
             speaker,
             output_audio_codec: "mp3",
-            speech_sample_rate: 22050,
+            speech_sample_rate: sampleRate,
+            ...(temperature === undefined ? {} : { temperature }),
             // Reads digits and English words naturally inside Hindi sentences.
             enable_preprocessing: true,
           }),

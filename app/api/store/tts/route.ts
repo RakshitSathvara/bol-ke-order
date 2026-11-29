@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { MAX_SPEECH_CHARS, TTS_MODEL, TTS_SPEAKER, spokenUnits } from "@/domain/speech";
+import {
+  MAX_SPEECH_CHARS,
+  TTS_MODEL,
+  TTS_SAMPLE_RATE,
+  TTS_SPEAKER,
+  TTS_TEMPERATURE,
+  spokenUnits,
+} from "@/domain/speech";
 import { SpeakError, sarvamSpeaker, type SpeakErrorCode } from "@/lib/adapters/speak";
 import { storeScope, unauthorized } from "@/lib/auth/guard";
 import { AUDIO_BUCKET, db } from "@/lib/db";
@@ -44,7 +51,8 @@ export async function POST(request: Request) {
   }
 
   const hash = createHash("sha256")
-    .update(`${TTS_MODEL}|${TTS_SPEAKER}|${text}`)
+    // Every setting that changes the sound is in the key, so a change is never served old audio.
+    .update(`${TTS_MODEL}|${TTS_SPEAKER}|${TTS_TEMPERATURE}|${TTS_SAMPLE_RATE}|${text}`)
     .digest("hex");
   const path = `tts/${hash}.mp3`;
   const bucket = db().storage.from(AUDIO_BUCKET);
@@ -66,6 +74,8 @@ export async function POST(request: Request) {
       apiKey,
       model: TTS_MODEL,
       speaker: TTS_SPEAKER,
+      temperature: TTS_TEMPERATURE,
+      sampleRate: TTS_SAMPLE_RATE,
     }).speak({ text });
   } catch (error) {
     const code = error instanceof SpeakError ? error.code : "vendor";
