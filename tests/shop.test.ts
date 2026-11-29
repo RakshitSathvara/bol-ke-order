@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { relativeDay, rupees, seconds, whenText } from "@/lib/client/format";
+import { relativeDay, rupees, seconds, spellGrams, whenText } from "@/lib/client/format";
 import { SLOW_MS, speedStats } from "@/lib/shop/stats";
 import {
   checkAlias,
@@ -189,5 +189,14 @@ describe("format", () => {
     expect(whenText(new Date(2026, 10, 20, 21, 45).toISOString(), "en", now)).toBe("Yesterday, 9:45 pm");
     expect(whenText(new Date(2026, 10, 14, 21, 45).toISOString(), "en", now)).toBe("14 Nov, 9:45 pm");
     expect(whenText(null, "en", now)).toBe("—");
+  });
+});
+
+describe("spellGrams", () => {
+  it("writes gram in full, and leaves names and other units alone", () => {
+    expect(spellGrams("Parle-G 65 g")).toBe("Parle-G 65 gram");
+    expect(spellGrams("70 g या 280g?")).toBe("70 gram या 280 gram?");
+    expect(spellGrams("Surf Excel Matic 1 kg")).toBe("Surf Excel Matic 1 kg");
+    expect(spellGrams("Frooti 150 ml")).toBe("Frooti 150 ml");
   });
 });

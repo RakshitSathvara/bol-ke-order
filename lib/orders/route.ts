@@ -63,20 +63,34 @@ export function routeLine(input: {
   return { kind: "ask", distributor_ids: [...shopDistributors] };
 }
 
+/** The tap answer that takes a line off, offered for an item no catalogue has. */
+export const REMOVE_OPTION = "हटा दो";
+
+const nameList = (names: string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(", ")} या ${names[names.length - 1]}` : (names[0] ?? "");
+
 /**
  * "Maggi किससे मंगाएं: Sharma Traders या Gupta Agency?", with the names as tap
- * answers. A line that is not in any catalogue says so first.
+ * answers. An item that is in no catalogue says so, and can be taken off
+ * instead: "Urad Dal अभी किसी catalogue में नहीं है। हटा दें, या Sharma
+ * Traders या Gupta Agency से मंगाएं?", with "हटा दो" as the first answer.
  */
 export function distributorQuestion(
   item: string,
   choices: Distributor[],
   inCatalogue: boolean,
 ): LineQuestion & { kind: "distributor" } {
-  const names = choices.slice(0, 3).map((distributor) => distributor.name);
-  const list =
-    names.length > 1 ? `${names.slice(0, -1).join(", ")} या ${names[names.length - 1]}` : (names[0] ?? "");
-  const lead = inCatalogue ? `${item} किससे मंगाएं` : `${item} catalogue में नहीं है। किससे मंगाएं`;
-  return { question_hi: `${lead}: ${list}?`, options: names, kind: "distributor" };
+  if (inCatalogue) {
+    const names = choices.slice(0, 3).map((distributor) => distributor.name);
+    return { question_hi: `${item} किससे मंगाएं: ${nameList(names)}?`, options: names, kind: "distributor" };
+  }
+  // Three answers at most: taking it off, and two distributors.
+  const names = choices.slice(0, 2).map((distributor) => distributor.name);
+  return {
+    question_hi: `${item} अभी किसी catalogue में नहीं है। हटा दें, या ${nameList(names)} से मंगाएं?`,
+    options: [REMOVE_OPTION, ...names],
+    kind: "distributor",
+  };
 }
 
 export type RouteContext = {

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { MinusIcon, PlusIcon, QuestionIcon, XIcon } from "@/components/icons";
 import { Button, DeltaPill, IconButton, Pill, inputClass } from "@/components/ui";
 import type { SavedLine } from "@/domain/schema";
-import { rupees } from "@/lib/client/format";
+import { rupees, spellGrams } from "@/lib/client/format";
 import { useT } from "@/lib/i18n";
 import { toLatin } from "@/lib/i18n/latin";
 
@@ -16,7 +16,7 @@ export type DistributorTag = { name: string; slot: number };
 
 /** The catalogue name, or what he said when nothing matched. */
 export const lineName = (line: SavedLine) =>
-  line.label ?? toLatin([line.item, line.variant, line.pack_size].filter(Boolean).join(" · "));
+  spellGrams(line.label ?? toLatin([line.item, line.variant, line.pack_size].filter(Boolean).join(" · ")));
 
 export function DistributorChip({ tag }: { tag: DistributorTag }) {
   return (
@@ -147,7 +147,7 @@ export function QuestionCard({
     <section aria-live="assertive" className="rise rounded-2xl border-2 border-warn-line bg-warn-soft p-4 lg:p-5">
       <p className="flex items-start gap-2.5 text-[20px] font-bold leading-snug text-warn">
         <QuestionIcon size={24} className="mt-0.5 shrink-0" />
-        {toLatin(question.question_hi)}
+        {spellGrams(toLatin(question.question_hi))}
       </p>
       {question.options.length > 0 ? (
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -159,7 +159,7 @@ export function QuestionCard({
               onClick={() => onOption(optionIndex)}
               className="min-h-12 rounded-xl border border-warn-line bg-surface px-4 text-[17px] font-semibold text-ink transition-colors hover:border-warn disabled:opacity-50"
             >
-              {toLatin(option)}
+              {spellGrams(toLatin(option))}
             </button>
           ))}
         </div>

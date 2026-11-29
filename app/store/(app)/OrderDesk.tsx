@@ -389,8 +389,13 @@ export function OrderDesk() {
       if (!answer?.resolved) historyRef.current.pop();
       if (answer?.resolved) {
         setSent(null);
-        show(answer.order);
-        log(true, t("Answered: {name}", { name: lineName(answer.order.lines[openIndex]) }));
+        const askedAloud = show(answer.order);
+        const asked = current.lines[openIndex];
+        if (answer.order.lines.length < current.lines.length) {
+          // "हटा दो": the line he was asked about is off the order.
+          log(true, t("Removed: {name}", { name: lineName(asked) }));
+          if (!askedAloud) say(removalSpeech([spokenName(asked)]));
+        } else log(true, t("Answered: {name}", { name: lineName(answer.order.lines[openIndex]) }));
         return;
       }
       // Not an answer: carry on and treat it as more of the order.
@@ -406,8 +411,12 @@ export function OrderDesk() {
       .map((index) => current.lines[index])
       .filter((line): line is SavedLine => line !== undefined);
     if (parsed.data.lines.length === 0 && removed.length === 0) {
-      // Heard, but neither an order line nor a question we can answer.
-      setNotice(NOTICE.notAnOrder);
+      const open = openIndex !== -1 ? current.lines[openIndex].clarification : null;
+      if (open) {
+        // He was answering, but the answer did not fit: ask again, so he hears what is wanted.
+        setNotice(NOTICE.answerNotEnough);
+        say(open.question_hi);
+      } else setNotice(NOTICE.notAnOrder); // neither an order line nor an answer
       return;
     }
 
@@ -548,8 +557,11 @@ export function OrderDesk() {
       const answer = unwrap(await resolveByTap(current.id, lineIndex, optionIndex), NOTICE.answerNotSaved);
       if (!answer?.resolved) historyRef.current.pop();
       if (!answer) return;
-      show(answer.order);
+      const askedAloud = show(answer.order);
       if (!answer.resolved) setNotice(NOTICE.answerNotEnough);
+      else if (answer.order.lines.length < current.lines.length && !askedAloud) {
+        say(removalSpeech([spokenName(current.lines[lineIndex])]));
+      }
     });
   }
 

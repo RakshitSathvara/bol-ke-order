@@ -7,9 +7,10 @@ import type {
   ResolvedBy,
   SavedLine,
 } from "@/domain/schema";
-import { distributorNamed } from "@/domain/speech";
+import { asciiDigits, distributorNamed, isRemovePhrase } from "@/domain/speech";
 import { db } from "@/lib/db";
 import { supabaseMatchFn } from "@/lib/match/matcher";
+import { PACK_UNITS, packLabel, packOf, packsIn, samePack, type Pack } from "@/lib/match/phrases";
 import { listShopDistributors } from "@/lib/shop/distributors";
 import {
   packAnswer,
@@ -485,9 +486,169 @@ async function rememberAlias(shopId: string, itemId: string, alias: string): Pro
 }
 
 /**
+ * The row of one product in the pack he named: "1 kg" for Surf Excel Matic.
+ * A line already matched keeps its product and changes pack. A line not
+ * matched yet is looked up by its own words, and the pack picks among the
+ * products found. Null unless exactly one product fits.
+ */
+async function rowWithPack(
+  distributors: string[],
+  shopId: string,
+  line: DraftLine,
+  pack: Pack,
+): Promise<string | null> {
+  if (line.catalogue_item_id) {
+    const current = await db()
+      .from("catalogue_items")
+      .select("name, brand, variant")
+      .eq("id", line.catalogue_item_id)
+      .maybeSingle();
+    if (current.error) throw new OrderError("server");
+    if (current.data) {
+      let query = db()
+        .from("catalogue_items")
+        .select("id, pack_size, product_key")
+        .in("distributor_id", distributors)
+        .eq("name", current.data.name);
+      query = current.data.brand === null ? query.is("brand", null) : query.eq("brand", current.data.brand);
+      query = current.data.variant === null ? query.is("variant", null) : query.eq("variant", current.data.variant);
+      const { data, error } = await query;
+      if (error) throw new OrderError("server");
+      const fits = data.filter((row) => samePack(packOf(row.pack_size ?? ""), pack));
+      // Two distributors' rows of one product are one product; routing picks the row.
+      if (new Set(fits.map((row) => row.product_key ?? row.id)).size === 1) return fits[0].id;
+    }
+  }
+  const words = [...new Set(productWordsOf(line))].join(" ");
+  let candidates;
+  try {
+    candidates = await supabaseMatchFn(db(), distributors, shopId)(`${words} ${packLabel(pack)}`);
+  } catch {
+    throw new OrderError("server");
+  }
+  const fits = candidates
+    .filter((candidate) => samePack(packOf(candidate.label), pack))
+    .sort((a, b) => b.score - a.score);
+  const [top, second] = fits;
+  if (!top || top.score < 0.3 || (second && top.score - second.score < 0.05)) return null;
+  return top.catalogue_item_id;
+}
+
+/** The words a line was ordered by: brand, item and variant, lowercased. */
+const productWordsOf = (line: Pick<DraftLine, "brand" | "item" | "variant">) =>
+  [line.brand, line.item, line.variant].filter(Boolean).join(" ").toLowerCase().split(/\s+/).filter(Boolean);
+
+// Words an answer about packs may hold besides the packs and the product's own name.
+const ANSWER_FILLERS = new Set([
+  "वाला", "वाले", "वाली", "wala", "wale", "wali", "का", "की", "के", "ka", "ki", "ke", "और", "aur", "and", "plus",
+  "चाहिए", "चाहिये", "chahiye", "pack", "packet", "packets", "पैकेट", "piece", "पीस", "carton", "कार्टन",
+  "दोनों", "dono", "both", "भी", "bhi", "एक", "ek", "one", "दो", "do", "two", "तीन", "teen", "दे", "de", "हाँ", "हां",
+  "haan", "जी", "ji", "ok", "okay", "सिर्फ", "sirf", "है", "हैं", "hai", "hain", "मुझे", "mujhe",
+]);
+
+/**
+ * A longer spoken answer counts only if it is about this line: besides packs,
+ * numbers and small words, it may name nothing but the line's own product.
+ * "एक 70 ग्राम वाला और एक 280 ग्राम वाला" fits a Maggi line; "Surf 1 kg aur
+ * Maggi 70 g" does not.
+ */
+function aboutThisLine(text: string, line: DraftLine): boolean {
+  const own = new Set([...productWordsOf(line), ...line.raw_phrase.toLowerCase().split(/\s+/)]);
+  const words = text
+    .toLowerCase()
+    .replace(/(\d)(?=[a-zऀ-ॿ])/g, "$1 ")
+    .split(/[\s,।.?!]+/)
+    .filter(Boolean);
+  return words.every(
+    (word) => /^\d+(?:\.\d+)?$/.test(word) || word in PACK_UNITS || ANSWER_FILLERS.has(word) || own.has(word),
+  );
+}
+
+/** One thing may still be missing from a line: ask for it next, the count first, then the distributor. */
+async function askWhatIsMissing(
+  shopId: string,
+  context: OrderContext,
+  next: DraftLine,
+  source: Exclude<ResolvedBy, "auto">,
+): Promise<void> {
+  if (next.quantity === null) {
+    next.clarification = { question_hi: `${next.item} कितने ${next.unit}?`, options: [] };
+    next.resolved_by = null;
+  } else if (next.distributor_id === null) {
+    const offered = next.catalogue_item_id
+      ? (await routingFor(shopId, context.distributors, [next.catalogue_item_id]))
+          .offersFor(next.catalogue_item_id)
+          .map((offer) => offer.distributor_id)
+      : distributorIds(context);
+    next.clarification = distributorQuestion(
+      next.item,
+      context.distributors.filter((distributor) => offered.includes(distributor.id)),
+      next.catalogue_item_id !== null,
+    );
+    next.resolved_by = null;
+  } else {
+    next.clarification = null;
+    next.resolved_by = source;
+    next.confidence = 1; // he told us himself
+  }
+}
+
+/** Gives a line the product it is now known to be, and routes it, keeping a distributor already chosen. */
+async function matchAndRoute(
+  shopId: string,
+  context: OrderContext,
+  next: DraftLine,
+  catalogueItemId: string,
+  current: string | null,
+): Promise<void> {
+  const routing = await routingFor(shopId, context.distributors, [catalogueItemId]);
+  const route = routeLine({
+    offers: routing.offersFor(catalogueItemId),
+    shopDistributors: distributorIds(context),
+    lastSupplier: routing.lastSupplierFor(catalogueItemId),
+    current,
+  });
+  next.catalogue_item_id = route.kind === "assigned" ? (route.catalogue_item_id ?? catalogueItemId) : catalogueItemId;
+  next.distributor_id = route.kind === "assigned" ? route.distributor_id : null;
+}
+
+/**
+ * "एक 70 ग्राम वाला और एक 280 ग्राम वाला" for "Maggi के 2 packet": one line
+ * per pack, with the counts he said, or else the line's count shared out
+ * evenly. Null unless every pack is found, each a different product.
+ */
+async function splitByPack(
+  shopId: string,
+  context: OrderContext,
+  line: DraftLine,
+  packs: { count: number | null; pack: Pack }[],
+  source: Exclude<ResolvedBy, "auto">,
+): Promise<DraftLine[] | null> {
+  const ids = distributorIds(context);
+  const rows: string[] = [];
+  for (const { pack } of packs) {
+    const row = await rowWithPack(ids, shopId, line, pack);
+    if (!row || rows.includes(row)) return null;
+    rows.push(row);
+  }
+  const share = line.quantity !== null && line.quantity % packs.length === 0 ? line.quantity / packs.length : null;
+  const parts: DraftLine[] = [];
+  for (const [index, row] of rows.entries()) {
+    const part: DraftLine = { ...line, pack_size: null, quantity: packs[index].count ?? share };
+    await matchAndRoute(shopId, context, part, row, line.distributor_id);
+    await askWhatIsMissing(shopId, context, part, source);
+    parts.push(part);
+  }
+  return parts;
+}
+
+/**
  * Applies an answer to one line's open question.
- * - A distributor question is answered by a distributor's name.
+ * - A distributor question is answered by a distributor's name, or by
+ *   "हटा दो", which takes the line off.
  * - A number answers "how many?".
+ * - A pack size ("1 kg") picks that pack of the product; two or more packs
+ *   ("एक 70 ग्राम वाला और एक 280 ग्राम वाला") make one line per pack.
  * - Anything else is matched against the catalogue together with the line's
  *   own words; it resolves the line only if exactly one product now fits.
  * A resolved match is remembered as this shop's word for the product, so the
@@ -515,18 +676,29 @@ export async function resolveLine(
       await catalogueFor(ids, contextIds(context, context.lines)),
     ),
   });
+  const replaceWith = async (replacement: DraftLine[], aliasFor: string | null = null): Promise<ResolveResult> => {
+    const lines = [...context.lines.slice(0, lineIndex), ...replacement, ...context.lines.slice(lineIndex + 1)];
+    const order = await persist(context, lines);
+    const aliasAdded = aliasFor ? await rememberAlias(shopId, aliasFor, spokenPhrase(line)) : false;
+    return { resolved: true, alias_added: aliasAdded, order };
+  };
 
-  const text = answer.trim().slice(0, 200);
-  // A long spoken reply is a new order line, not an answer. A tap is always an answer.
-  if (text === "" || (source === "voice" && !looksLikeAnswer(text))) return unresolved();
+  const text = asciiDigits(answer.trim()).slice(0, 200);
+  if (text === "") return unresolved();
+  const asksDistributor = line.clarification.kind === "distributor";
+  const packs = asksDistributor ? [] : packsIn(text);
+  // A long spoken reply is a new order line, not an answer, unless it only
+  // says packs of this line's product. A tap is always an answer.
+  if (source === "voice" && !looksLikeAnswer(text) && !(packs.length > 0 && aboutThisLine(text, line))) {
+    return unresolved();
+  }
 
-  const next: DraftLine = { ...line };
-  let changed = false;
-  let aliasFor: string | null = null;
-
-  if (line.clarification.kind === "distributor") {
+  if (asksDistributor) {
+    // "हटा दो": an item he would rather drop, such as one no catalogue has.
+    if (isRemovePhrase(text)) return replaceWith([]);
     const target = distributorNamed(text, context.distributors);
     if (!target) return unresolved();
+    const next: DraftLine = { ...line, distributor_id: target.id };
     if (line.catalogue_item_id) {
       const catalogue = await catalogueFor(ids, [line.catalogue_item_id]);
       const offer = (await offersFor(ids, catalogue))
@@ -535,72 +707,44 @@ export async function resolveLine(
       if (!offer) return unresolved(); // that distributor does not stock it
       next.catalogue_item_id = offer.catalogue_item_id;
     }
-    next.distributor_id = target.id;
-    changed = true;
-  } else {
-    // A count only answers "how many?". Otherwise the words say which product,
-    // even when they contain a number ("70 g", "1 kg").
-    const quantity = next.quantity === null ? quantityFromAnswer(text) : null;
-    if (quantity !== null) {
-      next.quantity = quantity;
-      changed = true;
-    } else if (next.catalogue_item_id === null) {
-      const phrase = `${spokenPhrase(line)} ${text.toLowerCase()}`;
-      let candidates;
-      try {
-        candidates = await supabaseMatchFn(db(), ids, shopId)(phrase);
-      } catch {
-        throw new OrderError("server");
-      }
-      const match = pickUnique(candidates);
-      if (match) {
-        next.catalogue_item_id = match.catalogue_item_id;
-        aliasFor = match.catalogue_item_id;
-        changed = true;
-        // The product is known now: route it, keeping a distributor already chosen.
-        const routing = await routingFor(shopId, context.distributors, [match.catalogue_item_id]);
-        const route = routeLine({
-          offers: routing.offersFor(match.catalogue_item_id),
-          shopDistributors: ids,
-          lastSupplier: routing.lastSupplierFor(match.catalogue_item_id),
-          current: line.distributor_id,
-        });
-        if (route.kind === "assigned") {
-          next.distributor_id = route.distributor_id;
-          next.catalogue_item_id = route.catalogue_item_id ?? next.catalogue_item_id;
-        } else next.distributor_id = null;
-      }
+    await askWhatIsMissing(shopId, context, next, source);
+    return replaceWith([next]);
+  }
+
+  // Two packs or more: one line per pack.
+  if (packs.length > 1) {
+    if (source === "voice" && !aboutThisLine(text, line)) return unresolved();
+    const parts = await splitByPack(shopId, context, line, packs, source);
+    return parts ? replaceWith(parts) : unresolved();
+  }
+
+  const next: DraftLine = { ...line };
+  // A count only answers "how many?". Otherwise the words say which product,
+  // even when they contain a number ("70 g", "1 kg").
+  const quantity = next.quantity === null ? quantityFromAnswer(text) : null;
+  if (quantity !== null) {
+    next.quantity = quantity;
+    await askWhatIsMissing(shopId, context, next, source);
+    return replaceWith([next]);
+  }
+  // Which product, or which pack. A line the model matched but still asked
+  // about ("कौन सा pack?") is matched again with the answer too.
+  if (next.catalogue_item_id !== null && next.quantity === null) return unresolved();
+  let chosen: string | null = null;
+  if (packs.length === 1) chosen = await rowWithPack(ids, shopId, line, packs[0].pack);
+  if (!chosen) {
+    let candidates;
+    try {
+      candidates = await supabaseMatchFn(db(), ids, shopId)(`${spokenPhrase(line)} ${text.toLowerCase()}`);
+    } catch {
+      throw new OrderError("server");
     }
+    chosen = pickUnique(candidates)?.catalogue_item_id ?? null;
   }
-  if (!changed) return unresolved();
-
-  // One thing may still be missing: ask for it next.
-  if (next.quantity === null) {
-    next.clarification = { question_hi: `${next.item} कितने ${next.unit}?`, options: [] };
-    next.resolved_by = null;
-  } else if (next.distributor_id === null) {
-    const offered = next.catalogue_item_id
-      ? (await routingFor(shopId, context.distributors, [next.catalogue_item_id]))
-          .offersFor(next.catalogue_item_id)
-          .map((offer) => offer.distributor_id)
-      : ids;
-    next.clarification = distributorQuestion(
-      next.item,
-      context.distributors.filter((distributor) => offered.includes(distributor.id)),
-      next.catalogue_item_id !== null,
-    );
-    next.resolved_by = null;
-  } else {
-    next.clarification = null;
-    next.resolved_by = source;
-    next.confidence = 1; // he told us himself
-  }
-
-  const lines = context.lines.map((existing, index) => (index === lineIndex ? next : existing));
-  const order = await persist(context, lines);
-  const aliasAdded = aliasFor ? await rememberAlias(shopId, aliasFor, spokenPhrase(line)) : false;
-
-  return { resolved: true, alias_added: aliasAdded, order };
+  if (!chosen) return unresolved();
+  await matchAndRoute(shopId, context, next, chosen, line.distributor_id);
+  await askWhatIsMissing(shopId, context, next, source);
+  return replaceWith([next], chosen);
 }
 
 /**

@@ -104,3 +104,96 @@ export function splitPhrases(transcript: string): string[] {
   }
   return phrases;
 }
+
+/** A pack size in one base unit: grams or millilitres. */
+export type Pack = { amount: number; base: "g" | "ml" };
+
+const PACK_BASE: Record<string, { base: Pack["base"]; factor: number }> = {
+  kg: { base: "g", factor: 1000 },
+  g: { base: "g", factor: 1 },
+  litre: { base: "ml", factor: 1000 },
+  ml: { base: "ml", factor: 1 },
+};
+
+function packTokens(text: string): string[] {
+  return (
+    text
+      .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
+      .toLowerCase()
+      // "1kg" and "500ml" are one word as heard; split the number from the unit.
+      .replace(/(\d)(?=[a-zऀ-ॿ])/g, "$1 ")
+      .split(/[\s,।]+/)
+      .map((token) => token.replace(/\.$/, ""))
+      .filter(Boolean)
+  );
+}
+
+const isNumberToken = (token: string) => /^\d+(?:\.\d+)?$/.test(token);
+
+/** The pack at tokens[i], if a number and a pack unit start there. */
+function packAt(tokens: string[], i: number): Pack | null {
+  if (!isNumberToken(tokens[i])) return null;
+  const unit = PACK_UNITS[tokens[i + 1]];
+  const base = unit ? PACK_BASE[unit] : undefined;
+  return base ? { amount: Number(tokens[i]) * base.factor, base: base.base } : null;
+}
+
+/**
+ * The pack size in words: "1 kg", "70 ग्राम", "500ml", "१ किलो". Null when they
+ * name none. Used to answer "कौन सा pack?" and to read a catalogue row's pack.
+ */
+export function packOf(text: string): Pack | null {
+  const tokens = packTokens(text);
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const pack = packAt(tokens, i);
+    if (pack) return pack;
+  }
+  return null;
+}
+
+const COUNT_WORDS: Record<string, number> = {
+  एक: 1, ek: 1, one: 1, दो: 2, do: 2, two: 2, तीन: 3, teen: 3, three: 3,
+  चार: 4, char: 4, four: 4, पांच: 5, पाँच: 5, panch: 5, five: 5,
+};
+// "दे दो", "भेज दो": here "दो" is "give", not two.
+const VERBS_BEFORE_DO = new Set(["दे", "de", "कर", "kar", "भेज", "bhej", "हटा", "hata", "लगा", "laga"]);
+
+/**
+ * Every pack an answer names, with how many of it when that is said, so one
+ * line can become one line per pack:
+ * "एक 70 ग्राम वाला और एक 280 ग्राम वाला" -> [{ count: 1, 70 g }, { count: 1, 280 g }].
+ */
+export function packsIn(text: string): { count: number | null; pack: Pack }[] {
+  const found: { count: number | null; pack: Pack }[] = [];
+  for (const segment of text.split(/[,;।]|\s(?:और|aur|and|plus|\+)\s/i)) {
+    const tokens = packTokens(segment);
+    let pack: Pack | null = null;
+    let count: number | null = null;
+    for (let i = 0; i < tokens.length; i++) {
+      const here = packAt(tokens, i);
+      if (here) {
+        pack ??= here;
+        i++; // the unit
+        continue;
+      }
+      const token = tokens[i];
+      const isVerb = (token === "दो" || token === "do") && (i === tokens.length - 1 || VERBS_BEFORE_DO.has(tokens[i - 1]));
+      if (count === null && !isVerb) {
+        if (/^\d+$/.test(token)) count = Number(token);
+        else if (token in COUNT_WORDS) count = COUNT_WORDS[token];
+      }
+    }
+    if (pack) found.push({ count, pack });
+  }
+  return found;
+}
+
+/** { amount: 1000, base: "g" } -> "1 kg"; { amount: 70, base: "g" } -> "70 g". */
+export function packLabel(pack: Pack): string {
+  if (pack.amount >= 1000) return `${pack.amount / 1000} ${pack.base === "g" ? "kg" : "litre"}`;
+  return `${pack.amount} ${pack.base}`;
+}
+
+export function samePack(a: Pack | null, b: Pack | null): boolean {
+  return !!a && !!b && a.base === b.base && Math.abs(a.amount - b.amount) < 0.001;
+}

@@ -13,6 +13,10 @@ describe("toLatin", () => {
       "Kurkure catalogue mein nahin hai. Kisse mangayein: Sharma Traders ya Gupta Agency?",
     );
     expect(toLatin("Amul butter कितने piece?")).toBe("Amul butter kitne piece?");
+    expect(toLatin("Urad Dal अभी किसी catalogue में नहीं है। हटा दें, या Sharma Traders या Gupta Agency से मंगाएं?")).toBe(
+      "Urad Dal abhi kisi catalogue mein nahin hai. Hata dein, ya Sharma Traders ya Gupta Agency se mangayein?",
+    );
+    expect(toLatin("हटा दो")).toBe("Hata do");
   });
 
   it("spells words it does not know, leaving out the silent a", () => {

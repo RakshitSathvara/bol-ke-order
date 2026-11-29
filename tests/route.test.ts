@@ -91,10 +91,12 @@ describe("distributorQuestion", () => {
     });
   });
 
-  it("says first when the item is in no catalogue", () => {
-    expect(distributorQuestion("Kurkure", [SHARMA, GUPTA], false).question_hi).toBe(
-      "Kurkure catalogue में नहीं है। किससे मंगाएं: Sharma Traders या Gupta Agency?",
-    );
+  it("offers to take off an item no catalogue has, or to ask a distributor for it", () => {
+    expect(distributorQuestion("Urad Dal", [SHARMA, GUPTA], false)).toEqual({
+      question_hi: "Urad Dal अभी किसी catalogue में नहीं है। हटा दें, या Sharma Traders या Gupta Agency से मंगाएं?",
+      options: ["हटा दो", "Sharma Traders", "Gupta Agency"],
+      kind: "distributor",
+    });
   });
 });
 
@@ -177,7 +179,8 @@ describe("routeParsed", () => {
     const result = routeParsed(parsed([line({ catalogue_item_id: null, item: "Kurkure" })]), context());
     expect(result.lines[0].distributor_id).toBeNull();
     expect(result.clarifications[0].question_hi).toBe(
-      "Kurkure catalogue में नहीं है। किससे मंगाएं: Sharma Traders या Gupta Agency?",
+      "Kurkure अभी किसी catalogue में नहीं है। हटा दें, या Sharma Traders या Gupta Agency से मंगाएं?",
     );
+    expect(result.clarifications[0].options[0]).toBe("हटा दो");
   });
 });

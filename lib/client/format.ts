@@ -5,6 +5,11 @@ export function rupees(amount: number | null | undefined): string {
   return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
+/** "70 g" as "70 gram": a lone g is easily misread next to names such as Parle-G. */
+export function spellGrams(text: string): string {
+  return text.replace(/(\d)\s*(?:g|gm|gms)(?![a-z])/gi, "$1 gram");
+}
+
 /** 400 -> "0.4 s"; null -> "—". */
 export function seconds(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return "—";

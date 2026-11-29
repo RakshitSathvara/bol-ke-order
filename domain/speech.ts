@@ -96,12 +96,24 @@ const SEND_COMMANDS = new Set([
   "mokli do", "mokli dyo", "મોકલી દો", "મોકલી દ્યો",
 ]);
 
+/**
+ * "order कर दो", "order bharo", "order place karo": placing the order. These
+ * verbs count only next to the word "order", since "कर दो" alone also ends an
+ * order line ("Parle-G 3 कर दो").
+ */
+const ORDER_WORDS = new Set(["order", "ऑर्डर", "आर्डर"]);
+const ORDER_VERBS = new Set([
+  "कर दो", "करो", "कर दीजिये", "कर दीजिए", "भरो", "भर दो", "लगा दो", "लगाओ", "दे दो", "place करो", "place कर दो",
+  "kar do", "karo", "kar dijiye", "bharo", "bhar do", "laga do", "lagao", "de do", "place karo", "place kar do", "place",
+]);
+
 export function isSendPhrase(transcript: string): boolean {
   const said = normalise(transcript);
   if (said === "" || /\d/.test(said) || REFUSALS.test(said)) return false;
   const words = said.split(" ");
   if (words.length > 6) return false;
-  return SEND_COMMANDS.has(words.filter((word) => !SEND_FILLER.has(word)).join(" "));
+  const rest = words.filter((word) => !SEND_FILLER.has(word)).join(" ");
+  return SEND_COMMANDS.has(rest) || (words.some((word) => ORDER_WORDS.has(word)) && ORDER_VERBS.has(rest));
 }
 
 /** Devanagari and Gujarati digits ("२ carton", "૨ carton") as ASCII ones, so every check sees one kind of number. */
@@ -210,6 +222,29 @@ export function moveCommandOf<T extends NamedDistributor>(
     };
   }
   return null;
+}
+
+const REMOVE_PHRASES = new Set([
+  "हटा दो", "हटाओ", "हटा दीजिये", "हटा दीजिए", "हटा दें", "रहने दो", "नहीं चाहिए", "मत मंगाओ",
+  "hata do", "hatao", "hata dijiye", "hata dein", "rehne do", "nahi chahiye", "nahin chahiye", "mat mangao",
+  "remove", "remove karo", "remove kar do", "cancel", "cancel karo",
+]);
+
+/** "हटा दो" said as the answer to a question about a line: take that line off. */
+export function isRemovePhrase(transcript: string): boolean {
+  return REMOVE_PHRASES.has(normalise(transcript));
+}
+
+/**
+ * Units as words for the voice, which reads "70 g" as "70 G": "70 ग्राम",
+ * "1 किलो", "500 एमएल", "1 लीटर". The "G" of a name such as Parle-G stays.
+ */
+export function spokenUnits(text: string): string {
+  return text
+    .replace(/(\d)\s*(?:kgs?|kilos?)(?![a-z])/gi, "$1 किलो")
+    .replace(/(\d)\s*(?:g|gm|gms|grams?)(?![a-z])/gi, "$1 ग्राम")
+    .replace(/(\d)\s*ml(?![a-z])/gi, "$1 एमएल")
+    .replace(/(\d)\s*(?:l|ltr|litres?|liters?)(?![a-z])/gi, "$1 लीटर");
 }
 
 const UNDO_PHRASES = new Set([

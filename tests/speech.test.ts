@@ -8,10 +8,12 @@ import {
   isConfirmPhrase,
   isDonePhrase,
   isReadAllPhrase,
+  isRemovePhrase,
   isSendPhrase,
   isUndoPhrase,
   moveCommandOf,
   sendTargetOf,
+  spokenUnits,
 } from "@/domain/speech";
 import { SpeakError, sarvamSpeaker } from "@/lib/adapters/speak";
 import { linesSpeech, removalSpeech, spokenName, summariseOrder } from "@/lib/orders/summary";
@@ -113,6 +115,15 @@ describe("isSendPhrase", () => {
     }
   });
 
+  it("hears placing the order said with the word order", () => {
+    for (const said of ["Order कर दो।", "Order भरो।", "okay order place karo", "ऑर्डर कर दीजिये"]) {
+      expect(isSendPhrase(said), said).toBe(true);
+    }
+    for (const said of ["कर दो", "order cancel kar do", "Maggi का order कर दो", "Parle-G 3 कर दो", "order मत करो"]) {
+      expect(isSendPhrase(said), said).toBe(false);
+    }
+  });
+
   it("hears it in Hinglish and Gujarati, with a yes in front, and for both orders", () => {
     for (const said of ["haan bhej do", "ji bhej do", "mokli do", "મોકલી દો", "હા, મોકલી દો", "दोनों को भेज दो", "सब भेज दो"]) {
       expect(isSendPhrase(said), said).toBe(true);
@@ -149,6 +160,7 @@ describe("sendTargetOf", () => {
     ["Gupta Agency को भेज दो", "gupta"],
     ["only Gupta, send it", "gupta"],
     ["केवल गुप्ता को भेज दीजिये", "gupta"],
+    ["sirf Sharma ka order kar do", "sharma"],
   ])("%s sends one distributor's order", (said, id) => {
     expect(sendTargetOf(said, DISTRIBUTORS)?.id).toBe(id);
   });
@@ -193,6 +205,25 @@ describe("isUndoPhrase", () => {
 
   it.each(["Maggi वापस लो", "वापस भेजो", "", "बस"])("%s does not", (said) => {
     expect(isUndoPhrase(said)).toBe(false);
+  });
+});
+
+describe("isRemovePhrase", () => {
+  it.each(["हटा दो", "Hata do.", "नहीं चाहिए", "remove kar do"])("%s takes the line off", (said) => {
+    expect(isRemovePhrase(said)).toBe(true);
+  });
+
+  it.each(["Maggi हटा दो", "Sharma Traders", "हाँ", ""])("%s does not", (said) => {
+    expect(isRemovePhrase(said)).toBe(false);
+  });
+});
+
+describe("spokenUnits", () => {
+  it("says units as words, so the voice does not read g as a letter", () => {
+    expect(spokenUnits("Parle-G 65 g, 20 piece")).toBe("Parle-G 65 ग्राम, 20 piece");
+    expect(spokenUnits("Surf Excel Matic 1 kg या 2kg?")).toBe("Surf Excel Matic 1 किलो या 2 किलो?");
+    expect(spokenUnits("Frooti 150 ml और 1.2 litre")).toBe("Frooti 150 एमएल और 1.2 लीटर");
+    expect(spokenUnits("भेज दूं? भेज दो बोलिये।")).toBe("भेज दूं? भेज दो बोलिये।");
   });
 });
 

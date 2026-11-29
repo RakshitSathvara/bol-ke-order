@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { MAX_SPEECH_CHARS, TTS_MODEL, TTS_SPEAKER } from "@/domain/speech";
+import { MAX_SPEECH_CHARS, TTS_MODEL, TTS_SPEAKER, spokenUnits } from "@/domain/speech";
 import { SpeakError, sarvamSpeaker, type SpeakErrorCode } from "@/lib/adapters/speak";
 import { storeScope, unauthorized } from "@/lib/auth/guard";
 import { AUDIO_BUCKET, db } from "@/lib/db";
@@ -37,7 +37,8 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
-  const text = typeof body.text === "string" ? body.text.trim() : "";
+  // "70 g" is read "70 G"; the voice gets "70 ग्राम" (domain/speech.ts).
+  const text = typeof body.text === "string" ? spokenUnits(body.text.trim()) : "";
   if (text === "" || text.length > MAX_SPEECH_CHARS) {
     return NextResponse.json({ error: "invalid_text" }, { status: 400 });
   }

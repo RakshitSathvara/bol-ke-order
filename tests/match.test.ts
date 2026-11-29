@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { catalogueIdForCode } from "@/domain/catalogueId.mjs";
 import { UNITS, type OrderLine, type ParsedOrder } from "@/domain/schema";
 import { buildCandidates, matchUnresolved, oneRowPerProduct, supabaseMatchFn } from "@/lib/match/matcher";
-import { MAX_PHRASES, splitPhrases } from "@/lib/match/phrases";
+import { MAX_PHRASES, packLabel, packOf, packsIn, samePack, splitPhrases } from "@/lib/match/phrases";
 
 describe("splitPhrases", () => {
   it.each([
@@ -35,6 +35,54 @@ describe("splitPhrases", () => {
     expect(splitPhrases("Maggi 2 carton, Maggi 3 carton")).toEqual(["maggi"]);
     const many = Array.from({ length: 30 }, (_, i) => `item${String.fromCharCode(97 + i)} 1 carton`).join(", ");
     expect(splitPhrases(many)).toHaveLength(MAX_PHRASES);
+  });
+});
+
+describe("packOf", () => {
+  it("reads the pack size in an answer to 'which pack?'", () => {
+    expect(packOf("1 kg.")).toEqual({ amount: 1000, base: "g" });
+    expect(packOf("70 ग्राम।")).toEqual({ amount: 70, base: "g" });
+    expect(packOf("500ml")).toEqual({ amount: 500, base: "ml" });
+    expect(packOf("१ किलो")).toEqual({ amount: 1000, base: "g" });
+    expect(packOf("1.5 litre वाला")).toEqual({ amount: 1500, base: "ml" });
+  });
+
+  it("finds none in words that only count", () => {
+    expect(packOf("Maggi 2 carton")).toBeNull();
+    expect(packOf("kilogram")).toBeNull();
+    expect(packOf("")).toBeNull();
+  });
+
+  it("finds every pack in an answer, with how many of each when it is said", () => {
+    expect(packsIn("एक 70 ग्राम वाला और एक 280 ग्राम वाला")).toEqual([
+      { count: 1, pack: { amount: 70, base: "g" } },
+      { count: 1, pack: { amount: 280, base: "g" } },
+    ]);
+    expect(packsIn("70 gram aur 280 gram")).toEqual([
+      { count: null, pack: { amount: 70, base: "g" } },
+      { count: null, pack: { amount: 280, base: "g" } },
+    ]);
+    expect(packsIn("2 packet 70 gram wale, 3 packet 280 gram wale")).toEqual([
+      { count: 2, pack: { amount: 70, base: "g" } },
+      { count: 3, pack: { amount: 280, base: "g" } },
+    ]);
+    // "दे दो" is "give", not two.
+    expect(packsIn("70 ग्राम वाला दे दो")).toEqual([{ count: null, pack: { amount: 70, base: "g" } }]);
+    expect(packsIn("Maggi 2 carton")).toEqual([]);
+  });
+
+  it("writes a pack the way the catalogue does", () => {
+    expect(packLabel({ amount: 1000, base: "g" })).toBe("1 kg");
+    expect(packLabel({ amount: 70, base: "g" })).toBe("70 g");
+    expect(packLabel({ amount: 1500, base: "ml" })).toBe("1.5 litre");
+    expect(packLabel({ amount: 500, base: "ml" })).toBe("500 ml");
+  });
+
+  it("compares packs however they are written", () => {
+    expect(samePack(packOf("500 g"), packOf("0.5 kg"))).toBe(true);
+    expect(samePack(packOf("1 litre"), packOf("1000 ml"))).toBe(true);
+    expect(samePack(packOf("1 kg"), packOf("1 litre"))).toBe(false);
+    expect(samePack(packOf("1 kg"), null)).toBe(false);
   });
 });
 

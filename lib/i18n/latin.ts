@@ -24,7 +24,7 @@ const WORDS: Record<string, string> = {
   पूरा: "poora", सुनाओ: "sunao", बस: "bas", हो: "ho", गया: "gaya", गई: "gayi",
   वाला: "wala", वाले: "wale", वाली: "wali", क्या: "kya", कौन: "kaun", कहाँ: "kahan",
   ज़्यादा: "zyada", ज्यादा: "zyada", थोड़ा: "thoda", छोटा: "chhota", छोटे: "chhote", बड़ा: "bada", बड़े: "bade",
-  अब: "ab", भी: "bhi", अभी: "abhi", ठीक: "theek", लो: "lo", ले: "le", कर: "kar", करो: "karo",
+  अब: "ab", भी: "bhi", अभी: "abhi", दें: "dein", किसी: "kisi", ठीक: "theek", लो: "lo", ले: "le", कर: "kar", करो: "karo",
   // Trade words Hindi borrows, spelled the way the shop writes them
   कार्टन: "carton", पैकेट: "packet", पीस: "piece", किलो: "kilo", ग्राम: "gram", लीटर: "litre",
   दर्जन: "darjan", ऑर्डर: "order", आर्डर: "order", आइटम: "item",
