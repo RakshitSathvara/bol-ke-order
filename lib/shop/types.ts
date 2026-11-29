@@ -8,7 +8,7 @@ export type ShopInfo = {
   distributor: { name: string; whatsapp_number: string };
   account: { login_id: string };
   services: {
-    /** Speech in and out (Sarvam). Always configured, or the app would not build. */
+    /** Speech in and out (Sarvam). Off when the server has no speech key. */
     speech: boolean;
     /** Order understanding (Claude). */
     parsing: boolean;

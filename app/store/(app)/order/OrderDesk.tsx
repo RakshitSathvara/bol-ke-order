@@ -26,8 +26,9 @@ import {
   inputClass,
 } from "@/components/ui";
 import type { DraftLine, OrderView, SavedLine } from "@/domain/schema";
+import type { ShopInfo } from "@/lib/shop/types";
 import { isConfirmPhrase, isDonePhrase, isReadAllPhrase, isSendPhrase } from "@/domain/speech";
-import { send } from "@/lib/client/api";
+import { send, useResource } from "@/lib/client/api";
 import { rupees } from "@/lib/client/format";
 import {
   askQuestion,
@@ -232,6 +233,11 @@ export function OrderDesk() {
   const t = useT();
   const router = useRouter();
   const [order, setOrder] = useState<OrderView | null>(null);
+  // Which keys this server has. Without them voice is off, and the screen says
+  // so up front (the Docker setup runs with no keys at all).
+  const services = useResource<ShopInfo>("/api/store/shop").data?.services;
+  const speechOff = services?.speech === false;
+  const parsingOff = services?.parsing === false;
   const [loadFailed, setLoadFailed] = useState(false);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -412,6 +418,7 @@ export function OrderDesk() {
     const stt = await sendUtterance(audio, current.id, durationMs);
     if (!stt.ok) {
       if (stt.reason === "unauthorized") router.push("/store/login");
+      else if (stt.reason === "not_configured") setNotice("इस server पर आवाज़ बंद है: speech key set नहीं है");
       else setNotice("फिर से बोलिये");
       return;
     }
@@ -586,6 +593,10 @@ export function OrderDesk() {
       setListening(false);
       return;
     }
+    if (speechOff) {
+      setNotice("इस server पर आवाज़ बंद है: speech key set नहीं है");
+      return;
+    }
     const recorder = new UtteranceRecorder({
       onUtterance: handleUtterance,
       onLevel: (level) => {
@@ -746,11 +757,31 @@ export function OrderDesk() {
             </div>
           )}
 
+          {(speechOff || parsingOff) && (
+            <div
+              role="status"
+              className="mb-3 rounded-xl border border-warn-line bg-warn-soft px-4 py-3 text-left text-sm text-warn lg:mb-5"
+            >
+              <p className="font-semibold">
+                {speechOff ? t("इस server पर आवाज़ बंद है") : t("बोला हुआ order समझा नहीं जाएगा")}
+              </p>
+              <p className="mt-1">
+                {speechOff
+                  ? t("Speech key (SARVAM_API_KEY) set नहीं है, इसलिए mic नहीं चलेगा।")
+                  : t("Claude key (ANTHROPIC_API_KEY) set नहीं है, इसलिए बोली गई बातें order में नहीं जुड़ेंगी।")}{" "}
+                {t("बाकी सब चलता है: पिछला order दोहराइये, गिनती बदलिये और भेजिये।")}{" "}
+                <Link href="/store/orders" className="font-semibold underline underline-offset-2">
+                  {t("पुराने orders खोलिये")}
+                </Link>
+              </p>
+            </div>
+          )}
+
           <div className="flex flex-col-reverse items-center lg:flex-col lg:gap-5">
             <button
               type="button"
               onClick={toggle}
-              disabled={!order}
+              disabled={!order || speechOff}
               aria-pressed={listening}
               aria-label={listening ? t("Mic बंद कीजिये") : t("Mic चालू कीजिये")}
               // Phones: the mic sits in the tab bar's middle slot, half above it.
@@ -845,8 +876,8 @@ export function OrderDesk() {
         </aside>
       </div>
 
-      {/* Room for the voice dock above the tab bar on phones. */}
-      <div className="h-32 lg:hidden" />
+      {/* Room for the voice dock above the tab bar on phones; more when it shows the notice. */}
+      <div className={`${speechOff || parsingOff ? "h-72" : "h-32"} lg:hidden`} />
     </>
   );
 }

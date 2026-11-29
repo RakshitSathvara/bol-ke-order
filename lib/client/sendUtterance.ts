@@ -9,7 +9,7 @@ export type SttResponse = {
 
 export type SendResult =
   | { ok: true; data: SttResponse }
-  | { ok: false; reason: "unauthorized" | "failed" };
+  | { ok: false; reason: "unauthorized" | "not_configured" | "failed" };
 
 /** Server and network trouble is worth one more try; a rejected clip is not. */
 function retryable(status: number): boolean {
@@ -35,6 +35,11 @@ export async function sendUtterance(
         return { ok: true, data: (await response.json()) as SttResponse };
       }
       if (response.status === 401) return { ok: false, reason: "unauthorized" };
+      if (response.status === 503) {
+        // No speech key on this server: trying again will not help.
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        if (body.error === "speech_not_configured") return { ok: false, reason: "not_configured" };
+      }
       if (!retryable(response.status)) return { ok: false, reason: "failed" };
     } catch {
       // Network error: fall through to the retry.

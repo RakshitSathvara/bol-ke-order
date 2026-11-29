@@ -7,8 +7,10 @@ export const SHOP_ID = "00000000-0000-4000-8000-000000000002";
 
 export function readEnv(name) {
   if (process.env[name]) return process.env[name];
-  const match = fs.readFileSync(".env.local", "utf8").match(new RegExp(`^${name}=(.+)$`, "m"));
-  if (!match) throw new Error(`${name} is not set in .env.local`);
+  // In Docker there is no .env.local: everything comes from the environment.
+  const file = fs.existsSync(".env.local") ? fs.readFileSync(".env.local", "utf8") : "";
+  const match = file.match(new RegExp(`^${name}=(.+)$`, "m"));
+  if (!match) throw new Error(`${name} is not set in the environment or in .env.local`);
   return match[1].trim();
 }
 

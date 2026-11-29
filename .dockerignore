@@ -1,0 +1,20 @@
+# Not needed to build the images, and never baked into them.
+.git
+node_modules
+.next
+coverage
+tests
+
+# Keys stay out of every image. Docker Compose reads an optional .env itself.
+.env*
+!.env.example
+
+# Local tools and documents.
+.vercel
+.claude
+.husky/_
+voice-samples
+*.docx
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store

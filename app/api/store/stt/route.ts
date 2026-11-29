@@ -33,6 +33,10 @@ export async function POST(request: Request) {
   const scope = await storeScope();
   if (!scope) return unauthorized();
 
+  // No speech key on this server (the Docker setup runs without one).
+  const apiKey = env().SARVAM_API_KEY;
+  if (!apiKey) return NextResponse.json({ error: "speech_not_configured" }, { status: 503 });
+
   let form: FormData;
   try {
     form = await request.formData();
@@ -70,7 +74,7 @@ export async function POST(request: Request) {
     .storage.from(AUDIO_BUCKET)
     .upload(audioPath, audio, { contentType: mimeType });
 
-  const transcriber = sarvamTranscriber({ apiKey: env().SARVAM_API_KEY });
+  const transcriber = sarvamTranscriber({ apiKey });
   const startedAt = performance.now();
   let result;
   try {

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { accessFor, originAllowed } from "@/lib/auth/access";
 import { hashPassword, verifyPassword } from "@/lib/auth/password.mjs";
-import { SESSION_TTL_SECONDS, signSession, verifySession, type Session } from "@/lib/auth/session";
+import {
+  SESSION_TTL_SECONDS,
+  secureCookies,
+  signSession,
+  verifySession,
+  type Session,
+} from "@/lib/auth/session";
 import { checkLoginId, checkPassword } from "@/lib/auth/validate";
 
 describe("passwords", () => {
@@ -79,6 +85,19 @@ describe("sessions", () => {
     for (const junk of [undefined, "", "abc", "a.b.c", "not base64!.sig"]) {
       expect(await verifySession(junk, "store", SECRET)).toBeNull();
     }
+  });
+});
+
+describe("secureCookies", () => {
+  it("keeps the session cookie HTTPS-only in production", () => {
+    expect(secureCookies({ NODE_ENV: "production" })).toBe(true);
+    expect(secureCookies({ NODE_ENV: "development" })).toBe(false);
+  });
+
+  it("lets a local copy on plain http switch it off, and only with an explicit false", () => {
+    expect(secureCookies({ NODE_ENV: "production", SESSION_COOKIE_SECURE: "false" })).toBe(false);
+    expect(secureCookies({ NODE_ENV: "production", SESSION_COOKIE_SECURE: "0" })).toBe(true);
+    expect(secureCookies({ NODE_ENV: "production", SESSION_COOKIE_SECURE: "" })).toBe(true);
   });
 });
 

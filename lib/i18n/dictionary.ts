@@ -106,6 +106,16 @@ export const EN: Record<string, string> = {
   "{n} items हटा दीं": "{n} items removed",
   "सुधार: {name}": "Updated: {name}",
   "पूरा order सुनाया · {n} items": "Read the whole order · {n} items",
+  "इस server पर आवाज़ बंद है": "Voice is off on this server",
+  "इस server पर आवाज़ बंद है: speech key set नहीं है": "Voice is off on this server: the speech key is not set",
+  "बोला हुआ order समझा नहीं जाएगा": "Spoken orders cannot be understood",
+  "Speech key (SARVAM_API_KEY) set नहीं है, इसलिए mic नहीं चलेगा।":
+    "The speech key (SARVAM_API_KEY) is not set, so the mic cannot be used.",
+  "Claude key (ANTHROPIC_API_KEY) set नहीं है, इसलिए बोली गई बातें order में नहीं जुड़ेंगी।":
+    "The Claude key (ANTHROPIC_API_KEY) is not set, so spoken words are not turned into order lines.",
+  "बाकी सब चलता है: पिछला order दोहराइये, गिनती बदलिये और भेजिये।":
+    "Everything else works: repeat a past order, change quantities and send it.",
+  "पुराने orders खोलिये": "Open past orders",
   "Distributor को भेजिये": "Send to the distributor",
   "इस browser में mic नहीं चलता। Chrome में खोलिये।": "The mic does not work in this browser. Open the site in Chrome.",
   "Mic की अनुमति नहीं मिली। Site settings में mic allow कीजिये।":

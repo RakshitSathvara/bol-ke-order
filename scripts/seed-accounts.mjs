@@ -2,10 +2,11 @@
  * Creates (or resets) the two demo logins: one for the demo shop on the store
  * site, one for the demo distributor on the distributor site.
  *
- * Login ids and passwords are read from .env.local (SEED_STORE_LOGIN,
- * SEED_STORE_PASSWORD, SEED_DISTRIBUTOR_LOGIN, SEED_DISTRIBUTOR_PASSWORD). A
- * missing password is generated and written into .env.local; it is never
- * printed. Running this again resets both passwords to what the file says.
+ * Login ids and passwords are read from the environment, then from .env.local
+ * (SEED_STORE_LOGIN, SEED_STORE_PASSWORD, SEED_DISTRIBUTOR_LOGIN,
+ * SEED_DISTRIBUTOR_PASSWORD). A missing password is generated and written into
+ * .env.local; it is never printed. Running this again resets both passwords to
+ * what those settings say. The Docker setup passes its own demo logins.
  *
  *   npm run seed:accounts
  */
@@ -18,13 +19,15 @@ const ENV_FILE = ".env.local";
 const WORDS = ["kirana", "dukaan", "carton", "bazaar", "mandi", "thela", "galla", "tarazu", "bori", "peti"];
 
 function readOptional(name) {
+  if (process.env[name]?.trim()) return process.env[name].trim();
+  if (!fs.existsSync(ENV_FILE)) return null;
   const match = fs.readFileSync(ENV_FILE, "utf8").match(new RegExp(`^${name}=(.*)$`, "m"));
   return match?.[1].trim() || null;
 }
 
 /** Sets NAME=value in .env.local, replacing an empty line for it if there is one. */
 function writeEnv(name, value) {
-  const text = fs.readFileSync(ENV_FILE, "utf8");
+  const text = fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, "utf8") : "";
   const line = new RegExp(`^${name}=.*$`, "m");
   fs.writeFileSync(
     ENV_FILE,
@@ -76,5 +79,8 @@ for (const { password, ...account } of accounts) {
     { onConflict: "login_id" },
   );
   if (saved.error) fail(`${account.role} account`, saved.error);
-  console.log(`${account.role} site: login id "${account.login_id}" (password is in ${ENV_FILE})`);
+  const where = process.env[account.role === "store" ? "SEED_STORE_PASSWORD" : "SEED_DISTRIBUTOR_PASSWORD"]
+    ? "the environment"
+    : ENV_FILE;
+  console.log(`${account.role} site: login id "${account.login_id}" (password is in ${where})`);
 }

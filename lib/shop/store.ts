@@ -51,7 +51,10 @@ export async function getShop(scope: StoreScope): Promise<ShopInfo> {
     },
     distributor: data.distributors as unknown as ShopInfo["distributor"],
     account: { login_id: scope.loginId },
-    services: { speech: true, parsing: Boolean(env().ANTHROPIC_API_KEY) },
+    services: {
+      speech: Boolean(env().SARVAM_API_KEY),
+      parsing: Boolean(env().ANTHROPIC_API_KEY),
+    },
   };
 }
 

@@ -20,6 +20,18 @@ export type Session = {
   exp: number;
 };
 
+/**
+ * Whether the session cookie is sent over HTTPS only. Always in production,
+ * except where a local copy is served over plain http://, which browsers would
+ * otherwise refuse the cookie for: the Docker setup sets SESSION_COOKIE_SECURE=false.
+ */
+export function secureCookies(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.SESSION_COOKIE_SECURE === "false") return false;
+  return env.NODE_ENV === "production";
+}
+
 /** Each site keeps its own cookie, so one browser can be signed in to both. */
 export const SESSION_COOKIE: Record<Role, string> = {
   store: "bko_store",

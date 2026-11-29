@@ -43,6 +43,12 @@ describe("sendUtterance", () => {
     expect((await sendUtterance(audio, ORDER_ID, 1, afterDrop)).ok).toBe(true);
   });
 
+  it("reports that voice is off on this server, without retrying", async () => {
+    const fetchImpl = sequence(Response.json({ error: "speech_not_configured" }, { status: 503 }));
+    expect(await sendUtterance(audio, ORDER_ID, 1, fetchImpl)).toEqual({ ok: false, reason: "not_configured" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it("gives up after the second failure", async () => {
     const fetchImpl = sequence(
       Response.json({ error: "vendor" }, { status: 502 }),

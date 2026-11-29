@@ -3,6 +3,7 @@ import { signIn } from "@/lib/auth/accounts";
 import {
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
+  secureCookies,
   signSession,
   type Role,
 } from "@/lib/auth/session";
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   const response = NextResponse.json({ ok: true, name: result.session.name });
   response.cookies.set(SESSION_COOKIE[role], await signSession(result.session, env().SESSION_SECRET), {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: secureCookies(),
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_TTL_SECONDS,

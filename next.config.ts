@@ -1,8 +1,10 @@
 import type { NextConfig } from "next";
 import { parseEnv } from "./lib/env.schema";
 
-// Fail the build, not the request, when a variable is missing.
-parseEnv(process.env);
+// On Vercel, fail the deploy, not the demo, when a variable is missing. Anywhere
+// else (a Docker build, a laptop) the app must build and start with no keys at
+// all; a feature that needs a missing key says so when it is used.
+if (process.env.VERCEL) parseEnv(process.env, { requireVendorKeys: true });
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -39,6 +41,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The Docker image (Dockerfile) runs the self-contained server this produces.
+  // Vercel builds without it.
+  output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

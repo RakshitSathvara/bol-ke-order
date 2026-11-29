@@ -27,6 +27,10 @@ const STATUS_FOR: Record<SpeakErrorCode, number> = {
 export async function POST(request: Request) {
   if (!(await storeScope())) return unauthorized();
 
+  // No speech key on this server: the text is already on screen, so just say so.
+  const apiKey = env().SARVAM_API_KEY;
+  if (!apiKey) return NextResponse.json({ error: "speech_not_configured" }, { status: 503 });
+
   let body: { text?: unknown };
   try {
     body = await request.json();
@@ -58,7 +62,7 @@ export async function POST(request: Request) {
   let spoken;
   try {
     spoken = await sarvamSpeaker({
-      apiKey: env().SARVAM_API_KEY,
+      apiKey,
       model: TTS_MODEL,
       speaker: TTS_SPEAKER,
     }).speak({ text });

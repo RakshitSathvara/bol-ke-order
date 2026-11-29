@@ -2,7 +2,7 @@
 
 A kirana owner speaks a stock-take in Hinglish; the app turns it into a purchase order for the distributor. The Build Spec and Project Plan (`.docx`) in this folder describe the original hackathon scope; this README describes what is built, which now goes beyond them (real logins and a distributor site).
 
-New to the code? Read [Architecture](#architecture) first: how it is built, why, and what must change before it goes live.
+To run it on your own machine with one command and no keys, see [Run with Docker](#run-with-docker). New to the code? Read [Architecture](#architecture) first: how it is built, why, and what must change before it goes live.
 
 ## What works today
 
@@ -165,6 +165,47 @@ Two product decisions also shape the design:
 - **One distributor per shop.** `shops.distributor_id` ties a shop to exactly one distributor. That fits a product sold to distributors as their own ordering app, and does not fit a shop that orders from several. It is the hardest thing to change later, so decide it first.
 - **The distributor must have the page open.** New orders show up only because the inbox re-checks every 15 seconds. A live product has to push them out, by WhatsApp or a notification; `lib/adapters/sendPO.ts` is still a stub.
 
+## Run with Docker
+
+One command builds and starts the whole app with its own demo database. No keys and no `.env` file are needed.
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:3000. The first build takes a few minutes.
+
+| Site | Sign in at | Login ID | Password |
+|---|---|---|---|
+| Store | http://localhost:3000/store/login | `ramesh` | `ramesh-demo` |
+| Distributor | http://localhost:3000/distributor/login | `distributor` | `distributor-demo` |
+
+These logins exist only in the local Docker copy. The live site's passwords are different.
+
+**What works without keys:** both sites, the 233-item catalogue, three past orders, repeating an order, changing quantities, sending an order to the distributor's inbox, and accepting, dispatching and delivering it. Voice needs two vendor keys, so the order screen says voice is off and leaves the mic disabled.
+
+**To switch voice on**, put the keys in a `.env` file next to `docker-compose.yml` and start again:
+
+```
+SARVAM_API_KEY=...
+ANTHROPIC_API_KEY=...
+```
+
+**What runs:**
+
+| Service | What it does |
+|---|---|
+| `app` | The production server on port 3000 (`Dockerfile`, Next.js standalone output) |
+| `db` | Postgres with `supabase/migrations` and `supabase/seed.sql` applied on first start |
+| `postgrest`, `gateway` | Serve the database the way Supabase's API does, so the app runs unchanged |
+| `seed` | Loads the catalogue, the past orders and the two demo logins, then exits |
+
+The local copy has no Supabase Storage, so voice clips are not kept even with keys. The database lives in a Docker volume; to start again from scratch, or after adding a migration:
+
+```bash
+docker compose down -v
+```
+
 ## Setup
 
 1. Copy `.env.example` to `.env.local` and fill in `SARVAM_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY` and `SESSION_SECRET` (32+ random characters; the file shows a command that makes one).
@@ -247,7 +288,7 @@ npm run lint
 npm test
 ```
 
-The build fails if a required environment variable is missing.
+On Vercel the build fails if a required environment variable is missing, the speech key included. Anywhere else the app builds and starts without vendor keys, and a feature that needs a missing key says so.
 
 ### The phrase set
 
@@ -318,6 +359,7 @@ lib/adapters/     one file per vendor: transcribe, parseOrder, speak, sendPO
 lib/client/       mic capture, speech playback, waveform maths, API helpers (browser only)
 lib/match/        phrase splitting and the catalogue matcher
 lib/stt/          upload checks and the hints for speech-to-text
+docker/           the demo database, the API gateway and the server start script for Docker
 lib/orders/       a shop's orders: saving lines, totals, answers, life cycle
 lib/shop/         the store's data          lib/distributor/      the distributor's data
 lib/parse/        checks on model output, in code
