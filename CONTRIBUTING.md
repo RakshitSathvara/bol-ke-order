@@ -54,7 +54,7 @@ If a secret is committed, treat it as leaked even though the repository is priva
 git switch main && git pull && git switch -c fix/pause-length
 ```
 
-- Name it `<kind>/<short-description>`: `feature/whatsapp-po`, `fix/pause-length`, `docs/architecture`. Sessions with Claude use `claude/<short-description>`.
+- Name it `<kind>/<short-description>`: `feature/whatsapp-po`, `fix/pause-length`, `docs/architecture`.
 - Keep a branch short-lived: a day or two, one purpose.
 - Pushing a branch is always safe. Vercel builds `main` only.
 
@@ -74,7 +74,7 @@ the keys are set for Production only, and a build without them fails.
 
 - **Subject:** what the commit does, as an instruction ("Add", "Fix", "Document"), under about 60 characters, no full stop.
 - **Body:** why, and anything a reader cannot see from the change itself.
-- A commit written with an AI assistant keeps its `Co-Authored-By` line.
+- A commit names its author only: no `Co-Authored-By` line for an AI assistant.
 
 ## 4. Run the checks
 
