@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { ChevronRightIcon, MicIcon, StoreIcon, TruckIcon, type HomeIcon } from "./icons";
 import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { OfflineBanner } from "./OfflineBanner";
 
 /**
  * The frame both sites share: a sidebar on a laptop, a top bar and tab bar on
@@ -161,6 +162,9 @@ export function PortalShell({
           {picker}
           <SiteSwitch role={role} />
         </header>
+        <div className="hidden lg:block">
+          <OfflineBanner />
+        </div>
 
         {/* Phone: top bar, and the picker on a row of its own */}
         <header className="no-print sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur lg:hidden">
@@ -176,6 +180,7 @@ export function PortalShell({
             </span>
           </div>
           {picker && <div className="border-t border-line px-4 py-2">{picker}</div>}
+          <OfflineBanner />
         </header>
 
         <main className="flex-1 px-4 pb-28 pt-5 lg:px-10 lg:pb-12 lg:pt-9">

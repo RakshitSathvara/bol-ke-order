@@ -1,3 +1,5 @@
+import type { ParseFailure } from "@/lib/client/parseUtterance";
+import type { SendFailure } from "@/lib/client/sendUtterance";
 import type { RecorderError } from "@/lib/client/utteranceRecorder";
 
 /**
@@ -42,12 +44,37 @@ export const NOTICE = {
   notUnderstood: "Didn't understand. Say it again.",
   notAnOrder: "Didn't understand. Say the item and how much.",
   answerNotEnough: "That answer was not enough. Say it again.",
+  offline: "No internet connection.",
+  speechKeyRejected: "The speech key (SARVAM_API_KEY) was not accepted. Voice is off.",
+  speechNoCredit: "The speech key (SARVAM_API_KEY) has no credit left. Voice is off.",
+  parsingKeyRejected: "The Claude key (ANTHROPIC_API_KEY) was not accepted. Spoken orders can't be understood.",
+  parsingNoCredit: "The Claude key (ANTHROPIC_API_KEY) has no credit left. Spoken orders can't be understood.",
 } as const;
 
 export const RECORDER_NOTICE: Record<RecorderError, string> = {
   unsupported: NOTICE.noMicSupport,
   permission_denied: NOTICE.micDenied,
   no_microphone: NOTICE.noMic,
+};
+
+/** A clip that was not heard: which key is missing or refused, or no internet. */
+export const SPEECH_NOTICE: Record<SendFailure, string> = {
+  not_configured: NOTICE.speechOff,
+  key_rejected: NOTICE.speechKeyRejected,
+  no_credit: NOTICE.speechNoCredit,
+  offline: NOTICE.offline,
+  unauthorized: NOTICE.sayAgain,
+  failed: NOTICE.sayAgain,
+};
+
+/** Words that did not become order lines: which key is missing or refused, or no internet. */
+export const PARSE_NOTICE: Record<ParseFailure, string> = {
+  not_configured: NOTICE.parsingOff,
+  key_rejected: NOTICE.parsingKeyRejected,
+  no_credit: NOTICE.parsingNoCredit,
+  offline: NOTICE.offline,
+  unauthorized: NOTICE.notUnderstood,
+  failed: NOTICE.notUnderstood,
 };
 
 /**

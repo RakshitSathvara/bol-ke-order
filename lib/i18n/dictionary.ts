@@ -420,10 +420,21 @@ export const HINGLISH: Record<string, string> = {
   "Open Orders": "Orders kholiye",
   "बंद कीजिये": "Band kijiye",
 
-  // An item no distributor can supply now
+  // What cannot be done now: an item no distributor has, no internet, a key
   "{name} is not available": "{name} available nahin hai",
   "{name} are not available": "{name} available nahin hain",
   "Out of stock": "Stock mein nahin",
+  "No internet connection.": "Internet connection nahin hai.",
+  "The speech key (SARVAM_API_KEY) and the Claude key (ANTHROPIC_API_KEY) are not set, so the mic will not work.":
+    "Speech key (SARVAM_API_KEY) aur Claude key (ANTHROPIC_API_KEY) set nahin hain, isliye mic nahin chalega.",
+  "The speech key (SARVAM_API_KEY) was not accepted. Voice is off.":
+    "Speech key (SARVAM_API_KEY) reject ho gayi. Awaaz band hai.",
+  "The speech key (SARVAM_API_KEY) has no credit left. Voice is off.":
+    "Speech key (SARVAM_API_KEY) ka credit khatam ho gaya. Awaaz band hai.",
+  "The Claude key (ANTHROPIC_API_KEY) was not accepted. Spoken orders can't be understood.":
+    "Claude key (ANTHROPIC_API_KEY) reject ho gayi. Bola hua order samjha nahin jayega.",
+  "The Claude key (ANTHROPIC_API_KEY) has no credit left. Spoken orders can't be understood.":
+    "Claude key (ANTHROPIC_API_KEY) ka credit khatam ho gaya. Bola hua order samjha nahin jayega.",
 };
 
 /**
@@ -572,8 +583,19 @@ export const GU: Record<string, string> = {
   "Open Orders": "Orders ખોલો",
   "बंद कीजिये": "બંધ કરો",
 
-  // An item no distributor can supply now
+  // What cannot be done now: an item no distributor has, no internet, a key
   "{name} is not available": "{name} ઉપલબ્ધ નથી",
   "{name} are not available": "{name} ઉપલબ્ધ નથી",
   "Out of stock": "Stock માં નથી",
+  "No internet connection.": "Internet connection નથી.",
+  "The speech key (SARVAM_API_KEY) and the Claude key (ANTHROPIC_API_KEY) are not set, so the mic will not work.":
+    "Speech key (SARVAM_API_KEY) અને Claude key (ANTHROPIC_API_KEY) set નથી, એટલે mic નહીં ચાલે.",
+  "The speech key (SARVAM_API_KEY) was not accepted. Voice is off.":
+    "Speech key (SARVAM_API_KEY) reject થઈ ગઈ. અવાજ બંધ છે.",
+  "The speech key (SARVAM_API_KEY) has no credit left. Voice is off.":
+    "Speech key (SARVAM_API_KEY) નું credit પૂરું થઈ ગયું. અવાજ બંધ છે.",
+  "The Claude key (ANTHROPIC_API_KEY) was not accepted. Spoken orders can't be understood.":
+    "Claude key (ANTHROPIC_API_KEY) reject થઈ ગઈ. બોલેલો order સમજાશે નહીં.",
+  "The Claude key (ANTHROPIC_API_KEY) has no credit left. Spoken orders can't be understood.":
+    "Claude key (ANTHROPIC_API_KEY) નું credit પૂરું થઈ ગયું. બોલેલો order સમજાશે નહીં.",
 };

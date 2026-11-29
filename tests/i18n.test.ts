@@ -115,6 +115,7 @@ describe("dictionary", () => {
       "components/StoreShell.tsx",
       "components/PortalShell.tsx",
       "components/StatusAlerts.tsx",
+      "components/OfflineBanner.tsx",
     ];
     const texts = new Set<string>([
       ...EXAMPLES.map((example) => example.does),

@@ -18,6 +18,7 @@ import {
 } from "@/domain/speech";
 import { send, useResource } from "@/lib/client/api";
 import { rupees, spellGrams } from "@/lib/client/format";
+import { isOffline, useOffline } from "@/lib/client/online";
 import {
   askQuestion,
   fetchSummary,
@@ -39,8 +40,8 @@ import { unavailableSpeech } from "@/lib/orders/route";
 import { linesSpeech, removalSpeech, sentSpeech, spokenName } from "@/lib/orders/summary";
 import type { ShopInfo } from "@/lib/shop/types";
 import { LineRow, QuestionCard, lineName, type DistributorTag } from "./desk/LineRow";
-import { HomeStage, ReviewStage, SentStage, ServiceWarning, type SentOrder } from "./desk/stages";
-import { NOTICE, RECORDER_NOTICE, STATUS, counted } from "./desk/text";
+import { HomeStage, ReviewStage, SentStage, ServiceWarning, type MissingKeys, type SentOrder } from "./desk/stages";
+import { NOTICE, PARSE_NOTICE, RECORDER_NOTICE, SPEECH_NOTICE, STATUS, counted } from "./desk/text";
 
 type Banner = { tone: "info" | "done" | "warn"; text: string };
 type Stage = "home" | "listening" | "review" | "sent";
@@ -82,6 +83,7 @@ export function OrderDesk() {
   const services = useResource<ShopInfo>("/api/store/shop").data?.services;
   const speechOff = services?.speech === false;
   const parsingOff = services?.parsing === false;
+  const offline = useOffline();
   const [loadFailed, setLoadFailed] = useState(false);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -171,10 +173,15 @@ export function OrderDesk() {
     return false;
   }
 
+  /** The notice for a failed call, or "No internet connection" when that is why it failed. */
+  function failure(whenFailed: string): string {
+    return isOffline() ? NOTICE.offline : whenFailed;
+  }
+
   /** Shows the failure notice when a call fails; returns the value only on success. */
-  function unwrap<T>(result: T | "unauthorized" | null, failure: string): T | null {
+  function unwrap<T>(result: T | "unauthorized" | null, whenFailed: string): T | null {
     if (result === null || result === "unauthorized") {
-      setNotice(failure);
+      setNotice(failure(whenFailed));
       return null;
     }
     return result;
@@ -198,7 +205,7 @@ export function OrderDesk() {
     setWorking((count) => count + 1);
     queueRef.current = queueRef.current
       .then(task)
-      .catch(() => setNotice(NOTICE.failed))
+      .catch(() => setNotice(failure(NOTICE.failed)))
       .finally(() => setWorking((count) => count - 1));
   }
 
@@ -237,7 +244,7 @@ export function OrderDesk() {
       setNotice(NOTICE.answerFirst);
       const open = current.lines.find((line) => line.clarification)?.clarification;
       if (open) say(open.question_hi);
-    } else setNotice(NOTICE.noSummary);
+    } else setNotice(failure(NOTICE.noSummary));
   }
 
   /** "पूरा सुनाओ": every line aloud, then the summary and "भेज दूं?". */
@@ -275,6 +282,11 @@ export function OrderDesk() {
     if (recorderRef.current) return;
     if (speechOff) {
       setNotice(NOTICE.speechOff);
+      return;
+    }
+    // Every clip goes to the server: with no connection, nothing would be heard.
+    if (isOffline()) {
+      setNotice(NOTICE.offline);
       return;
     }
     // Sound needs a tap to start; this is one.
@@ -328,7 +340,7 @@ export function OrderDesk() {
         const open = current.lines.find((line) => line.clarification)?.clarification;
         if (open) say(open.question_hi);
         else say("पहले सवाल का जवाब दीजिये।");
-      } else setNotice(NOTICE.notSent);
+      } else setNotice(failure(NOTICE.notSent));
       return;
     }
     const { sent: placed, draft } = result.data;
@@ -366,7 +378,11 @@ export function OrderDesk() {
     if (!current) return;
     const stt = await sendUtterance(audio, current.id, durationMs);
     if (!stt.ok) {
-      setNotice(stt.reason === "not_configured" ? NOTICE.speechOff : NOTICE.sayAgain);
+      setNotice(failure(SPEECH_NOTICE[stt.reason]));
+      // A missing, refused or spent key fails every clip the same way, so the mic closes.
+      if (stt.reason === "not_configured" || stt.reason === "key_rejected" || stt.reason === "no_credit") {
+        stopListening(false);
+      }
       return;
     }
     const said = stt.data.transcript;
@@ -422,7 +438,7 @@ export function OrderDesk() {
       } else if (answer.reason === "unknown_product") {
         setNotice(NOTICE.whichProduct);
         say("किस item के बारे में? नाम बताइये।");
-      } else setNotice(NOTICE.noAnswer);
+      } else setNotice(failure(NOTICE.noAnswer));
       return;
     }
 
@@ -455,7 +471,7 @@ export function OrderDesk() {
 
     const parsed = await parseUtterance(current.id, stt.data.utterance_id);
     if (!parsed.ok) {
-      setNotice(parsed.reason === "not_configured" ? NOTICE.parsingOff : NOTICE.notUnderstood);
+      setNotice(failure(PARSE_NOTICE[parsed.reason]));
       return;
     }
     // Items none of the shop's distributors can supply now, left off by the server.
@@ -602,6 +618,13 @@ export function OrderDesk() {
     log(true, t("Last change undone"));
   }
 
+  // Back online: a notice that there was no connection no longer holds.
+  useEffect(() => {
+    const onOnline = () => setNotice((current) => (current === NOTICE.offline ? null : current));
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
+
   function handleUtterance(audio: Blob, durationMs: number) {
     setNotice(null);
     enqueue(() => processUtterance(audio, durationMs));
@@ -684,15 +707,17 @@ export function OrderDesk() {
       : listening || lines.length > 0
         ? "listening"
         : "home";
-  const warning = speechOff ? "speech" : parsingOff ? "parsing" : null;
+  const warning: MissingKeys | null = speechOff || parsingOff ? { speechOff, parsingOff } : null;
   const tagFor = (line: SavedLine): DistributorTag | null => {
     const slot = order ? order.distributors.findIndex((distributor) => distributor.id === line.distributor_id) : -1;
     return order && slot !== -1 ? { name: order.distributors[slot].name, slot } : null;
   };
   const distributorCount = new Set(lines.map((line) => line.distributor_id)).size;
 
-  const status = notice
-    ? { text: notice, className: "text-danger" }
+  // With no connection, nothing else can work, so that is what the line under the mic says.
+  const shownNotice = offline ? NOTICE.offline : notice;
+  const status = shownNotice
+    ? { text: shownNotice, className: "text-danger" }
     : speaking
       ? { text: STATUS.speaking, className: "text-info" }
       : busy
@@ -718,7 +743,7 @@ export function OrderDesk() {
     );
   }
   if (stage === "home") {
-    return <HomeStage onStart={() => void startListening()} disabled={speechOff} notice={notice} warning={warning} />;
+    return <HomeStage onStart={() => void startListening()} disabled={speechOff} notice={shownNotice} warning={warning} />;
   }
 
   return (
@@ -752,7 +777,7 @@ export function OrderDesk() {
         />
       ) : (
         <div className="space-y-4">
-          {warning && <ServiceWarning speechOff={warning === "speech"} />}
+          {warning && <ServiceWarning {...warning} />}
           {openIndex !== -1 && (
             <QuestionCard
               key={`${openIndex}-${lines[openIndex].clarification?.question_hi}`}
@@ -840,7 +865,7 @@ export function OrderDesk() {
                 </button>
                 <div className="min-w-0 flex-1">
                   <p role="status" className={`flex items-center gap-2 text-[17px] font-semibold ${status.className}`}>
-                    {speaking && !notice && (
+                    {speaking && !shownNotice && (
                       <span className="speaking-bars" aria-hidden>
                         <span />
                         <span />
@@ -848,7 +873,7 @@ export function OrderDesk() {
                       </span>
                     )}
                     {/* A notice may run to two lines, so a long item name is not cut off. */}
-                    <span className={notice ? "line-clamp-2" : "truncate"}>{t(status.text)}</span>
+                    <span className={shownNotice ? "line-clamp-2" : "truncate"}>{t(status.text)}</span>
                   </p>
                   <p className="truncate text-[15px] text-ink-2">
                     {heard ? `“${toLatin(heard)}”` : t("What you say appears here")}

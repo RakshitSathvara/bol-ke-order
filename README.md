@@ -36,7 +36,7 @@ The order page is the store's home and has the whole screen. The other screens a
 | **Activity** `/store/activity` | What was heard and how long hearing and understanding took |
 | **दुकान** `/store/shop` | Shop details, its distributors and service status |
 
-When something cannot be done, the store says so in the screen's language. An item no distributor can supply now, because no catalogue has it or every distributor that has it marked it out of stock, is left off the order, and the app says "Urad Dal अभी available नहीं है।".
+When something cannot be done, the store says so in the screen's language. An item no distributor can supply now, because no catalogue has it or every distributor that has it marked it out of stock, is left off the order, and the app says "Urad Dal अभी available नहीं है।". While the phone is offline, both sites show "No internet connection" in the top bar and the mic does not start; what is said while the connection is down is not kept. A speech or Claude key that is not set, is refused, or has no credit left is named on the order page.
 
 ### Distributor site
 
@@ -178,7 +178,7 @@ docker compose up --build
 
 Then open http://localhost:3000. The first build takes a few minutes. It opens on the shop's order page, and the button in the top-right corner opens the distributor's. There is nothing to sign in to.
 
-**What works without keys:** both sites, two distributors' catalogues (120 items each, 30 products in both), three past orders with each, the distributor picker, repeating an order, changing quantities, sending each distributor's order to its inbox, and accepting, dispatching and delivering it. Voice needs two vendor keys, so the order screen says voice is off and leaves the mic disabled.
+**What works without keys:** both sites, two distributors' catalogues (120 items each, 30 products in both), three past orders with each, the distributor picker, repeating an order, changing quantities, sending each distributor's order to its inbox, and accepting, dispatching and delivering it. Voice needs two vendor keys, so the order screen names the keys that are not set and leaves the mic disabled.
 
 **To switch voice on**, put the keys in a `.env` file next to `docker-compose.yml` and start again:
 

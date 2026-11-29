@@ -49,6 +49,16 @@ describe("sendUtterance", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it("reports a refused speech key or one out of credit, without retrying", async () => {
+    const refused = sequence(Response.json({ error: "key" }, { status: 503 }));
+    expect(await sendUtterance(audio, ORDER_ID, 1, refused)).toEqual({ ok: false, reason: "key_rejected" });
+    expect(refused).toHaveBeenCalledTimes(1);
+
+    const spent = sequence(Response.json({ error: "credit" }, { status: 503 }));
+    expect(await sendUtterance(audio, ORDER_ID, 1, spent)).toEqual({ ok: false, reason: "no_credit" });
+    expect(spent).toHaveBeenCalledTimes(1);
+  });
+
   it("gives up after the second failure", async () => {
     const fetchImpl = sequence(
       Response.json({ error: "vendor" }, { status: 502 }),
@@ -56,6 +66,14 @@ describe("sendUtterance", () => {
     );
     expect(await sendUtterance(audio, ORDER_ID, 1, fetchImpl)).toEqual({ ok: false, reason: "failed" });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the server could not be reached when both tries get no answer", async () => {
+    const fetchImpl = sequence(new TypeError("offline"), new TypeError("offline"));
+    expect(await sendUtterance(audio, ORDER_ID, 1, fetchImpl)).toEqual({ ok: false, reason: "offline" });
+
+    const thenServerError = sequence(new TypeError("offline"), Response.json({ error: "vendor" }, { status: 502 }));
+    expect(await sendUtterance(audio, ORDER_ID, 1, thenServerError)).toEqual({ ok: false, reason: "failed" });
   });
 
   it("does not retry a rejected clip or a missing passcode", async () => {

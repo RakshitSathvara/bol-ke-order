@@ -11,6 +11,7 @@ import type { ShopInfo } from "@/lib/shop/types";
 import { useT } from "@/lib/i18n";
 import { BoxIcon, HomeIcon, MenuIcon, MicIcon, PulseIcon, ReceiptIcon, StoreIcon, XIcon } from "./icons";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { OfflineBanner } from "./OfflineBanner";
 import { Logo, SiteSwitch, type NavItem } from "./PortalShell";
 import { StatusAlerts, type Alert } from "./StatusAlerts";
 
@@ -150,6 +151,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
             <StoreMenu shop={shop.data} />
           </div>
         </div>
+        <OfflineBanner />
       </header>
       <StatusAlerts alerts={alerts} onClose={(key) => setAlerts((current) => current.filter((one) => one.key !== key))} />
       <main className="px-4 pb-16 pt-5 lg:px-10 lg:pt-8">

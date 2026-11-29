@@ -7,13 +7,26 @@ export type SttResponse = {
   utterance_id: string;
 };
 
-export type SendResult =
-  | { ok: true; data: SttResponse }
-  | { ok: false; reason: "unauthorized" | "not_configured" | "failed" };
+/**
+ * Why a clip was not heard. "not_configured", "key_rejected" and
+ * "no_credit": the speech key is missing, refused, or out of credit.
+ * "offline": the server could not be reached at all.
+ */
+export type SendFailure = "unauthorized" | "not_configured" | "key_rejected" | "no_credit" | "offline" | "failed";
+
+export type SendResult = { ok: true; data: SttResponse } | { ok: false; reason: SendFailure };
 
 /** Server and network trouble is worth one more try; a rejected clip is not. */
 function retryable(status: number): boolean {
   return status >= 500 || status === 429;
+}
+
+/** The speech key is the problem: trying again will not help. */
+function keyFailure(error: unknown): "not_configured" | "key_rejected" | "no_credit" | null {
+  if (error === "speech_not_configured") return "not_configured";
+  if (error === "key") return "key_rejected";
+  if (error === "credit") return "no_credit";
+  return null;
 }
 
 export async function sendUtterance(
@@ -22,6 +35,7 @@ export async function sendUtterance(
   durationMs: number,
   fetchImpl: typeof fetch = fetch,
 ): Promise<SendResult> {
+  let unreachable = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     // A FormData body cannot be reused, so build it per attempt.
     const form = new FormData();
@@ -29,21 +43,24 @@ export async function sendUtterance(
     form.set("order_id", orderId);
     form.set("duration_ms", String(durationMs));
 
+    let answered = false;
     try {
       const response = await fetchImpl("/api/store/stt", { method: "POST", body: form });
+      answered = true;
       if (response.ok) {
         return { ok: true, data: (await response.json()) as SttResponse };
       }
       if (response.status === 401) return { ok: false, reason: "unauthorized" };
       if (response.status === 503) {
-        // No speech key on this server: trying again will not help.
         const body = (await response.json().catch(() => ({}))) as { error?: string };
-        if (body.error === "speech_not_configured") return { ok: false, reason: "not_configured" };
+        const reason = keyFailure(body.error);
+        if (reason) return { ok: false, reason };
       }
       if (!retryable(response.status)) return { ok: false, reason: "failed" };
     } catch {
       // Network error: fall through to the retry.
     }
+    unreachable = !answered;
   }
-  return { ok: false, reason: "failed" };
+  return { ok: false, reason: unreachable ? "offline" : "failed" };
 }

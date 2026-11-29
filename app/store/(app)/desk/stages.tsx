@@ -15,16 +15,21 @@ import { EXAMPLES, counted } from "./text";
  * sent. Listening is drawn by OrderDesk; the other three are here.
  */
 
-/** Voice or order understanding is off on this server: say so, and what still works. */
-export function ServiceWarning({ speechOff }: { speechOff: boolean }) {
+/** Which of the two keys this server is missing. */
+export type MissingKeys = { speechOff: boolean; parsingOff: boolean };
+
+/** Voice or order understanding is off on this server: say which key is missing, and what still works. */
+export function ServiceWarning({ speechOff, parsingOff }: MissingKeys) {
   const t = useT();
   return (
     <div role="status" className="rounded-2xl border border-warn-line bg-warn-soft px-4 py-3 text-left text-[15px] text-warn">
       <p className="font-semibold">{speechOff ? t("Voice is off on this server") : t("Spoken orders won't be understood")}</p>
       <p className="mt-1">
-        {speechOff
-          ? t("The speech key (SARVAM_API_KEY) is not set, so the mic will not work.")
-          : t("The Claude key (ANTHROPIC_API_KEY) is not set, so spoken words will not become order lines.")}{" "}
+        {speechOff && parsingOff
+          ? t("The speech key (SARVAM_API_KEY) and the Claude key (ANTHROPIC_API_KEY) are not set, so the mic will not work.")
+          : speechOff
+            ? t("The speech key (SARVAM_API_KEY) is not set, so the mic will not work.")
+            : t("The Claude key (ANTHROPIC_API_KEY) is not set, so spoken words will not become order lines.")}{" "}
         {t("Everything else works: repeat a past order, change quantities and send.")}{" "}
         <Link href="/store/orders" className="font-semibold underline underline-offset-2">
           {t("Open past orders")}
@@ -44,7 +49,7 @@ export function HomeStage({
   onStart: () => void;
   disabled: boolean;
   notice: string | null;
-  warning: "speech" | "parsing" | null;
+  warning: MissingKeys | null;
 }) {
   const t = useT();
   return (
@@ -69,7 +74,7 @@ export function HomeStage({
       )}
       {warning && (
         <div className="mt-6 w-full">
-          <ServiceWarning speechOff={warning === "speech"} />
+          <ServiceWarning {...warning} />
         </div>
       )}
       <div className="mt-8 w-full">
