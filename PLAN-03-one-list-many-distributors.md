@@ -12,6 +12,8 @@ Updated later on 29 Nov:
 
 **Changed after the first spoken test, 29 Nov:** no "Boliye" when the mic opens, since he can start at once; a send command sends straight away and says what went to whom (decision 2); and the voice is `ishita_enhi_customer_expressive` at temperature 0.8, chosen by ear.
 
+**Steps 6 and 7, built 29 Nov:** the order page in four states is the store's home, with the other screens behind a menu (decision 4), and the store's screens are in Hinglish in Latin script by default, with English and Gujarati on the switch (decision 3).
+
 **Release 1, built 29 Nov** on the branch `feature/many-distributors`, not yet live: steps 1 to 4 and 8, with decision 2 as recommended.
 
 - **Done:**
