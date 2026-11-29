@@ -15,8 +15,8 @@ import { EN, HI } from "./dictionary";
  * Two languages for the screens: English (the default) and Hindi.
  *
  * Text is written in the code once, in whichever language it was first written
- * in, and looked up in a dictionary for the other. `t("Sign out")` gives
- * "Sign out" in English and its Hindi from HI; `t("सुनाइये")` gives "सुनाइये"
+ * in, and looked up in a dictionary for the other. `t("Add item")` gives
+ * "Add item" in English and its Hindi from HI; `t("सुनाइये")` gives "सुनाइये"
  * in Hindi and its English from EN. A string missing from the dictionary is
  * shown as written, so nothing ever goes blank.
  *

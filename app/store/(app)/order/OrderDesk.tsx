@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CheckIcon,
@@ -231,7 +230,6 @@ const FEED_STYLE: Record<FeedKind, string> = {
 
 export function OrderDesk() {
   const t = useT();
-  const router = useRouter();
   const [order, setOrder] = useState<OrderView | null>(null);
   // Which keys this server has. Without them voice is off, and the screen says
   // so up front (the Docker setup runs with no keys at all).
@@ -303,13 +301,12 @@ export function OrderDesk() {
     return false;
   }
 
-  /** Handles "unauthorized" and failure; returns the value only on success. */
+  /** Shows the failure notice when a call fails; returns the value only on success. */
   function unwrap<T>(result: T | "unauthorized" | null, failure: string): T | null {
-    if (result === "unauthorized") {
-      router.push("/store/login");
+    if (result === null || result === "unauthorized") {
+      setNotice(failure);
       return null;
     }
-    if (result === null) setNotice(failure);
     return result;
   }
 
@@ -328,8 +325,7 @@ export function OrderDesk() {
       if (result.ok) {
         orderRef.current = result.data.order;
         setOrder(result.data.order);
-      } else if (result.status === 401) router.push("/store/login");
-      else setLoadFailed(true);
+      } else setLoadFailed(true);
     });
     return () => {
       cancelled = true;
@@ -337,7 +333,7 @@ export function OrderDesk() {
       recorderRef.current?.stop();
       recorderRef.current = null;
     };
-  }, [router]);
+  }, []);
 
   /** Reads the order back: item count, new items, approximate total. */
   async function readBack(heardText: string | null = null) {
@@ -351,8 +347,7 @@ export function OrderDesk() {
       log("summary", result.summary_hi, heardText);
       return;
     }
-    if (result.reason === "unauthorized") router.push("/store/login");
-    else if (result.reason === "empty") setNotice("अभी order खाली है");
+    if (result.reason === "empty") setNotice("अभी order खाली है");
     else if (result.reason === "open_questions") {
       setNotice("पहले सवाल का जवाब दीजिये");
       const open = current.lines.find((line) => line.clarification)?.clarification;
@@ -370,10 +365,6 @@ export function OrderDesk() {
     }
     const lines = linesSpeech(current.lines);
     const result = await fetchSummary(current.id);
-    if (!result.ok && result.reason === "unauthorized") {
-      router.push("/store/login");
-      return;
-    }
     log("summary", t("पूरा order सुनाया · {n} items", { n: current.lines.length }), heardText);
     if (result.ok) {
       // The summary closes the reading, and a yes after it sends the order.
@@ -396,8 +387,7 @@ export function OrderDesk() {
       `/api/store/orders/${current.id}/send`,
     );
     if (!result.ok) {
-      if (result.status === 401) router.push("/store/login");
-      else if (result.error === "not_ready") setNotice("पहले सवाल का जवाब दीजिये");
+      if (result.error === "not_ready") setNotice("पहले सवाल का जवाब दीजिये");
       else setNotice("Order नहीं भेजा जा सका");
       return;
     }
@@ -417,8 +407,7 @@ export function OrderDesk() {
     if (!current) return;
     const stt = await sendUtterance(audio, current.id, durationMs);
     if (!stt.ok) {
-      if (stt.reason === "unauthorized") router.push("/store/login");
-      else if (stt.reason === "not_configured") setNotice("इस server पर आवाज़ बंद है: speech key set नहीं है");
+      if (stt.reason === "not_configured") setNotice("इस server पर आवाज़ बंद है: speech key set नहीं है");
       else setNotice("फिर से बोलिये");
       return;
     }
@@ -458,8 +447,7 @@ export function OrderDesk() {
         setBanner({ tone: "info", text: answer.answer_hi });
         say(answer.speech_text);
         log("answered", answer.answer_hi, said);
-      } else if (answer.reason === "unauthorized") router.push("/store/login");
-      else if (answer.reason === "unknown_product") {
+      } else if (answer.reason === "unknown_product") {
         setNotice("किस item के बारे में? नाम बताइये");
         say("किस item के बारे में? नाम बताइये।");
         log("missed", "Item पहचान नहीं पाया", said);
@@ -484,8 +472,7 @@ export function OrderDesk() {
 
     const parsed = await parseUtterance(current.id, stt.data.utterance_id);
     if (!parsed.ok) {
-      if (parsed.reason === "unauthorized") router.push("/store/login");
-      else if (parsed.reason === "not_configured") setNotice("Order समझने की service जुड़ी नहीं है");
+      if (parsed.reason === "not_configured") setNotice("Order समझने की service जुड़ी नहीं है");
       else setNotice("समझ नहीं पाया, फिर से बोलिये");
       return;
     }

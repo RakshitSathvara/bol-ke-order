@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # Bol ke Order in Docker. docker-compose.yml builds two targets from this file:
-#   seed  loads the catalogue, past orders and demo logins into the local database
+#   seed  loads the catalogue and past orders into the local database
 #   app   the production server, on port 3000
 #
 # Run everything with:  docker compose up --build
@@ -19,8 +19,7 @@ RUN npm ci --no-audit --no-fund
 FROM deps AS seed
 COPY scripts ./scripts
 COPY domain ./domain
-COPY lib/auth/password.mjs ./lib/auth/password.mjs
-CMD ["sh", "-c", "node scripts/seed-catalogue.mjs && node scripts/seed-orders.mjs && node scripts/seed-accounts.mjs"]
+CMD ["sh", "-c", "node scripts/seed-catalogue.mjs && node scripts/seed-orders.mjs"]
 
 # The production build. No keys are needed to build.
 FROM deps AS build

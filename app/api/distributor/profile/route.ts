@@ -6,7 +6,7 @@ import { checkDistributorPatch } from "@/lib/shop/validate";
 
 export const maxDuration = 10;
 
-/** GET /api/distributor/profile -> the business and the signed-in account. */
+/** GET /api/distributor/profile -> the business. */
 export async function GET() {
   const scope = await distributorScope();
   if (!scope) return unauthorized();

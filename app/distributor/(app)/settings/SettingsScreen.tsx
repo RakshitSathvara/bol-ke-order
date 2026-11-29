@@ -1,9 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { AlertIcon, LogoutIcon } from "@/components/icons";
-import { PasswordCard } from "@/components/PasswordCard";
+import { AlertIcon } from "@/components/icons";
 import { Button, Card, Field, LoadError, PageHeader, Skeleton, inputClass } from "@/components/ui";
 import { send, useResource } from "@/lib/client/api";
 import type { DistributorProfile } from "@/lib/distributor/types";
@@ -80,18 +78,12 @@ function ProfileForm({
 
 export function SettingsScreen() {
   const t = useT();
-  const router = useRouter();
   const profile = useResource<DistributorProfile>("/api/distributor/profile");
   const data = profile.data;
 
-  async function logout() {
-    await send("POST", "/api/auth/logout", { role: "distributor" });
-    router.push("/distributor/login");
-  }
-
   return (
     <>
-      <PageHeader title={t("Settings")} subtitle={t("Your business details and your login.")} />
+      <PageHeader title={t("Settings")} subtitle={t("Your business details.")} />
 
       {profile.error && !data ? (
         <LoadError onRetry={profile.reload} />
@@ -103,20 +95,6 @@ export function SettingsScreen() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <ProfileForm profile={data} onSaved={(next) => profile.setData(next)} />
-          <PasswordCard endpoint="/api/distributor/account/password" />
-
-          <Card className="flex flex-wrap items-center justify-between gap-4 p-5 lg:col-span-2 lg:p-6">
-            <div>
-              <h2 className="text-lg font-bold">{t("Signed in as {id}", { id: data.account.login_id })}</h2>
-              <p className="text-sm text-ink-2">
-                {t("Signing out here does not sign anyone out of the store site.")}
-              </p>
-            </div>
-            <Button variant="secondary" onClick={logout}>
-              <LogoutIcon size={18} />
-              {t("Sign out")}
-            </Button>
-          </Card>
         </div>
       )}
     </>

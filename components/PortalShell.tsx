@@ -1,20 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import type { Role } from "@/lib/auth/session";
-import { send } from "@/lib/client/api";
-import { LogoutIcon, MicIcon, TruckIcon, type HomeIcon } from "./icons";
+import { ChevronRightIcon, MicIcon, StoreIcon, TruckIcon, type HomeIcon } from "./icons";
 import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "./LanguageSwitch";
 
 /**
  * The frame both sites share: a sidebar on a laptop, a top bar and tab bar on
- * a phone. Each site passes its own navigation, accent and name.
+ * a phone. Each site passes its own navigation, accent and name. There is no
+ * sign-in, so the top-right corner always links to the other site.
  */
 
+export type Role = "store" | "distributor";
+
 export type NavItem = { href: string; label: string; icon: typeof HomeIcon };
+
+/** The other site, linked from the top-right corner. */
+const OTHER_SITE: Record<Role, { href: string; label: string; short: string; icon: typeof HomeIcon }> = {
+  store: { href: "/distributor", label: "Distributor dashboard", short: "Distributor", icon: TruckIcon },
+  distributor: { href: "/store", label: "Shop dashboard", short: "Shop", icon: StoreIcon },
+};
 
 export function Logo({ role, compact = false }: { role: Role; compact?: boolean }) {
   const t = useT();
@@ -36,6 +43,26 @@ export function Logo({ role, compact = false }: { role: Role; compact?: boolean 
   );
 }
 
+/** The other site's dashboard: its full name on a laptop, a short one on a phone. */
+function SiteSwitch({ role, compact = false }: { role: Role; compact?: boolean }) {
+  const t = useT();
+  const other = OTHER_SITE[role];
+  const Icon = other.icon;
+  return (
+    <Link
+      href={other.href}
+      aria-label={compact ? t(other.label) : undefined}
+      className={`flex shrink-0 items-center gap-2 rounded-xl border border-line bg-surface font-semibold text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink ${
+        compact ? "min-h-9 px-2.5 text-[13px]" : "min-h-10 px-3.5 text-sm"
+      }`}
+    >
+      <Icon size={compact ? 16 : 18} />
+      {t(compact ? other.short : other.label)}
+      {!compact && <ChevronRightIcon size={16} className="text-ink-3" />}
+    </Link>
+  );
+}
+
 export function PortalShell({
   role,
   nav,
@@ -52,22 +79,16 @@ export function PortalShell({
   tabs: NavItem[];
   /** The site's main action: a button in the sidebar and the raised middle tab. */
   action?: { href: string; label: string };
-  /** Who is signed in, shown at the foot of the sidebar. */
+  /** Whose site this is, shown at the foot of the sidebar. */
   title?: string;
   subtitle?: string;
   children: ReactNode;
 }) {
   const t = useT();
   const pathname = usePathname();
-  const router = useRouter();
   const home = `/${role}`;
   const isActive = (href: string) =>
     href === home ? pathname === home : pathname === href || pathname.startsWith(`${href}/`);
-
-  async function logout() {
-    await send("POST", "/api/auth/logout", { role });
-    router.push(`${home}/login`);
-  }
 
   const half = Math.ceil(tabs.length / 2);
 
@@ -112,29 +133,28 @@ export function PortalShell({
         </nav>
 
         <div className="mt-auto rounded-2xl border border-line bg-surface-2 p-3">
-          <p className="truncate text-sm font-semibold">{title ?? " "}</p>
-          <p className="truncate text-xs text-ink-3">{subtitle ?? " "}</p>
+          <p className="truncate text-sm font-semibold">{title ?? " "}</p>
+          <p className="truncate text-xs text-ink-3">{subtitle ?? " "}</p>
           <LanguageSwitch className="mt-3 flex w-full" />
-          <button
-            type="button"
-            onClick={logout}
-            className="mt-2 flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-sm font-medium text-ink-2 transition-colors hover:bg-line/60 hover:text-ink"
-          >
-            <LogoutIcon size={17} />
-            {t("Sign out")}
-          </button>
         </div>
       </aside>
 
       <div className="flex min-h-dvh min-w-0 flex-col">
+        {/* Laptop: top bar, with the other site in the top-right corner */}
+        <header className="no-print hidden h-16 shrink-0 items-center justify-end border-b border-line bg-surface px-10 lg:flex">
+          <SiteSwitch role={role} />
+        </header>
+
         {/* Phone: top bar */}
         <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/90 px-4 backdrop-blur lg:hidden">
           <Link href={home} className="shrink-0 rounded-xl">
             <Logo role={role} compact />
           </Link>
-          <span className="flex min-w-0 items-center gap-2.5 pl-3">
-            <span className="truncate text-sm font-medium text-ink-2">{title}</span>
+          <span className="flex min-w-0 items-center gap-2 pl-2">
+            {/* A narrow phone has no room for the name; each page shows it as its heading. */}
+            <span className="hidden truncate text-sm font-medium text-ink-2 sm:block">{title}</span>
             <LanguageSwitch compact />
+            <SiteSwitch role={role} compact />
           </span>
         </header>
 

@@ -116,11 +116,6 @@ export const SpeakerIcon = (p: IconProps) => (
     <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
   </Svg>
 );
-export const LogoutIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9" />
-  </Svg>
-);
 export const AlertIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 4 2.5 20h19z" />
@@ -174,11 +169,5 @@ export const PrinterIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M7 9V4h10v5M7 17H4v-7h16v7h-3" />
     <path d="M7 14h10v6H7z" />
-  </Svg>
-);
-export const KeyIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="8" cy="15" r="4" />
-    <path d="m11 12 8.5-8.5M16 7l3 3M14 9l2 2" />
   </Svg>
 );

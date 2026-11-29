@@ -6,7 +6,6 @@ export type ShopInfo = {
   shop: { id: string; name: string; owner_phone: string | null; language_code: string };
   /** The distributor this shop buys from. Only the distributor can change it. */
   distributor: { name: string; whatsapp_number: string };
-  account: { login_id: string };
   services: {
     /** Speech in and out (Sarvam). Off when the server has no speech key. */
     speech: boolean;

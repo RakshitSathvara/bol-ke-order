@@ -1,48 +1,24 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { accessFor, originAllowed } from "@/lib/auth/access";
-import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
+import { originAllowed } from "@/lib/auth/access";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
- * The gate in front of both sites. /store needs a store login and
- * /distributor a distributor login; each has its own cookie, so the two never
- * unlock each other. Route handlers check the session again for themselves.
+ * Turns away a state-changing API call sent from another site. There is no
+ * sign-in (lib/auth/guard.ts), so this is the one check in front of the routes.
  */
-export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-
+export function proxy(request: NextRequest) {
   if (
     !SAFE_METHODS.has(request.method) &&
     !originAllowed(request.headers.get("origin"), request.headers.get("host"))
   ) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
-
-  const access = accessFor(pathname);
-  if (access.kind === "public") return NextResponse.next();
-
-  const secret = process.env.SESSION_SECRET;
-  const session = secret
-    ? await verifySession(request.cookies.get(SESSION_COOKIE[access.role])?.value, access.role, secret)
-    : null;
-
-  if (access.kind === "login") {
-    // Already signed in: go straight to the site.
-    return session
-      ? NextResponse.redirect(new URL(`/${access.role}`, request.url))
-      : NextResponse.next();
-  }
-
-  if (session) return NextResponse.next();
-  if (access.api) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  return NextResponse.redirect(new URL(`/${access.role}/login`, request.url));
+  return NextResponse.next();
 }
 
 export const config = {
-  // Everything except Next's own static assets and the app icon / manifest.
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)",
-  ],
+  // Only the API takes writes; every page is a plain GET.
+  matcher: ["/api/:path*"],
 };

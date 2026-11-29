@@ -38,7 +38,7 @@ describe("the Docker setup", () => {
 
   it("lists every setting in .env.example, with no values", () => {
     const example = read(".env.example");
-    for (const key of ["SARVAM_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "SESSION_SECRET", "ANTHROPIC_API_KEY"]) {
+    for (const key of ["SARVAM_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "ANTHROPIC_API_KEY"]) {
       expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
     }
   });

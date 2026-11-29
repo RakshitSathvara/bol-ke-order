@@ -8,14 +8,12 @@
  *
  * Step 3 is the one that sends your keys off this machine, which is why a
  * person runs this and not an assistant. Values are never printed. Run it
- * again after a key changes; SESSION_SECRET is made once and then left alone,
- * so a second run does not sign everyone out.
+ * again after a key changes.
  *
  * `npm run vercel:setup -- --check` only reports what would be sent.
  * `npm run vercel:setup -- --deploy` also deploys to production at the end.
  */
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 
 const PROJECT = process.env.VERCEL_PROJECT ?? "bol-ke-order";
@@ -34,8 +32,6 @@ const FROM_LOCAL = [
   { name: "WHATSAPP_TOKEN", secret: true, required: false },
   { name: "WHATSAPP_PHONE_NUMBER_ID", secret: false, required: false },
 ];
-// Not copied on purpose: SEED_* (demo passwords, only the seed scripts read
-// them) and SESSION_SECRET (production gets its own, made below).
 
 function vercel(args, { input, show = false } = {}) {
   const result = spawnSync("npx", [...CLI, ...args], {
@@ -77,7 +73,6 @@ const toSend = settings.filter((setting) => setting.value);
 if (CHECK_ONLY) {
   console.log(`Project: ${PROJECT}`);
   console.log(`Would copy to Vercel (Production): ${toSend.map((setting) => setting.name).join(", ")}`);
-  console.log("Would create on Vercel if absent: SESSION_SECRET");
   const skipped = settings.filter((setting) => !setting.value).map((setting) => setting.name);
   if (skipped.length > 0) console.log(`Not set locally, skipped: ${skipped.join(", ")}`);
   process.exit(0);
@@ -118,20 +113,6 @@ for (const setting of toSend) {
   );
   if (!added.ok) stop(`Could not set ${setting.name}:\n${added.text.trim()}`);
   console.log(`     ✓ ${setting.name}`);
-}
-
-// Production signs its sessions with its own secret, never the laptop's.
-const listed = vercel(["env", "list", "--environment", "production"]);
-if (!listed.ok) stop(`Could not list the project's settings:\n${listed.text.trim()}`);
-if (/\bSESSION_SECRET\b/.test(listed.text)) {
-  console.log("     ✓ SESSION_SECRET (already there, left alone)");
-} else {
-  const added = vercel(
-    ["env", "add", "SESSION_SECRET", "--environment", "production", "--sensitive", "--yes"],
-    { input: randomBytes(48).toString("base64url") },
-  );
-  if (!added.ok) stop(`Could not set SESSION_SECRET:\n${added.text.trim()}`);
-  console.log("     ✓ SESSION_SECRET (new, made for production)");
 }
 
 if (!DEPLOY) {

@@ -1,7 +1,7 @@
 /**
- * Fixed ids for the single demo shop. They match supabase/seed.sql.
- * The voice-in slice records every utterance against DEMO_ORDER_ID;
- * the orders plan replaces this with a draft order created per session.
+ * Fixed ids for the demo shop and its distributor. They match supabase/seed.sql
+ * and scripts/lib.mjs. There is no sign-in: the store site works for
+ * DEMO_SHOP_ID and the distributor site for DEMO_DISTRIBUTOR_ID (lib/auth/guard.ts).
  */
 export const DEMO_DISTRIBUTOR_ID = "00000000-0000-4000-8000-000000000001";
 export const DEMO_SHOP_ID = "00000000-0000-4000-8000-000000000002";

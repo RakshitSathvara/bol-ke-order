@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 /** Small data helpers for the management screens: one GET hook, one sender. */
@@ -45,9 +44,8 @@ export type Resource<T> = {
   setData: (next: T | ((current: T | null) => T | null)) => void;
 };
 
-/** Loads one GET endpoint. A 401 sends the browser to that site's sign-in page. */
+/** Loads one GET endpoint. */
 export function useResource<T>(path: string | null): Resource<T> {
-  const router = useRouter();
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(path !== null);
   const [error, setError] = useState<string | null>(null);
@@ -59,11 +57,6 @@ export function useResource<T>(path: string | null): Resource<T> {
     fetch(path)
       .then(async (response) => {
         if (cancelled) return;
-        if (response.status === 401) {
-          // Send the browser to the sign-in page of the site this call belongs to.
-          router.push(path.startsWith("/api/distributor") ? "/distributor/login" : "/store/login");
-          return;
-        }
         if (!response.ok) {
           setError("failed");
           return;
@@ -80,7 +73,7 @@ export function useResource<T>(path: string | null): Resource<T> {
     return () => {
       cancelled = true;
     };
-  }, [path, router, version]);
+  }, [path, version]);
 
   const reload = useCallback(() => setVersion((current) => current + 1), []);
   return { data, loading, error, reload, setData };

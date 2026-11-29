@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useResource } from "@/lib/client/api";
 import type { DistributorProfile } from "@/lib/distributor/types";
 import { BoxIcon, GearIcon, HomeIcon, InboxIcon, StoreIcon } from "./icons";
-import { useT } from "@/lib/i18n";
 import { PortalShell, type NavItem } from "./PortalShell";
 
 const NAV: NavItem[] = [
@@ -17,16 +16,9 @@ const NAV: NavItem[] = [
 
 /** The distributor site's frame. */
 export function DistributorShell({ children }: { children: ReactNode }) {
-  const t = useT();
   const profile = useResource<DistributorProfile>("/api/distributor/profile");
   return (
-    <PortalShell
-      role="distributor"
-      nav={NAV}
-      tabs={NAV}
-      title={profile.data?.distributor.name}
-      subtitle={profile.data ? t("Signed in as {id}", { id: profile.data.account.login_id }) : undefined}
-    >
+    <PortalShell role="distributor" nav={NAV} tabs={NAV} title={profile.data?.distributor.name}>
       {children}
     </PortalShell>
   );

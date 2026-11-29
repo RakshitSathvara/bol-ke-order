@@ -25,10 +25,6 @@ export const envSchema = z.object({
   SUPABASE_URL: z.url(),
   SUPABASE_SECRET_KEY: z.string().min(1),
 
-  // Signs session cookies for both sites. 32+ random characters; changing it
-  // signs everyone out.
-  SESSION_SECRET: z.string().min(32),
-
   // Order understanding. Without it spoken words are not turned into lines.
   ANTHROPIC_API_KEY: optional,
   // Only needed when the key is not scoped to a single workspace.

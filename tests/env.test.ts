@@ -5,7 +5,6 @@ const valid = {
   SARVAM_API_KEY: "sk_test",
   SUPABASE_URL: "https://example.supabase.co",
   SUPABASE_SECRET_KEY: "sb_secret_test",
-  SESSION_SECRET: "a-test-secret-that-is-long-enough-000",
 };
 
 describe("parseEnv", () => {
@@ -35,17 +34,12 @@ describe("parseEnv", () => {
   });
 
   it("names every missing variable and no values", () => {
-    const attempt = () =>
-      parseEnv(
-        { SUPABASE_SECRET_KEY: "sb_secret_test", SESSION_SECRET: valid.SESSION_SECRET },
-        { requireVendorKeys: true },
-      );
+    const attempt = () => parseEnv({ SUPABASE_SECRET_KEY: "sb_secret_test" }, { requireVendorKeys: true });
     expect(attempt).toThrow(/SUPABASE_URL/);
     expect(attempt).not.toThrow(/sb_secret_test/);
   });
 
-  it("rejects a bad URL and a short session secret", () => {
+  it("rejects a bad URL", () => {
     expect(() => parseEnv({ ...valid, SUPABASE_URL: "not a url" })).toThrow(/SUPABASE_URL/);
-    expect(() => parseEnv({ ...valid, SESSION_SECRET: "too-short" })).toThrow(/SESSION_SECRET/);
   });
 });

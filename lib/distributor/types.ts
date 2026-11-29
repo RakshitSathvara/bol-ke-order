@@ -7,7 +7,6 @@ export type InboxStatus = Exclude<OrderStatus, "draft" | "cancelled">;
 
 export type DistributorProfile = {
   distributor: { id: string; name: string; whatsapp_number: string };
-  account: { login_id: string; name: string };
 };
 
 export type InboxOrder = {
@@ -46,9 +45,6 @@ export type ShopRow = {
   id: string;
   name: string;
   owner_phone: string | null;
-  /** The shop's login id; null if it has no login yet. */
-  login_id: string | null;
-  last_login_at: string | null;
   orders: number;
   value: number;
   last_order_at: string | null;

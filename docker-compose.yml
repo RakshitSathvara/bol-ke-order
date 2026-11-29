@@ -48,7 +48,7 @@ services:
       timeout: 5s
       retries: 60
 
-  # Loads the 233-item catalogue, three past orders and the two demo logins.
+  # Loads the 233-item catalogue and three past orders.
   # Runs on every start and finishes; the app waits for it.
   seed:
     build:
@@ -57,11 +57,6 @@ services:
     environment:
       SUPABASE_URL: http://gateway:8000
       SUPABASE_SECRET_KEY: local-docker
-      # Demo logins for this local copy only. The live site's passwords differ.
-      SEED_STORE_LOGIN: ramesh
-      SEED_STORE_PASSWORD: ramesh-demo
-      SEED_DISTRIBUTOR_LOGIN: distributor
-      SEED_DISTRIBUTOR_PASSWORD: distributor-demo
     depends_on:
       gateway:
         condition: service_healthy
@@ -75,8 +70,6 @@ services:
     environment:
       SUPABASE_URL: http://gateway:8000
       SUPABASE_SECRET_KEY: local-docker
-      # Served over plain http://localhost, so the session cookie cannot be HTTPS-only.
-      SESSION_COOKIE_SECURE: "false"
       # Optional. Left out, voice is off and the app says so.
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

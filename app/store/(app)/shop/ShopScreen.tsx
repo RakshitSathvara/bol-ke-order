@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ChevronRightIcon, LogoutIcon, PulseIcon } from "@/components/icons";
-import { PasswordCard } from "@/components/PasswordCard";
+import { ChevronRightIcon, PulseIcon } from "@/components/icons";
 import { Button, Card, Field, LoadError, PageHeader, Pill, Skeleton, inputClass } from "@/components/ui";
 import { send, useResource } from "@/lib/client/api";
 import type { ShopInfo } from "@/lib/shop/types";
@@ -68,15 +66,9 @@ function ShopForm({ info, onSaved }: { info: ShopInfo; onSaved: (next: ShopInfo)
 
 export function ShopScreen() {
   const t = useT();
-  const router = useRouter();
   const shop = useResource<ShopInfo>("/api/store/shop");
   const health = useResource<{ ok: boolean; db: boolean }>("/api/health");
   const info = shop.data;
-
-  async function logout() {
-    await send("POST", "/api/auth/logout", { role: "store" });
-    router.push("/store/login");
-  }
 
   const services = info
     ? [
@@ -88,7 +80,7 @@ export function ShopScreen() {
 
   return (
     <>
-      <PageHeader title={t("दुकान")} subtitle={t("दुकान की जानकारी, आपका login और app की हालत।")} />
+      <PageHeader title={t("दुकान")} subtitle={t("दुकान की जानकारी और app की हालत।")} />
 
       {shop.error && !info ? (
         <LoadError onRetry={shop.reload} />
@@ -113,17 +105,11 @@ export function ShopScreen() {
                 <dt className="text-sm font-semibold text-ink-3">{t("WhatsApp")}</dt>
                 <dd className="text-[17px] font-medium tabular-nums">{info.distributor.whatsapp_number}</dd>
               </div>
-              <div>
-                <dt className="text-sm font-semibold text-ink-3">{t("आपका login ID")}</dt>
-                <dd className="text-[17px] font-medium">{info.account.login_id}</dd>
-              </div>
             </dl>
             <p className="mt-4 text-sm text-ink-3">
               {t("यह जानकारी distributor अपनी site से बदलते हैं।")}
             </p>
           </Card>
-
-          <PasswordCard endpoint="/api/store/account/password" />
 
           <div className="space-y-6">
             <Card className="overflow-hidden">
@@ -147,7 +133,7 @@ export function ShopScreen() {
             <Card className="overflow-hidden">
               <Link
                 href="/store/activity"
-                className="flex items-center gap-3 border-b border-line px-5 py-3.5 transition-colors hover:bg-surface-2 lg:px-6"
+                className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-2 lg:px-6"
               >
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-brand">
                   <PulseIcon />
@@ -158,19 +144,6 @@ export function ShopScreen() {
                 </span>
                 <ChevronRightIcon size={18} className="text-ink-3" />
               </Link>
-              <button
-                type="button"
-                onClick={logout}
-                className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-2 lg:px-6"
-              >
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-line/70 text-ink-2">
-                  <LogoutIcon />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{t("Sign out")}</span>
-                  <span className="block text-sm text-ink-3">{t("इस phone पर login ID और password दोबारा माँगा जाएगा")}</span>
-                </span>
-              </button>
             </Card>
           </div>
         </div>

@@ -1,5 +1,4 @@
 import "server-only";
-import { hashPassword } from "@/lib/auth/password.mjs";
 import type { Unit } from "@/domain/schema";
 import { db } from "@/lib/db";
 import { unitsPerOrderUnit } from "@/lib/orders/compute";
@@ -26,10 +25,10 @@ import type {
 
 /**
  * Data for the distributor's screens. Every call names the distributor that is
- * asking (from its session); another distributor's shops, orders and catalogue
+ * asking (lib/auth/guard.ts); another distributor's shops, orders and catalogue
  * are never returned.
  */
-export type DistributorScope = { distributorId: string; loginId: string; name: string };
+export type DistributorScope = { distributorId: string };
 
 const INBOX: InboxStatus[] = ["sent", "accepted", "dispatched", "delivered", "declined"];
 
@@ -41,7 +40,7 @@ export async function getProfile(scope: DistributorScope): Promise<DistributorPr
     .maybeSingle();
   if (error) fail("distributor lookup", error.code);
   if (!data) throw new ShopError("not_found");
-  return { distributor: data, account: { login_id: scope.loginId, name: scope.name } };
+  return { distributor: data };
 }
 
 export async function updateProfile(
@@ -218,31 +217,22 @@ export async function addItem(scope: DistributorScope, item: ItemInput): Promise
 // --- Shops -----------------------------------------------------------------
 
 export async function listShops(scope: DistributorScope): Promise<ShopRow[]> {
-  const [shops, accounts, orders] = await Promise.all([
+  const [shops, orders] = await Promise.all([
     db()
       .from("shops")
       .select("id, name, owner_phone")
       .eq("distributor_id", scope.distributorId)
       .order("name"),
-    db()
-      .from("accounts")
-      .select("shop_id, login_id, last_login_at")
-      .eq("distributor_id", scope.distributorId)
-      .eq("role", "store"),
     listOrders(scope, 2000),
   ]);
   if (shops.error) fail("shop list", shops.error.code);
-  if (accounts.error) fail("shop accounts", accounts.error.code);
 
   return shops.data!.map((shop) => {
-    const account = accounts.data!.find((row) => row.shop_id === shop.id);
     const placed = orders.filter((order) => order.shop_id === shop.id && order.status !== "declined");
     return {
       id: shop.id,
       name: shop.name,
       owner_phone: shop.owner_phone,
-      login_id: account?.login_id ?? null,
-      last_login_at: account?.last_login_at ?? null,
       orders: placed.length,
       value: placed.reduce((sum, order) => sum + (order.estimated_total ?? 0), 0),
       last_order_at: placed[0]?.sent_at ?? null,
@@ -250,17 +240,8 @@ export async function listShops(scope: DistributorScope): Promise<ShopRow[]> {
   });
 }
 
-/** Adds a shop and the login its owner will use on the store site. */
-export async function addShop(
-  scope: DistributorScope,
-  shop: NewShop,
-  loginId: string,
-  password: string,
-): Promise<ShopRow> {
-  const taken = await db().from("accounts").select("id").eq("login_id", loginId).maybeSingle();
-  if (taken.error) fail("login lookup", taken.error.code);
-  if (taken.data) throw new ShopError("conflict");
-
+/** Adds a shop to this distributor's list. */
+export async function addShop(scope: DistributorScope, shop: NewShop): Promise<ShopRow> {
   const created = await db()
     .from("shops")
     .insert({ ...shop, distributor_id: scope.distributorId })
@@ -268,39 +249,7 @@ export async function addShop(
     .single();
   if (created.error) fail("shop insert", created.error.code);
   const shopId = created.data!.id as string;
-
-  const account = await db().from("accounts").insert({
-    role: "store",
-    login_id: loginId,
-    password_hash: hashPassword(password),
-    display_name: shop.name,
-    shop_id: shopId,
-    distributor_id: scope.distributorId,
-  });
-  if (account.error) {
-    // Do not leave a shop nobody can sign in to.
-    await db().from("shops").delete().eq("id", shopId);
-    if (account.error.code === "23505") throw new ShopError("conflict");
-    fail("shop account insert", account.error.code);
-  }
   return (await listShops(scope)).find((row) => row.id === shopId)!;
-}
-
-/** Sets a new password for one of this distributor's shops and clears any lock. */
-export async function resetShopPassword(
-  scope: DistributorScope,
-  shopId: string,
-  password: string,
-): Promise<void> {
-  const updated = await db()
-    .from("accounts")
-    .update({ password_hash: hashPassword(password), failed_attempts: 0, locked_until: null })
-    .eq("shop_id", shopId)
-    .eq("distributor_id", scope.distributorId)
-    .eq("role", "store")
-    .select("id");
-  if (updated.error) fail("shop password reset", updated.error.code);
-  if (updated.data!.length === 0) throw new ShopError("not_found");
 }
 
 // --- Dashboard -------------------------------------------------------------

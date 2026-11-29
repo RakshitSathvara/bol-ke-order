@@ -16,11 +16,11 @@ import type {
 import type { ShopPatch } from "./validate";
 
 /**
- * Data for the store's screens. Every call names the shop that is asking (from
- * its session), and nothing outside that shop or its distributor's catalogue
- * is ever returned.
+ * Data for the store's screens. Every call names the shop that is asking
+ * (lib/auth/guard.ts), and nothing outside that shop or its distributor's
+ * catalogue is ever returned.
  */
-export type StoreScope = { shopId: string; distributorId: string; loginId: string };
+export type StoreScope = { shopId: string; distributorId: string };
 
 export class ShopError extends Error {
   constructor(readonly code: "not_found" | "conflict" | "server") {
@@ -50,7 +50,6 @@ export async function getShop(scope: StoreScope): Promise<ShopInfo> {
       language_code: data.language_code,
     },
     distributor: data.distributors as unknown as ShopInfo["distributor"],
-    account: { login_id: scope.loginId },
     services: {
       speech: Boolean(env().SARVAM_API_KEY),
       parsing: Boolean(env().ANTHROPIC_API_KEY),
@@ -204,7 +203,7 @@ export async function removeAlias(scope: StoreScope, aliasId: string): Promise<C
   return catalogueRow(scope.distributorId, scope.shopId, data.catalogue_item_id);
 }
 
-/** Recent utterances with their timings. Transcripts stay behind the login. */
+/** Recent utterances with their timings. */
 export async function listActivity(scope: StoreScope, limit = 100): Promise<ActivityRow[]> {
   const { data, error } = await db()
     .from("utterances")

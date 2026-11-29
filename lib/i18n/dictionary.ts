@@ -232,7 +232,7 @@ export const EN: Record<string, string> = {
     "The dark part is time spent hearing, the light part understanding. The vertical line is the 3 second target. Where you only answered a question, there is no understanding time.",
 
   // Store: shop
-  "दुकान की जानकारी, आपका login और app की हालत।": "Your shop's details, your login and the app's health.",
+  "दुकान की जानकारी और app की हालत।": "Your shop's details and the app's health.",
   "Distributor को order पर यही नाम दिखता है।": "The distributor sees this name on your orders.",
   "दुकान का नाम": "Shop name",
   "मालिक का phone": "Owner's phone",
@@ -243,7 +243,6 @@ export const EN: Record<string, string> = {
   "Phone number में 8 से 15 अंक होने चाहिए": "A phone number has 8 to 15 digits",
   "आपके orders इन्हीं के पास जाते हैं।": "Your orders go to them.",
   "नाम": "Name",
-  "आपका login ID": "Your login ID",
   "यह जानकारी distributor अपनी site से बदलते हैं।": "The distributor changes these details from their own site.",
   "App की हालत": "App health",
   "आवाज़ सुनना और बोलना": "Hearing and speaking",
@@ -254,7 +253,6 @@ export const EN: Record<string, string> = {
   "देख रहा हूँ…": "Checking…",
   "बंद है": "Down",
   "App ने क्या सुना और कितनी जल्दी समझा": "What the app heard and how fast it understood",
-  "इस phone पर login ID और password दोबारा माँगा जाएगा": "This phone will ask for the login ID and password again",
 };
 
 export const HI: Record<string, string> = {
@@ -263,10 +261,9 @@ export const HI: Record<string, string> = {
   "Distributor": "Distributor",
   "Distributor: {name}": "Distributor: {name}",
   "Shop": "दुकान",
+  "Distributor dashboard": "Distributor का dashboard",
+  "Shop dashboard": "दुकान का dashboard",
   "Main": "मुख्य",
-  "Sign out": "Sign out कीजिये",
-  "Sign in": "Sign in कीजिये",
-  "Signed in as {id}": "{id} से sign in हैं",
   "Home": "Home",
   "Orders": "Orders",
   "Catalogue": "Catalogue",
@@ -286,39 +283,6 @@ export const HI: Record<string, string> = {
   "{n} items": "{n} items",
   "{n} order": "{n} order",
   "{n} orders": "{n} orders",
-
-  // Landing and sign in
-  "Speak it. The order is ready.": "बोलिये, order तैयार।",
-  "The shop builds its order by voice; the distributor sees it on their screen at once. Choose your site.":
-    "दुकान बोल कर order बनाती है; distributor उसे तुरंत अपनी screen पर देखता है। अपनी site चुनिये।",
-  "Order by voice, see past orders, and teach the app the words you use.":
-    "बोल कर order कीजिये, पुराने orders देखिये, अपने बोलने के शब्द सिखाइये।",
-  "Shop sign in": "दुकान का sign in",
-  "Receive orders from your shops, accept and dispatch them, and manage your catalogue.":
-    "अपनी दुकानों के orders लीजिये, उन्हें मंज़ूर कीजिये और भेजिये, और अपना catalogue सँभालिये।",
-  "Distributor sign in": "Distributor का sign in",
-  "Enter your login ID and password. Your distributor will have given them to you.":
-    "अपना login ID और password डालिये। ये आपके distributor से मिले होंगे।",
-  "Are you a distributor?": "Distributor हैं?",
-  "Go to the distributor site": "Distributor site पर जाइये",
-  "Orders from your shops, your catalogue and your customers.": "आपकी दुकानों के orders, आपका catalogue और आपके ग्राहक।",
-  "Run a shop?": "दुकान चलाते हैं?",
-  "Go to the store site": "दुकान की site पर जाइये",
-  "Login ID": "Login ID",
-  "Password": "Password",
-  "The login ID or password is wrong.": "Login ID या password गलत है",
-  "Too many wrong passwords. Try again in 15 minutes.": "बहुत बार गलत password डाला गया। 15 मिनट बाद कोशिश कीजिये।",
-  "Could not sign in. Please try again.": "Sign in नहीं हो पाया, फिर कोशिश कीजिये",
-
-  // Changing a password
-  "Change password": "Password बदलिये",
-  "Use at least {n} characters.": "कम से कम {n} अक्षर रखिये।",
-  "Current password": "अभी का password",
-  "New password": "नया password",
-  "Password changed": "Password बदल गया",
-  "The current password is wrong.": "अभी का password गलत है",
-  "The new password must be at least {n} characters.": "नया password कम से कम {n} अक्षर का होना चाहिए",
-  "Could not change the password. Please try again.": "Password नहीं बदला, फिर कोशिश कीजिये",
 
   // Order status, as the distributor reads it
   "Draft": "चालू",
@@ -437,49 +401,31 @@ export const HI: Record<string, string> = {
   "The pack size is too long.": "Pack का size बहुत लंबा है।",
 
   // Distributor shops
-  "The shops that order from you, and their logins for the store site.": "आपसे order करने वाली दुकानें, और दुकान की site के लिए उनके login।",
+  "The shops that order from you.": "आपसे order करने वाली दुकानें।",
   "Add a shop": "दुकान जोड़िये",
   "Add shop": "दुकान जोड़िये",
   "New shop": "नई दुकान",
   "Shop name": "दुकान का नाम",
   "Owner's phone": "मालिक का phone",
-  "Login for the store site": "दुकान की site का login",
-  "Give these to the shop owner. They can change the password after signing in.":
-    "ये दुकान के मालिक को दे दीजिये। Sign in के बाद वे password बदल सकते हैं।",
-  "At least {n} characters": "कम से कम {n} अक्षर",
   "Enter the shop's name.": "दुकान का नाम लिखिये।",
   "A phone number has 8 to 15 digits.": "Phone number में 8 से 15 अंक होते हैं।",
-  "Use 3 to 32 letters, digits, dots or dashes.": "3 से 32 अक्षर, अंक, बिंदु या dash रखिये।",
-  "That login ID is already taken. Choose another.": "यह login ID किसी और का है। दूसरा चुनिये।",
   "Could not add the shop. Please try again.": "दुकान नहीं जुड़ी, फिर कोशिश कीजिये।",
   "No shops yet": "अभी कोई दुकान नहीं",
-  "Add a shop to give its owner a login for the store site.": "दुकान जोड़िये, उसके मालिक को दुकान की site का login मिल जाएगा।",
-  "Login: {id}": "Login: {id}",
-  "No login": "Login नहीं",
+  "Add the shops that order from you.": "आपसे order करने वाली दुकानें जोड़िये।",
   "last order {when}": "पिछला order {when}",
   "no orders yet": "अभी कोई order नहीं",
   "Select a shop": "कोई दुकान चुनिये",
-  "See what a shop has ordered, or set a new password for its login.": "देखिये दुकान ने क्या मंगाया, या उसके login का नया password रखिये।",
+  "See what a shop has ordered.": "देखिये दुकान ने क्या मंगाया।",
   "Value at MRP": "MRP पर कीमत",
   "Last order": "पिछला order",
   "Phone": "Phone",
-  "Store site login": "दुकान की site का login",
-  "last signed in {when}": "पिछला sign in {when}",
-  "never signed in": "कभी sign in नहीं किया",
-  "Set a new password": "नया password रखिये",
-  "For when the owner has forgotten it or is locked out": "जब मालिक password भूल गए हों या login बंद हो गया हो",
-  "Set password": "Password रखिये",
-  "New password set. Pass it on to the shop.": "नया password लग गया। दुकान को बता दीजिये।",
-  "Could not set the password.": "Password नहीं लगा।",
-  "This shop has no login yet.": "इस दुकान का अभी कोई login नहीं है।",
 
   // Distributor settings
-  "Your business details and your login.": "आपके कारोबार की जानकारी और आपका login।",
+  "Your business details.": "आपके कारोबार की जानकारी।",
   "Business": "कारोबार",
   "Your shops see this name on their orders.": "आपकी दुकानों को orders पर यही नाम दिखता है।",
   "Business name": "कारोबार का नाम",
   "WhatsApp number": "WhatsApp number",
   "With country code, e.g. +919876543210": "Country code के साथ, जैसे +919876543210",
   "This is a placeholder number. Replace it with your real one.": "यह नकली number है। अपना असली number डालिये।",
-  "Signing out here does not sign anyone out of the store site.": "यहाँ sign out करने से दुकान की site पर कोई sign out नहीं होता।",
 };
