@@ -625,9 +625,16 @@ export function OrderDesk() {
     return () => window.removeEventListener("online", onOnline);
   }, []);
 
+  // The recorder keeps the handler it was started with. Each clip goes to the
+  // latest one instead, so what it shows is in the language chosen now.
+  const processRef = useRef(processUtterance);
+  useEffect(() => {
+    processRef.current = processUtterance;
+  });
+
   function handleUtterance(audio: Blob, durationMs: number) {
     setNotice(null);
-    enqueue(() => processUtterance(audio, durationMs));
+    enqueue(() => processRef.current(audio, durationMs));
   }
 
   function chooseOption(lineIndex: number, optionIndex: number) {
