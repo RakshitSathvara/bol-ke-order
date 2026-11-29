@@ -1,6 +1,6 @@
 # Bol ke Order
 
-A kirana owner speaks a stock-take in Hinglish; the app turns it into a purchase order for the distributor. The Build Spec and Project Plan (`.docx`) in this folder describe the original hackathon scope; this README describes what is built, which now goes beyond them (a distributor site as well as the shop's).
+A kirana owner speaks a stock-take in Hinglish; the app turns it into one purchase order for each distributor the shop buys from. The Build Spec and Project Plan (`.docx`) in this folder describe the original hackathon scope; this README describes what is built, which now goes beyond them (a distributor site as well as the shop's).
 
 To run it on your own machine with one command and no keys, see [Run with Docker](#run-with-docker). New to the code? Read [Architecture](#architecture) first: how it is built, why, and what must change before it goes live.
 
@@ -24,20 +24,22 @@ in the top bar on a phone) changes every screen and is remembered on that device
 The switch covers the screens only. The app still listens in Hindi and Hinglish,
 and its spoken questions, order summary and price answers stay in Hindi.
 
-Both sites work on one demo shop and its distributor. Anyone with the address can use both, so treat the live site as a demo: see [No sign-in](#no-sign-in) and [Before going live](#before-going-live).
+Both sites work on one demo shop and its two distributors, Sharma Traders and Gupta Agency. Anyone with the address can use both, so treat the live site as a demo: see [No sign-in](#no-sign-in) and [Before going live](#before-going-live).
 
 ### Store site
 
 | Screen | What it is for |
 |---|---|
 | **Home** `/store` | Today's order at a glance, this month's orders, recent orders, most-ordered items |
-| **Order बोलिये** `/store/order` | Speak the order. A waveform shows your voice as you speak and the app's voice as it answers. Lines appear with catalogue matches and an estimated total; questions are spoken and can be answered by voice or tap. "Maggi हटा दो" takes a line off; "पूरा सुनाओ" reads every line; "बस" or "send it" reads the summary; "हाँ" or "भेज दो" after it sends the order |
-| **Orders** `/store/orders` | Every order and where it stands with the distributor, with any message they wrote. Repeat a past order, or take back one the distributor has not acted on |
-| **Catalogue** `/store/catalogue` | The distributor's items and prices (read only), and the words this shop uses for each item |
+| **Order बोलिये** `/store/order` | Speak the order. A waveform shows your voice as you speak and the app's voice as it answers. Lines appear with catalogue matches, a tag for the distributor each goes to, and an estimated total; questions are spoken and can be answered by voice or tap. "Maggi हटा दो" takes a line off; "Maggi Gupta से मंगाओ" moves it to the other distributor; "वापस" undoes the last change; "पूरा सुनाओ" reads every line; "बस" or "send it" reads the summary, distributor by distributor; "भेज दो" after it sends one order to each distributor, and "सिर्फ Sharma को भेज दो" sends only that one |
+| **Orders** `/store/orders` | Every order, the distributor it went to and where it stands there, with any message they wrote. Repeat a past order (it replaces that distributor's lines on the open order), or take back one the distributor has not acted on |
+| **Catalogue** `/store/catalogue` | Both distributors' items and prices (read only), each marked with its distributor, and the words this shop uses for each item |
 | **Activity** `/store/activity` | What was heard and how long hearing and understanding took |
-| **दुकान** `/store/shop` | Shop details and service status |
+| **दुकान** `/store/shop` | Shop details, its distributors and service status |
 
 ### Distributor site
+
+A picker in the top bar chooses whose site it is: Sharma Traders or Gupta Agency. The choice is kept on that device, and every screen shows only that distributor's orders, catalogue and shops. It is not a sign-in: see [No sign-in](#no-sign-in).
 
 | Screen | What it is for |
 |---|---|
@@ -49,13 +51,13 @@ Both sites work on one demo shop and its distributor. Anyone with the address ca
 
 ### An order's life
 
-`draft` → **sent** (the store says "भेज दो"; it lands in the distributor's inbox) → **accepted** → **dispatched** → **delivered**. The distributor can **decline** a sent order instead, and the store can take back (**cancel**) a sent order until the distributor acts on it. Each step is a conditional update, so two clicks can never apply the same step twice.
+`draft` → **sent** (the store says "भेज दो"; each distributor's lines become one order in that distributor's inbox) → **accepted** → **dispatched** → **delivered**. The distributor can **decline** a sent order instead, and the store can take back (**cancel**) a sent order until the distributor acts on it. Each step is a conditional update, so two clicks can never apply the same step twice.
 
-Sending an order now means placing it in the distributor's inbox on their site. The WhatsApp message with a PDF is not built.
+The open order is the whole spoken list, and each line carries its distributor. Sending places each distributor's part in that distributor's inbox on their site, in one transaction; whatever is not sent ("सिर्फ Sharma को भेज दो") stays on the open order. The WhatsApp message with a PDF is not built.
 
 ### No sign-in
 
-- There are no logins. The store site always works for the demo shop and the distributor site for its distributor: the fixed ids in `domain/demo.ts`, which the seed loads. `lib/auth/guard.ts` is the one place that decides this.
+- There are no logins. The store site always works for the demo shop and both its distributors. The distributor site works for whichever distributor its picker chose (the `bko_distributor` cookie), Sharma Traders until another is picked. The fixed ids are in `domain/demo.ts`, which the seed loads, and `lib/auth/guard.ts` is the one place that decides this.
 - Every route still asks the guard for its shop or distributor and reads only that one's data, so a real sign-in can come back in that file without changing the routes. The `accounts` table from the earlier logins is still in the database, unused.
 - `proxy.ts` turns away a write to the API that comes from another website.
 
@@ -66,25 +68,25 @@ Health: `GET /api/health`.
 Store, under `/api/store` (everything is limited to the demo shop):
 
 - `POST stt` — audio in, transcript out
-- `POST parse` — `{ order_id, utterance_id }` in, `{ lines, clarifications, removes_line_indexes }` out (needs `ANTHROPIC_API_KEY`)
+- `POST parse` — `{ order_id, utterance_id }` in, `{ lines, clarifications, removes_line_indexes }` out, each line with its distributor or a question asking which (needs `ANTHROPIC_API_KEY`)
 - `GET orders`, `POST orders` (the open draft), `GET orders/:id`
 - `PUT orders/:id/lines` — replace a draft's lines; re-checked and re-totalled in code
 - `POST orders/:id/resolve` — answer a line's question by voice or tap
 - `POST orders/:id/ask` — answer a spoken price or carton-size question
 - `POST orders/:id/summary` — the readback sentence
-- `POST orders/:id/send` — place the order with the distributor
+- `POST orders/:id/send` — place the open order: one order per distributor, or only one distributor's with `{ distributor_id }`. Returns `{ sent, draft }`, the draft holding whatever was not sent
 - `POST orders/:id/repeat`, `DELETE orders/:id` (take back a sent order)
 - `GET catalogue`, `POST catalogue/:id/aliases`, `DELETE aliases/:id` — this shop's own words
 - `GET shop`, `PATCH shop`
 - `GET overview`, `GET activity`, `POST tts`, `POST match`
 
-Distributor, under `/api/distributor` (limited to the demo distributor):
+Distributor, under `/api/distributor` (limited to the distributor the picker chose):
 
 - `GET overview`, `GET orders`, `GET orders/:id`
 - `POST orders/:id/status { action, note? }` — accept, decline, dispatch or deliver
 - `GET catalogue`, `POST catalogue`, `PATCH catalogue/:id`
 - `GET shops`, `POST shops` (adds a shop)
-- `GET profile`, `PATCH profile`
+- `GET profile` (with every distributor, for the picker), `PATCH profile`
 
 ## Architecture
 
@@ -113,10 +115,10 @@ flowchart LR
 |---|---|---|
 | Browser | `app/store`, `app/distributor`, `lib/client` | Draws the screens, records the voice and cuts it into clips, plays the app's speech. Holds no keys and never talks to the database or a vendor. |
 | Gate | `proxy.ts` | Turns away a write to the API that comes from another website. There is no sign-in. |
-| API | `app/api` | Every read and write. Each route takes the shop or distributor from `lib/auth/guard.ts`: today, always the demo ones. |
+| API | `app/api` | Every read and write. Each route takes the shop or distributor from `lib/auth/guard.ts`: today, the demo shop and the distributor the picker chose. |
 | Domain | `domain/` | What is specific to kirana ordering: the order shape, the instructions to the model, the fixed spoken phrases, the catalogue. |
 | Adapters | `lib/adapters` | One file per vendor job: `transcribe` and `speak` (Sarvam), `parseOrder` (Claude), `sendPO` (WhatsApp, a stub). |
-| Database | `supabase/migrations` | Postgres in Mumbai. Two functions matter most: `match_catalogue` finds catalogue candidates for a spoken phrase, and `replace_order_lines` saves an order's lines in one transaction. |
+| Database | `supabase/migrations` | Postgres in Mumbai. Three functions matter most: `match_catalogue_many` finds catalogue candidates for a spoken phrase across the shop's distributors, `replace_order_lines` saves an order's lines in one transaction, and `send_draft` turns the open order into one sent order per distributor in one transaction. |
 | Storage | Supabase Storage | Voice clips, and the app's spoken sentences cached by a hash of their text. |
 
 The folder-by-folder map and the rules every route follows are at the end of this file: [Layout](#layout) and [Rules that hold everywhere](#rules-that-hold-everywhere).
@@ -125,11 +127,12 @@ The folder-by-folder map and the rules every route follows are at the end of thi
 
 1. **Record.** One tap opens the microphone. The browser sends a clip each time the speaker pauses for 1.2 seconds (`lib/client/utteranceRecorder.ts`).
 2. **Hear.** `POST /api/store/stt` passes the clip to Sarvam (`saaras:v4`, code-mixed Hindi and English) with the shop's language and up to 50 names to listen for, stores the clip and the transcript, and returns the transcript. The language is `shops.language_code`, Hindi unless changed; left to guess, Sarvam wrote some short clips in Punjabi script. The names come from the catalogue (`domain/keyterms.ts`): what this shop orders first, then the names that cover the most items. Without them, "Parle-G" was heard as "Sparle जी" on real clips. A failed upload is retried once.
-3. **Fixed phrases first.** Code, not a model, handles words with a fixed meaning: "बस" reads the summary, "पूरा सुनाओ" reads every line and then the summary, and "हाँ" or "भेज दो" straight after either sends the order. "Send it" said before he has heard the order reads the summary first; only the bare command counts, because "Maggi 2 carton भेज दो" is an order line. A price or carton question is answered from the catalogue (`domain/speech.ts`, `lib/orders/price.ts`). If a question is open, the words are tried as its answer.
-4. **Understand.** Anything else goes to `POST /api/store/parse`. The server cuts the transcript into product phrases, fetches up to five catalogue candidates for each from Postgres, and asks Claude for order lines and questions in a fixed shape. Code then checks every value (`lib/parse/validate.ts`): a catalogue item must be one of the candidates offered, and anything doubtful becomes a question to the shopkeeper. A line the model understood but could not tie to a catalogue item gets a second lookup in code, by the product and pack it wrote; only a single clear match is taken.
-5. **Save.** The browser merges the result into the draft and saves it with `PUT /api/store/orders/:id/lines`. A correction such as "5 नहीं 8" replaces its line, "Maggi हटा दो" takes a line off, and a product said again while its line is still waiting on him replaces that line instead of adding a second one. The server re-checks and re-totals them and replaces the lines in one transaction.
-6. **Ask.** A line the app is unsure of carries a question, shown on screen and spoken (`POST /api/store/tts`, Sarvam `bulbul:v4-flash`). The answer comes by voice or tap, and teaches the app that shop's word for the item.
-7. **Send.** The order moves to `sent` and appears in the distributor's inbox, which re-checks every 15 seconds. Accept, dispatch and deliver are each a conditional update.
+3. **Fixed phrases first.** Code, not a model, handles words with a fixed meaning: "बस" reads the summary, "पूरा सुनाओ" reads every line and then the summary, and "भेज दो" straight after either sends the orders. A bare "हाँ" does not send; the summary ends by saying what to say. "सिर्फ Sharma को भेज दो" sends one distributor's order, "Maggi Gupta से मंगाओ" moves a line to the other distributor if it stocks the item, and "वापस" puts the order back as it was before the last change. "Send it" said before he has heard the order reads the summary first; only the bare command counts, because "Maggi 2 carton भेज दो" is an order line. A price or carton question is answered from the catalogue (`domain/speech.ts`, `lib/orders/price.ts`). If a question is open, the words are tried as its answer.
+4. **Understand.** Anything else goes to `POST /api/store/parse`. The server cuts the transcript into product phrases, fetches up to five catalogue candidates for each from Postgres, one per product across the shop's distributors, and asks Claude for order lines and questions in a fixed shape. The model also sees each distributor's last order. Code then checks every value (`lib/parse/validate.ts`): a catalogue item must be one of the candidates offered, and anything doubtful becomes a question to the shopkeeper. A line the model understood but could not tie to a catalogue item gets a second lookup in code, by the product and pack it wrote; only a single clear match is taken.
+5. **Route.** Code decides each line's distributor (`lib/orders/route.ts`): a product one distributor stocks goes to that one, a product both stock goes to whoever supplied it last, and a product never ordered, or one in no catalogue, gets a question: "Maggi किससे मंगाएं: Sharma Traders या Gupta Agency?". A corrected line keeps its distributor, and a line is asked one question at a time.
+6. **Save.** The browser merges the result into the draft and saves it with `PUT /api/store/orders/:id/lines`. A correction such as "5 नहीं 8" or "3 कर दो" replaces its line, "Maggi हटा दो" takes a line off, and a product said again while its line is still waiting on him replaces that line instead of adding a second one. The server re-checks and re-totals them, routes by the same rules any line that has neither a distributor nor a question, and replaces the lines in one transaction.
+7. **Ask.** A line the app is unsure of carries a question, shown on screen and spoken (`POST /api/store/tts`, Sarvam `bulbul:v4-flash`). The answer comes by voice or tap, and teaches the app that shop's word for the item.
+8. **Send.** Each distributor's lines become one `sent` order in that distributor's inbox, which re-checks every 15 seconds; anything not sent stays on the open order. Accept, dispatch and deliver are each a conditional update.
 
 Each utterance records how long hearing and understanding took, shown on the store's Activity screen. The target is a line on screen within 3 seconds of speaking.
 
@@ -139,12 +142,12 @@ The product sets the terms. The user is a shopkeeper on a phone, on patchy mobil
 
 - **One application, one database.** Both sites work on the same orders, so one codebase, one deploy and one transaction boundary keep them consistent. At about 11,000 lines there is nothing to gain from separate services. *Revisit when* one part needs to scale or ship on its own.
 - **Turn-based voice, not a live call.** A shopkeeper dictates a list with pauses; it is not a conversation. Each clip is an ordinary HTTPS request, which survives a weak connection, costs only for the seconds spoken and runs on serverless hosting. A real-time voice stack needs a connection held open and a server to run, for no gain here. *Revisit when* the app must interrupt or talk over the speaker.
-- **Code decides; the model only reads.** Claude does one job: turning messy spoken Hinglish into structured lines. Everything with a consequence is plain, tested code: sending, totals, prices, the readback sentence, an order's state. Model output is treated as untrusted input.
-- **Matching happens in the database, before the model.** `match_catalogue` scores items by text similarity over names and spoken aliases. It is fast, cheap and explainable, and it improves by adding words, not by rewriting prompts. The model picks among at most five candidates per phrase and cannot invent an item.
+- **Code decides; the model only reads.** Claude does one job: turning messy spoken Hinglish into structured lines. Everything with a consequence is plain, tested code: which distributor gets a line, sending, totals, prices, the readback sentence, an order's state. Model output is treated as untrusted input.
+- **Matching happens in the database, before the model.** `match_catalogue_many` scores items by text similarity over names and spoken aliases, across all the shop's distributors; a product two of them stock comes back once, by its `product_key`. It is fast, cheap and explainable, and it improves by adding words, not by rewriting prompts. The model picks among at most five candidates per phrase and cannot invent an item.
 - **Each shop teaches its own words.** A word a shop adds, or teaches by answering a question, counts only for that shop and outranks the shared names.
-- **When unsure, ask.** Below 0.6 confidence the model must ask instead of guessing, and a line under 0.85 is accepted but flagged on screen. A question costs seconds; a wrong delivery costs a trip.
+- **When unsure, ask.** Below 0.8 confidence the model must ask instead of guessing, and a line under 0.9 is accepted but flagged on screen. A question costs seconds; a wrong delivery costs a trip.
 - **Vendors behind adapters.** Each vendor job is one file with a small interface, so a replacement or a test double is a one-file change.
-- **Measured, not assumed.** Timings are stored per utterance, and a set of 30 phrases (`npm run eval`) decides every change to the prompt or the model.
+- **Measured, not assumed.** Timings are stored per utterance, and a set of 41 phrases (`npm run eval`) decides every change to the prompt or the model.
 
 Considered and not chosen: separate services for the two sites, a real-time voice agent, a model that takes actions itself, and letting the browser read the database directly.
 
@@ -152,14 +155,14 @@ Considered and not chosen: separate services for the two sites, a real-time voic
 
 The shape above is the one to keep. The parts below were built to demo standard and should change before real shops depend on the app, in this order. Reviewed on 22 Nov 2026.
 
-1. **Sign-in, with a phone number and a one-time code.** There is none today: anyone with the address uses the demo shop and its distributor, can read what was said to the app on the Activity screen, and spends the speech and Claude credits. Every route already takes its shop or distributor from `lib/auth/guard.ts`, so sign-in comes back in that file and in `proxy.ts`.
+1. **Sign-in, with a phone number and a one-time code.** There is none today: anyone with the address uses the demo shop and either distributor (the picker only chooses whose site to show), can read what was said to the app on the Activity screen, and spends the speech and Claude credits. Every route already takes its shop or distributor from `lib/auth/guard.ts`, so sign-in comes back in that file and in `proxy.ts`.
 2. **Run it like production.** The live site and every developer's laptop share one database today. Give production its own, with backups, and apply `supabase/migrations` through CI instead of by hand. Move to a paid hosting plan (Vercel's free plan is for non-commercial use) and add error alerts. Add per-shop limits on the speech and Claude routes, which have none, and decide how long voice clips are kept: each transcribed clip is stored today, with no expiry.
 3. **One call per utterance, handled by the server.** Today the phone makes three calls in a row (`stt`, `parse`, then saving the lines) and merges the order itself (`applyParsed` runs in the browser). Each call adds delay and a place to fail halfway on a poor connection. One server call would be faster and would make the server the only authority on what an order contains.
 4. **Enforce who-sees-what in the database.** Row-level security is switched on with no policies, and the server uses the secret key, which bypasses it. The only thing keeping one shop out of another's orders is each route's own filter (`storeScope`, `distributorScope`).
 
 Two product decisions also shape the design:
 
-- **One distributor per shop.** `shops.distributor_id` ties a shop to exactly one distributor. That fits a product sold to distributors as their own ordering app, and does not fit a shop that orders from several. It is the hardest thing to change later, so decide it first.
+- **A shop orders from several distributors.** Decided on 29 Nov from the hackathon's Activities: the shop speaks one list and the app splits it by distributor. `shop_distributors` lists who a shop buys from, and each distributor's row of a shared product carries the same `product_key`. `shops.distributor_id` is left from the one-distributor design: still written, no longer read. Stop writing it and drop it in a later migration.
 - **The distributor must have the page open.** New orders show up only because the inbox re-checks every 15 seconds. A live product has to push them out, by WhatsApp or a notification; `lib/adapters/sendPO.ts` is still a stub.
 
 ## Run with Docker
@@ -172,7 +175,7 @@ docker compose up --build
 
 Then open http://localhost:3000. The first build takes a few minutes. It opens on the shop's dashboard, and the button in the top-right corner opens the distributor's. There is nothing to sign in to.
 
-**What works without keys:** both sites, the 233-item catalogue, three past orders, repeating an order, changing quantities, sending an order to the distributor's inbox, and accepting, dispatching and delivering it. Voice needs two vendor keys, so the order screen says voice is off and leaves the mic disabled.
+**What works without keys:** both sites, two distributors' catalogues (120 items each, 30 products in both), three past orders with each, the distributor picker, repeating an order, changing quantities, sending each distributor's order to its inbox, and accepting, dispatching and delivering it. Voice needs two vendor keys, so the order screen says voice is off and leaves the mic disabled.
 
 **To switch voice on**, put the keys in a `.env` file next to `docker-compose.yml` and start again:
 
@@ -206,7 +209,7 @@ docker compose down -v
 npm run seed:catalogue
 ```
 
-4. Load three past, delivered orders (made-up demo data; safe to run again):
+4. Load six past, delivered orders, three with each distributor (made-up demo data; safe to run again):
 
 ```bash
 npm run seed:orders
@@ -293,7 +296,7 @@ Results from a laptop, five calls at a time. "Time" is matching plus parsing. Th
 | `claude-sonnet-5-5`, no catalogue, `PARSE_THINKING=between_tools` | 30 of 30 | 2.2 s | 3.4 s |
 | `claude-haiku-5-5`, no catalogue | 29 of 30 | 1.3 s | 2.0 s |
 
-The eval uses the real matcher when `.env.local` has the Supabase values; set `EVAL_NO_CATALOGUE=1` to skip it. The phrases are typed, clean transcripts. Grow the set from real recordings before trusting these numbers on a noisy shop floor.
+The eval uses the real matcher when `.env.local` has the Supabase values, over both distributors' catalogues, and accepts either distributor's row of the expected product; set `EVAL_NO_CATALOGUE=1` to skip it. The summary is printed only when the run fails, so set `EVAL_OUT=eval.txt` to keep it: the 29 Nov run with two distributors passed, but its score was not kept. The phrases are typed, clean transcripts. Grow the set from real recordings before trusting these numbers on a noisy shop floor.
 
 ## Design
 
@@ -315,17 +318,17 @@ Playback stays a plain audio element; the decode is only for drawing, so a failu
 
 The voice is one line, `TTS_SPEAKER` in `domain/speech.ts`. Listen to the files in `voice-samples/` (not committed) and pick one. While the app is speaking the mic is paused, so it does not transcribe its own voice.
 
-The summary sentence is written by code, not by a model, so the item count and total always match the saved order. So is the full reading for "पूरा सुनाओ": one sentence per saved line, sent to speech in pieces of at most 500 characters and played one after another. The words that mean "I'm done" (`बस`, `हो गया`, …), "read me everything" and "send it" are fixed lists in the same file.
+The summary sentence is written by code, not by a model, so each distributor's item count and the total always match the saved order. So is the full reading for "पूरा सुनाओ": one sentence per saved line, sent to speech in pieces of at most 500 characters and played one after another. The words that mean "I'm done" (`बस`, `हो गया`, …), "read me everything", "send it", "send only this distributor's", "get it from that distributor" and "undo" are fixed lists in the same file.
 
 ## The catalogue
 
-`domain/catalogue.csv` is a **draft** written for the demo: common kirana products with plausible packs. Its prices and case sizes are illustrative and not checked against any distributor's list. Replace it with a real export before a pilot. The `aliases` column holds spoken forms (`surf`, `tata नमक`, `parle-g छोटा`), separated by `|`; these do most of the matching work. The distributor can edit prices and add items on their site; reloading the file overwrites those edits.
+`domain/catalogue.csv` is a **draft** written for the demo: common kirana products with plausible packs. Its prices and case sizes are illustrative and not checked against any distributor's list. Replace it with a real export before a pilot. The last column says who stocks each product: `sharma`, `gupta` or both (`sharma|gupta`). Each distributor gets its own row of a product, with its own item code (`BKO-…` for Sharma Traders, `GUP-…` for Gupta Agency), and the rows of one product share a `product_key`, the code in the file. The `aliases` column holds spoken forms (`surf`, `tata नमक`, `parle-g छोटा`), separated by `|`; these do most of the matching work. The distributor can edit prices and add items on their site; reloading the file overwrites those edits.
 
 Words belong to a shop. The names that come with the catalogue are shared by every shop; a word a shop adds, or teaches by answering a question, counts only for that shop and outranks the shared names. The phrase set runs without a shop, so it never sees them. `npm run seed:catalogue -- --forget-learned` deletes every shop's own words.
 
 The catalogue also feeds speech-to-text: up to 50 of its brand and product names go with every clip as hints (`lib/stt/hints.ts`), kept in memory for ten minutes per shop, so a new item is heard correctly within that time.
 
-Matching is a Postgres function, `match_catalogue`, using trigram similarity over each item's text and aliases. `lib/match/phrases.ts` first cuts the transcript into product phrases and drops order counts.
+Matching is a Postgres function, `match_catalogue_many`, using trigram similarity over each item's text and aliases in all the shop's distributors' catalogues; `lib/match/matcher.ts` keeps one row per product. `lib/match/phrases.ts` first cuts the transcript into product phrases and drops order counts.
 
 ## Layout
 
@@ -341,7 +344,7 @@ lib/client/       mic capture, speech playback, waveform maths, API helpers (bro
 lib/match/        phrase splitting and the catalogue matcher
 lib/stt/          upload checks and the hints for speech-to-text
 docker/           the demo database, the API gateway and the server start script for Docker
-lib/orders/       a shop's orders: saving lines, totals, answers, life cycle
+lib/orders/       a shop's orders: routing lines to distributors, saving, totals, answers, life cycle
 lib/shop/         the store's data          lib/distributor/      the distributor's data
 lib/parse/        checks on model output, in code
 proxy.ts          the origin check in front of the API
