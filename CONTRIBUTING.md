@@ -2,7 +2,7 @@
 
 `main` is the live site. Every push to it is built by Vercel and replaces https://bol-ke-order.vercel.app within about a minute. These rules exist so that a push never breaks the site, never leaks a key, and never leaves a change nobody can explain later.
 
-GitHub does not enforce them here: branch protection needs a paid plan on a private repository. Two git hooks catch the costliest mistakes on your own machine, CI checks the result after the fact, and the rest is habit.
+The repository is public. GitHub enforces one of the rules: its push protection refuses a push that contains a key it recognises (rule 1). It does not guard `main`: branch protection is free for a public repository but is not set up, so `main` takes any push. Two git hooks catch the costliest mistakes on your own machine, CI checks the result after the fact, and the rest is habit.
 
 ## The rules
 
@@ -22,12 +22,13 @@ GitHub does not enforce them here: branch protection needs a paid plan on a priv
 |---|---|---|
 | Before a commit | `scripts/check-staged.mjs` reads what is staged | An env file other than `.env.example`; a secret given a value in `.env.example`; a value from your own `.env.local`; a string shaped like a well-known key |
 | Before a push | Typecheck, lint and tests, about 6 seconds | A push while any of them fails |
+| When a push reaches GitHub | GitHub's push protection | A push that contains a key in a format GitHub recognises, from any machine. Secret scanning also raises an alert for any such key found in the history |
 | After a push to `main`, and on every pull request | CI runs the same three | Nothing: it reports, and by then `main` is already deploying |
 
 - `npm install` switches the hooks on. They live in `.husky/`.
 - `--no-verify` skips a hook. Use it for a false alarm on a commit; never for a push to `main`.
 - The push hook checks the files on disk, not the commits being sent. Commit or stash unfinished work before pushing.
-- The hooks only run on a machine where `npm install` has run. An edit made on GitHub's website skips them.
+- The hooks only run on a machine where `npm install` has run. An edit made on GitHub's website skips them. GitHub's push protection still checks every push, but only for key formats it knows; your own `.env.local` values are checked by the commit hook alone.
 
 ## 1. Never commit a secret
 
@@ -40,7 +41,7 @@ GitHub does not enforce them here: branch protection needs a paid plan on a priv
 git diff --staged
 ```
 
-If a secret is committed, treat it as leaked even though the repository is private, and act in this order:
+If a secret is committed and pushed, treat it as leaked: the repository is public, so anyone may already have a copy. Act in this order:
 
 1. Replace the key at the vendor, so the old one stops working.
 2. Put the new key in `.env.local` and run `npm run vercel:setup`.
