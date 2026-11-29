@@ -80,6 +80,7 @@ export type ItemInput = {
   unit?: Unit;
   mrp?: number;
   case_size?: number | null;
+  in_stock?: boolean;
 };
 
 /**
@@ -125,6 +126,10 @@ export function checkItem(input: unknown, creating: boolean): Checked<ItemInput>
     else if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10_000) {
       item.case_size = value;
     } else return { ok: false, field: "case_size" };
+  }
+  if ("in_stock" in raw) {
+    if (typeof raw.in_stock !== "boolean") return { ok: false, field: "in_stock" };
+    item.in_stock = raw.in_stock;
   }
   if (Object.keys(item).length === 0) return { ok: false, field: "body" };
   return { ok: true, value: item };

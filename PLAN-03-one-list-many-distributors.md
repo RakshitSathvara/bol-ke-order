@@ -8,6 +8,8 @@ Updated later on 29 Nov:
 
 ## Progress
 
+**Added on 30 Nov: items no distributor can supply are left off,** part of step 9. A distributor can mark an item out of stock on the Catalogue screen. A product goes to a distributor that has it in stock, and an item none of them can supply now is left off the order with "Urad Dal available nahin hai", shown in the screen's language and said aloud.
+
 **Added on 29 Nov: the shop hears each distributor's reply as it comes,** the first part of step 9. While a store screen is open it re-checks the orders every 15 seconds, and at once when the app comes back into view. An accept, dispatch, delivery or decline shows as a banner at the top, with the distributor's message when they accept or decline, and is said aloud unless the mic is listening. The "Kal ka order" button and out-of-stock items are not built.
 
 **Changed after the first spoken test, 29 Nov:** no "Boliye" when the mic opens, since he can start at once; a send command sends straight away and says what went to whom (decision 2); and the voice is `ishita_enhi_customer_expressive` at temperature 0.8, chosen by ear.

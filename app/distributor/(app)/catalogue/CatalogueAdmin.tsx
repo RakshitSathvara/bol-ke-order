@@ -9,6 +9,7 @@ import {
   Field,
   LoadError,
   PageHeader,
+  Pill,
   Skeleton,
   detailPanelClass,
   inputClass,
@@ -55,6 +56,7 @@ function ItemForm({
     mrp: item?.mrp === null || item?.mrp === undefined ? "" : String(item.mrp),
     caseSize: item?.case_size === null || item?.case_size === undefined ? "" : String(item.case_size),
   });
+  const [inStock, setInStock] = useState(item?.in_stock ?? true);
   const [busy, setBusy] = useState(false);
   const [badField, setBadField] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -75,6 +77,7 @@ function ItemForm({
       unit: form.unit,
       mrp: Number(form.mrp),
       case_size: form.caseSize === "" ? null : Number(form.caseSize),
+      in_stock: inStock,
     };
     const result = item
       ? await send<{ item: CatalogueRow }>("PATCH", `/api/distributor/catalogue/${item.id}`, body)
@@ -159,6 +162,20 @@ function ItemForm({
         <Field label={t("Your item code")} hint={t("As it appears in your billing software")} error={error("distributor_item_code")}>
           <input className={inputClass} value={form.code} onChange={(e) => set("code")(e.target.value)} maxLength={40} />
         </Field>
+        <label className="flex items-start gap-3 rounded-xl border border-line px-3.5 py-3">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
+            checked={inStock}
+            onChange={(event) => setInStock(event.target.checked)}
+          />
+          <span>
+            <span className="block font-semibold">{t("In stock")}</span>
+            <span className="block text-sm text-ink-3">
+              {t("Untick it when you run out: shops are told the item is not available.")}
+            </span>
+          </span>
+        </label>
 
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={busy || form.name.trim() === "" || form.mrp === ""}>
@@ -306,7 +323,14 @@ export function CatalogueAdmin() {
                         >
                           <span className="hidden text-sm tabular-nums text-ink-3 @2xl:block">{item.code ?? "—"}</span>
                           <span className="min-w-0">
-                            <span className="block font-medium leading-snug">{labelOf(item)}</span>
+                            <span className="block font-medium leading-snug">
+                              {labelOf(item)}
+                              {!item.in_stock && (
+                                <span className="ml-2 align-middle">
+                                  <Pill tone="danger">{t("Out of stock")}</Pill>
+                                </span>
+                              )}
+                            </span>
                             <span className="block truncate text-sm text-ink-3">
                               {item.brand ?? t("Loose")}
                               <span className="@2xl:hidden">

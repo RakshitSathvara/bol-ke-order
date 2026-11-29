@@ -4,6 +4,8 @@ import {
   distributorQuestion,
   routeLine,
   routeParsed,
+  unavailableQuestion,
+  unavailableSpeech,
   type Offer,
   type RouteContext,
 } from "@/lib/orders/route";
@@ -12,11 +14,14 @@ const SHARMA = { id: "sharma", name: "Sharma Traders" };
 const GUPTA = { id: "gupta", name: "Gupta Agency" };
 const BOTH = [SHARMA.id, GUPTA.id];
 
-/** A distributor's row for Maggi, unless another row is named. */
-const offer = (distributor_id: string, catalogue_item_id = `${distributor_id}-maggi`): Offer => ({
+/** A distributor's row for Maggi, unless another row is named; in stock unless said. */
+const offer = (distributor_id: string, catalogue_item_id = `${distributor_id}-maggi`, in_stock = true): Offer => ({
   distributor_id,
   catalogue_item_id,
+  in_stock,
 });
+const outOfStock = (distributor_id: string, catalogue_item_id = `${distributor_id}-maggi`) =>
+  offer(distributor_id, catalogue_item_id, false);
 
 describe("routeLine", () => {
   const route = (input: Partial<Parameters<typeof routeLine>[0]>) =>
@@ -67,36 +72,48 @@ describe("routeLine", () => {
     });
   });
 
-  it("asks where to get an item no catalogue has, unless the answer is plain", () => {
-    expect(route({})).toEqual({ kind: "ask", distributor_ids: BOTH });
-    expect(route({ shopDistributors: ["sharma"] })).toEqual({
-      kind: "assigned",
-      distributor_id: "sharma",
-      catalogue_item_id: null,
+  it("says an item no catalogue has is not available, whoever the shop buys from", () => {
+    expect(route({})).toEqual({ kind: "unavailable" });
+    expect(route({ shopDistributors: ["sharma"] })).toEqual({ kind: "unavailable" });
+    expect(route({ current: "gupta" })).toEqual({ kind: "unavailable" });
+  });
+
+  it("says a product out of stock with everyone who has it is not available", () => {
+    expect(route({ offers: [outOfStock("sharma"), outOfStock("gupta")], lastSupplier: "sharma" })).toEqual({
+      kind: "unavailable",
     });
-    expect(route({ current: "gupta" })).toEqual({
-      kind: "assigned",
-      distributor_id: "gupta",
-      catalogue_item_id: null,
-    });
+  });
+
+  it("sends a product to the distributor that has it in stock, past the last supplier and a correction's", () => {
+    const offers = [outOfStock("sharma"), offer("gupta")];
+    const expected = { kind: "assigned", distributor_id: "gupta", catalogue_item_id: "gupta-maggi" };
+    expect(route({ offers, lastSupplier: "sharma" })).toEqual(expected);
+    expect(route({ offers, current: "sharma" })).toEqual(expected);
   });
 });
 
-describe("distributorQuestion", () => {
-  it("names the choices, which are also the tap answers", () => {
-    expect(distributorQuestion("Maggi", [SHARMA, GUPTA], true)).toEqual({
+describe("questions and speech", () => {
+  it("names the distributors to choose from, which are also the tap answers", () => {
+    expect(distributorQuestion("Maggi", [SHARMA, GUPTA])).toEqual({
       question_hi: "Maggi किससे मंगाएं: Sharma Traders या Gupta Agency?",
       options: ["Sharma Traders", "Gupta Agency"],
       kind: "distributor",
     });
   });
 
-  it("offers to take off an item no catalogue has, or to ask a distributor for it", () => {
-    expect(distributorQuestion("Urad Dal", [SHARMA, GUPTA], false)).toEqual({
-      question_hi: "Urad Dal अभी किसी catalogue में नहीं है। हटा दें, या Sharma Traders या Gupta Agency से मंगाएं?",
-      options: ["हटा दो", "Sharma Traders", "Gupta Agency"],
-      kind: "distributor",
+  it("asks to take off a line on the order that is no longer available", () => {
+    expect(unavailableQuestion("Maggi")).toEqual({
+      question_hi: "Maggi अभी available नहीं है। हटा दें?",
+      options: ["हटा दो"],
+      kind: "unavailable",
     });
+  });
+
+  it("says which items were left off", () => {
+    expect(unavailableSpeech(["Urad Dal"])).toBe("Urad Dal अभी available नहीं है।");
+    expect(unavailableSpeech(["Urad Dal", "Kurkure", "Maggi 70 g"])).toBe(
+      "Urad Dal, Kurkure और Maggi 70 g अभी available नहीं हैं।",
+    );
   });
 });
 
@@ -175,12 +192,62 @@ describe("routeParsed", () => {
     expect(result.lines[0]).toMatchObject({ distributor_id: "gupta", catalogue_item_id: "gupta-maggi" });
   });
 
-  it("asks where to get an item that is in no catalogue", () => {
-    const result = routeParsed(parsed([line({ catalogue_item_id: null, item: "Kurkure" })]), context());
-    expect(result.lines[0].distributor_id).toBeNull();
-    expect(result.clarifications[0].question_hi).toBe(
-      "Kurkure अभी किसी catalogue में नहीं है। हटा दें, या Sharma Traders या Gupta Agency से मंगाएं?",
+  it("leaves off an item that is in no catalogue, and names it", () => {
+    const result = routeParsed(
+      parsed([line({ catalogue_item_id: null, item: "Urad Dal", pack_size: null })]),
+      context(),
     );
-    expect(result.clarifications[0].options[0]).toBe("हटा दो");
+    expect(result.lines).toEqual([]);
+    expect(result.clarifications).toEqual([]);
+    expect(result.unavailable).toEqual(["Urad Dal"]);
+  });
+
+  it("leaves off a product out of stock everywhere, named as the catalogue writes it", () => {
+    const result = routeParsed(
+      parsed([line()]),
+      context({
+        offersFor: () => [outOfStock("sharma"), outOfStock("gupta")],
+        labelFor: () => "Maggi 2-Minute Noodles Masala 70 g",
+      }),
+    );
+    expect(result.lines).toEqual([]);
+    expect(result.unavailable).toEqual(["Maggi 2-Minute Noodles Masala 70 g"]);
+  });
+
+  it("keeps each question on its own line when a line before it is left off", () => {
+    const asked = { line_index: 1, question_hi: "Parle-G कितने carton?", options: [] };
+    const result = routeParsed(
+      parsed(
+        [
+          line({ catalogue_item_id: null, item: "Urad Dal", pack_size: null }),
+          line({ catalogue_item_id: "sharma-parle", item: "Parle-G", quantity: null, needs_quantity: true }),
+        ],
+        [asked],
+      ),
+      context(),
+    );
+    expect(result.lines.map((routed) => routed.item)).toEqual(["Parle-G"]);
+    expect(result.clarifications).toEqual([{ ...asked, line_index: 0 }]);
+    expect(result.unavailable).toEqual(["Urad Dal"]);
+  });
+
+  it("leaves off a line asked about whose product no catalogue has anything like", () => {
+    const asked = { line_index: 0, question_hi: "उड़द दाल catalogue में नहीं मिली, फिर से बोलिए", options: [] };
+    const result = routeParsed(
+      parsed([line({ catalogue_item_id: null, item: "उड़द दाल", pack_size: null })], [asked]),
+      context({ inNoCatalogue: new Set([0]) }),
+    );
+    expect(result.lines).toEqual([]);
+    expect(result.clarifications).toEqual([]);
+    expect(result.unavailable).toEqual(["उड़द दाल"]);
+  });
+
+  it("keeps a line not yet tied to a product while it is asked which one", () => {
+    const asked = { line_index: 0, question_hi: "Surf Excel 1 kg, Easy Wash या Matic?", options: ["Easy Wash", "Matic"] };
+    const result = routeParsed(parsed([line({ catalogue_item_id: null, item: "Surf Excel" })], [asked]), context());
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0].distributor_id).toBeNull();
+    expect(result.clarifications).toEqual([asked]);
+    expect(result.unavailable).toEqual([]);
   });
 });

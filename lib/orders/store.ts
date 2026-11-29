@@ -7,7 +7,7 @@ import type {
   ResolvedBy,
   SavedLine,
 } from "@/domain/schema";
-import { asciiDigits, distributorNamed, isRemovePhrase } from "@/domain/speech";
+import { asciiDigits, distributorNamed, isConfirmPhrase, isRemovePhrase } from "@/domain/speech";
 import { db } from "@/lib/db";
 import { supabaseMatchFn } from "@/lib/match/matcher";
 import { PACK_UNITS, packLabel, packOf, packsIn, samePack, type Pack } from "@/lib/match/phrases";
@@ -31,7 +31,7 @@ import {
   spokenPhrase,
   type CatalogueInfo,
 } from "./compute";
-import { distributorQuestion, routeLine, type Offer } from "./route";
+import { distributorQuestion, itemName, routeLine, unavailableQuestion, type Offer } from "./route";
 
 /**
  * Reading and saving a shop's orders. Every function takes the shop that is
@@ -175,7 +175,7 @@ async function catalogueFor(
   if (unique.length === 0 || distributors.length === 0) return new Map();
   const { data, error } = await db()
     .from("catalogue_items")
-    .select("id, name, variant, pack_size, unit, mrp, case_size, distributor_id, product_key")
+    .select("id, name, variant, pack_size, unit, mrp, case_size, distributor_id, product_key, in_stock")
     .in("distributor_id", distributors)
     .in("id", unique);
   if (error) throw new OrderError("server");
@@ -191,6 +191,7 @@ async function catalogueFor(
         unit: row.unit,
         distributor_id: row.distributor_id,
         product_key: row.product_key,
+        in_stock: row.in_stock,
       },
     ]),
   );
@@ -198,8 +199,8 @@ async function catalogueFor(
 
 /**
  * For each catalogue row: every row of the same product among these
- * distributors, so routing can see who stocks it. A row with no product key
- * is a product only its own distributor has.
+ * distributors, so routing can see who stocks it and who has it in stock
+ * now. A row with no product key is a product only its own distributor has.
  */
 async function offersFor(
   distributors: string[],
@@ -207,7 +208,12 @@ async function offersFor(
 ): Promise<Map<string, Offer[]>> {
   const offers = new Map<string, Offer[]>();
   for (const [id, info] of catalogue) {
-    offers.set(id, info.distributor_id ? [{ distributor_id: info.distributor_id, catalogue_item_id: id }] : []);
+    offers.set(
+      id,
+      info.distributor_id
+        ? [{ distributor_id: info.distributor_id, catalogue_item_id: id, in_stock: info.in_stock !== false }]
+        : [],
+    );
   }
   const keys = [
     ...new Set([...catalogue.values()].map((info) => info.product_key).filter((key): key is string => !!key)),
@@ -216,7 +222,7 @@ async function offersFor(
 
   const { data, error } = await db()
     .from("catalogue_items")
-    .select("id, distributor_id, product_key")
+    .select("id, distributor_id, product_key, in_stock")
     .in("distributor_id", distributors)
     .in("product_key", keys);
   if (error) throw new OrderError("server");
@@ -226,7 +232,7 @@ async function offersFor(
       id,
       data
         .filter((row) => row.product_key === info.product_key)
-        .map((row) => ({ distributor_id: row.distributor_id, catalogue_item_id: row.id })),
+        .map((row) => ({ distributor_id: row.distributor_id, catalogue_item_id: row.id, in_stock: row.in_stock })),
     );
   }
   return offers;
@@ -259,6 +265,7 @@ async function lastSuppliers(shopId: string): Promise<Map<string, string>> {
 export type Routing = {
   offersFor: (catalogueItemId: string) => Offer[];
   lastSupplierFor: (catalogueItemId: string) => string | null;
+  labelFor: (catalogueItemId: string) => string | null;
 };
 
 /** What routing needs to know about these catalogue rows, for one shop. */
@@ -273,6 +280,7 @@ export async function routingFor(
   return {
     offersFor: (id) => offers.get(id) ?? [],
     lastSupplierFor: (id) => suppliers.get(catalogue.get(id)?.product_key ?? id) ?? null,
+    labelFor: (id) => catalogue.get(id)?.label ?? null,
   };
 }
 
@@ -350,8 +358,8 @@ const lineRow = (line: SavedLine) => ({
 
 /**
  * "Gupta se mangao": a line sent with another distributor than its catalogue
- * row's takes that distributor's row for the same product, if it stocks it.
- * Otherwise the line keeps its row, and with it its distributor.
+ * row's takes that distributor's row for the same product, if it has it in
+ * stock. Otherwise the line keeps its row, and with it its distributor.
  */
 async function applyMoves(
   rawLines: unknown[],
@@ -371,7 +379,9 @@ async function applyMoves(
   const lines = rawLines.map((value) => {
     if (!wantsMove(value)) return value;
     const raw = value as { catalogue_item_id: string; distributor_id: string };
-    const offer = offers.get(raw.catalogue_item_id)?.find((entry) => entry.distributor_id === raw.distributor_id);
+    const offer = offers
+      .get(raw.catalogue_item_id)
+      ?.find((entry) => entry.distributor_id === raw.distributor_id && entry.in_stock);
     if (!offer) return value;
     moved.push(offer.catalogue_item_id);
     return { ...raw, catalogue_item_id: offer.catalogue_item_id };
@@ -384,7 +394,8 @@ async function applyMoves(
  * A line with neither a distributor nor an open question is routed here: say
  * a count was tapped in while "किससे मंगाएं?" was still to come. So the rules
  * of lib/orders/route.ts hold however a line was changed: it is assigned to a
- * distributor or the shop is asked.
+ * distributor or the shop is asked. A line no distributor can supply any more
+ * is asked about too ("हटा दें?"), so it never drops off the order unseen.
  */
 async function routeWaiting(
   context: OrderContext,
@@ -406,16 +417,17 @@ async function routeWaiting(
       current: null,
     });
     if (route.kind === "assigned") {
-      const catalogueItemId = route.catalogue_item_id ?? itemId;
-      if (catalogueItemId && !catalogue.has(catalogueItemId)) added.push(catalogueItemId);
-      return { ...line, distributor_id: route.distributor_id, catalogue_item_id: catalogueItemId };
+      if (!catalogue.has(route.catalogue_item_id)) added.push(route.catalogue_item_id);
+      return { ...line, distributor_id: route.distributor_id, catalogue_item_id: route.catalogue_item_id };
+    }
+    if (route.kind === "unavailable") {
+      return { ...line, clarification: unavailableQuestion(line.item), resolved_by: null };
     }
     return {
       ...line,
       clarification: distributorQuestion(
         line.item,
         context.distributors.filter((distributor) => route.distributor_ids.includes(distributor.id)),
-        itemId !== null,
       ),
       resolved_by: null,
     };
@@ -465,6 +477,8 @@ export type ResolveResult = {
   resolved: boolean;
   alias_added: boolean;
   order: OrderView;
+  /** Items the answer took off because no distributor can supply them now. */
+  unavailable: string[];
 };
 
 /** Remembers how this shop says a product. Never fails the caller. */
@@ -564,43 +578,55 @@ function aboutThisLine(text: string, line: DraftLine): boolean {
   );
 }
 
-/** One thing may still be missing from a line: ask for it next, the count first, then the distributor. */
+/**
+ * One thing may still be missing from a line: ask for it next, the count
+ * first, then the distributor. False when no distributor can supply the line
+ * now, because no catalogue has it or everyone who does is out of stock:
+ * then nothing is asked, and the caller takes the line off.
+ */
 async function askWhatIsMissing(
   shopId: string,
   context: OrderContext,
   next: DraftLine,
   source: Exclude<ResolvedBy, "auto">,
-): Promise<void> {
+): Promise<boolean> {
+  let choices: Distributor[] = [];
+  if (next.distributor_id === null) {
+    const offered = next.catalogue_item_id
+      ? (await routingFor(shopId, context.distributors, [next.catalogue_item_id]))
+          .offersFor(next.catalogue_item_id)
+          .filter((offer) => offer.in_stock)
+          .map((offer) => offer.distributor_id)
+      : [];
+    choices = context.distributors.filter((distributor) => offered.includes(distributor.id));
+    if (choices.length === 0) return false;
+  }
   if (next.quantity === null) {
     next.clarification = { question_hi: `${next.item} कितने ${next.unit}?`, options: [] };
     next.resolved_by = null;
   } else if (next.distributor_id === null) {
-    const offered = next.catalogue_item_id
-      ? (await routingFor(shopId, context.distributors, [next.catalogue_item_id]))
-          .offersFor(next.catalogue_item_id)
-          .map((offer) => offer.distributor_id)
-      : distributorIds(context);
-    next.clarification = distributorQuestion(
-      next.item,
-      context.distributors.filter((distributor) => offered.includes(distributor.id)),
-      next.catalogue_item_id !== null,
-    );
+    next.clarification = distributorQuestion(next.item, choices);
     next.resolved_by = null;
   } else {
     next.clarification = null;
     next.resolved_by = source;
     next.confidence = 1; // he told us himself
   }
+  return true;
 }
 
-/** Gives a line the product it is now known to be, and routes it, keeping a distributor already chosen. */
+/**
+ * Gives a line the product it is now known to be, and routes it, keeping a
+ * distributor already chosen while that one has it in stock. False when no
+ * distributor can supply it now.
+ */
 async function matchAndRoute(
   shopId: string,
   context: OrderContext,
   next: DraftLine,
   catalogueItemId: string,
   current: string | null,
-): Promise<void> {
+): Promise<boolean> {
   const routing = await routingFor(shopId, context.distributors, [catalogueItemId]);
   const route = routeLine({
     offers: routing.offersFor(catalogueItemId),
@@ -608,14 +634,16 @@ async function matchAndRoute(
     lastSupplier: routing.lastSupplierFor(catalogueItemId),
     current,
   });
-  next.catalogue_item_id = route.kind === "assigned" ? (route.catalogue_item_id ?? catalogueItemId) : catalogueItemId;
+  next.catalogue_item_id = route.kind === "assigned" ? route.catalogue_item_id : catalogueItemId;
   next.distributor_id = route.kind === "assigned" ? route.distributor_id : null;
+  return route.kind !== "unavailable";
 }
 
 /**
  * "एक 70 ग्राम वाला और एक 280 ग्राम वाला" for "Maggi के 2 packet": one line
  * per pack, with the counts he said, or else the line's count shared out
- * evenly. Null unless every pack is found, each a different product.
+ * evenly. Null unless every pack is found, each a different product. A pack
+ * no distributor can supply now comes back apart, to be taken off.
  */
 async function splitByPack(
   shopId: string,
@@ -623,7 +651,7 @@ async function splitByPack(
   line: DraftLine,
   packs: { count: number | null; pack: Pack }[],
   source: Exclude<ResolvedBy, "auto">,
-): Promise<DraftLine[] | null> {
+): Promise<{ parts: DraftLine[]; unavailable: DraftLine[] } | null> {
   const ids = distributorIds(context);
   const rows: string[] = [];
   for (const { pack } of packs) {
@@ -633,19 +661,22 @@ async function splitByPack(
   }
   const share = line.quantity !== null && line.quantity % packs.length === 0 ? line.quantity / packs.length : null;
   const parts: DraftLine[] = [];
+  const unavailable: DraftLine[] = [];
   for (const [index, row] of rows.entries()) {
     const part: DraftLine = { ...line, pack_size: null, quantity: packs[index].count ?? share };
-    await matchAndRoute(shopId, context, part, row, line.distributor_id);
-    await askWhatIsMissing(shopId, context, part, source);
-    parts.push(part);
+    const available =
+      (await matchAndRoute(shopId, context, part, row, line.distributor_id)) &&
+      (await askWhatIsMissing(shopId, context, part, source));
+    (available ? parts : unavailable).push(part);
   }
-  return parts;
+  return { parts, unavailable };
 }
 
 /**
  * Applies an answer to one line's open question.
  * - A distributor question is answered by a distributor's name, or by
  *   "हटा दो", which takes the line off.
+ * - "… अभी available नहीं है। हटा दें?" is answered by "हटा दो" or "हाँ".
  * - A number answers "how many?".
  * - A pack size ("1 kg") picks that pack of the product; two or more packs
  *   ("एक 70 ग्राम वाला और एक 280 ग्राम वाला") make one line per pack.
@@ -653,7 +684,8 @@ async function splitByPack(
  *   own words; it resolves the line only if exactly one product now fits.
  * A resolved match is remembered as this shop's word for the product, so the
  * question is not asked again. Whatever is still missing is asked next:
- * the count first, then the distributor.
+ * the count first, then the distributor. A line no distributor can supply
+ * now is taken off instead, and named in `unavailable` for the shop.
  */
 export async function resolveLine(
   shopId: string,
@@ -675,16 +707,29 @@ export async function resolveLine(
       context.lines,
       await catalogueFor(ids, contextIds(context, context.lines)),
     ),
+    unavailable: [],
   });
-  const replaceWith = async (replacement: DraftLine[], aliasFor: string | null = null): Promise<ResolveResult> => {
+  const replaceWith = async (
+    replacement: DraftLine[],
+    aliasFor: string | null = null,
+    unavailable: string[] = [],
+  ): Promise<ResolveResult> => {
     const lines = [...context.lines.slice(0, lineIndex), ...replacement, ...context.lines.slice(lineIndex + 1)];
     const order = await persist(context, lines);
     const aliasAdded = aliasFor ? await rememberAlias(shopId, aliasFor, spokenPhrase(line)) : false;
-    return { resolved: true, alias_added: aliasAdded, order };
+    return { resolved: true, alias_added: aliasAdded, order, unavailable };
   };
+  // A line taken off as not available is named as the catalogue writes it, when it is in one.
+  const nameOf = async (part: DraftLine): Promise<string> =>
+    (part.catalogue_item_id
+      ? (await catalogueFor(ids, [part.catalogue_item_id])).get(part.catalogue_item_id)?.label
+      : null) ?? itemName(part);
 
   const text = asciiDigits(answer.trim()).slice(0, 200);
   if (text === "") return unresolved();
+  if (line.clarification.kind === "unavailable") {
+    return isRemovePhrase(text) || isConfirmPhrase(text) ? replaceWith([]) : unresolved();
+  }
   const asksDistributor = line.clarification.kind === "distributor";
   const packs = asksDistributor ? [] : packsIn(text);
   // A long spoken reply is a new order line, not an answer, unless it only
@@ -694,7 +739,7 @@ export async function resolveLine(
   }
 
   if (asksDistributor) {
-    // "हटा दो": an item he would rather drop, such as one no catalogue has.
+    // "हटा दो": an item he would rather drop.
     if (isRemovePhrase(text)) return replaceWith([]);
     const target = distributorNamed(text, context.distributors);
     if (!target) return unresolved();
@@ -703,8 +748,8 @@ export async function resolveLine(
       const catalogue = await catalogueFor(ids, [line.catalogue_item_id]);
       const offer = (await offersFor(ids, catalogue))
         .get(line.catalogue_item_id)
-        ?.find((entry) => entry.distributor_id === target.id);
-      if (!offer) return unresolved(); // that distributor does not stock it
+        ?.find((entry) => entry.distributor_id === target.id && entry.in_stock);
+      if (!offer) return unresolved(); // that distributor does not have it in stock
       next.catalogue_item_id = offer.catalogue_item_id;
     }
     await askWhatIsMissing(shopId, context, next, source);
@@ -714,8 +759,9 @@ export async function resolveLine(
   // Two packs or more: one line per pack.
   if (packs.length > 1) {
     if (source === "voice" && !aboutThisLine(text, line)) return unresolved();
-    const parts = await splitByPack(shopId, context, line, packs, source);
-    return parts ? replaceWith(parts) : unresolved();
+    const split = await splitByPack(shopId, context, line, packs, source);
+    if (!split) return unresolved();
+    return replaceWith(split.parts, null, await Promise.all(split.unavailable.map(nameOf)));
   }
 
   const next: DraftLine = { ...line };
@@ -724,7 +770,9 @@ export async function resolveLine(
   const quantity = next.quantity === null ? quantityFromAnswer(text) : null;
   if (quantity !== null) {
     next.quantity = quantity;
-    await askWhatIsMissing(shopId, context, next, source);
+    if (!(await askWhatIsMissing(shopId, context, next, source))) {
+      return replaceWith([], null, [await nameOf(next)]);
+    }
     return replaceWith([next]);
   }
   // Which product, or which pack. A line the model matched but still asked
@@ -742,9 +790,11 @@ export async function resolveLine(
     chosen = pickUnique(candidates)?.catalogue_item_id ?? null;
   }
   if (!chosen) return unresolved();
-  await matchAndRoute(shopId, context, next, chosen, line.distributor_id);
-  await askWhatIsMissing(shopId, context, next, source);
-  return replaceWith([next], chosen);
+  const available =
+    (await matchAndRoute(shopId, context, next, chosen, line.distributor_id)) &&
+    (await askWhatIsMissing(shopId, context, next, source));
+  // His word for the product is worth keeping even while it is out of stock.
+  return available ? replaceWith([next], chosen) : replaceWith([], chosen, [await nameOf(next)]);
 }
 
 /**

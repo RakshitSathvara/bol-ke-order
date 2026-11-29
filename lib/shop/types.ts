@@ -47,6 +47,8 @@ export type CatalogueRow = {
   unit: Unit;
   mrp: number | null;
   case_size: number | null;
+  /** False while the distributor has it marked out of stock. */
+  in_stock: boolean;
   aliases: CatalogueAlias[];
 };
 

@@ -83,6 +83,11 @@ function ItemPanel({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink-3">{item.brand ?? t("खुला माल")}</p>
           <h2 className="text-xl font-bold leading-snug">{labelOf(item)}</h2>
+          {!item.in_stock && (
+            <p className="mt-1">
+              <Pill tone="danger">{t("Out of stock")}</Pill>
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -305,7 +310,14 @@ export function CatalogueScreen() {
                           }`}
                         >
                           <span className="min-w-0">
-                            <span className="block font-medium leading-snug">{labelOf(item)}</span>
+                            <span className="block font-medium leading-snug">
+                              {labelOf(item)}
+                              {!item.in_stock && (
+                                <span className="ml-2 align-middle">
+                                  <Pill tone="danger">{t("Out of stock")}</Pill>
+                                </span>
+                              )}
+                            </span>
                             <span className="block truncate text-sm text-ink-3">
                               {item.brand ?? t("खुला माल")}
                               {distributorName.has(item.distributor_id)

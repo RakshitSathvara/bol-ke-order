@@ -30,8 +30,12 @@ export type OrderLine = {
   replaces_line_index: number | null;
 };
 
-/** "distributor": which distributor should get it. Otherwise a question about the product. */
-export type LineQuestionKind = "distributor";
+/**
+ * "distributor": which distributor should get it. "unavailable": no
+ * distributor can supply it now, so take it off? Otherwise a question about
+ * the product.
+ */
+export type LineQuestionKind = "distributor" | "unavailable";
 
 export type Clarification = {
   line_index: number;
@@ -50,7 +54,11 @@ export type ParsedOrder = {
 /** A parsed line after routing: which distributor it goes to; null while that is being asked. */
 export type RoutedLine = OrderLine & { distributor_id: string | null };
 
-export type RoutedOrder = Omit<ParsedOrder, "lines"> & { lines: RoutedLine[] };
+export type RoutedOrder = Omit<ParsedOrder, "lines"> & {
+  lines: RoutedLine[];
+  /** Items left off: none of the shop's distributors has them in stock, or no catalogue does. */
+  unavailable: string[];
+};
 
 /** The open question on a saved line. */
 export type LineQuestion = {

@@ -2,7 +2,13 @@ import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { catalogueIdForCode } from "@/domain/catalogueId.mjs";
 import { UNITS, type OrderLine, type ParsedOrder } from "@/domain/schema";
-import { buildCandidates, matchUnresolved, oneRowPerProduct, supabaseMatchFn } from "@/lib/match/matcher";
+import {
+  askedButInNoCatalogue,
+  buildCandidates,
+  matchUnresolved,
+  oneRowPerProduct,
+  supabaseMatchFn,
+} from "@/lib/match/matcher";
 import { MAX_PHRASES, packLabel, packOf, packsIn, samePack, splitPhrases } from "@/lib/match/phrases";
 
 describe("splitPhrases", () => {
@@ -253,5 +259,46 @@ describe("matchUnresolved", () => {
       throw new Error("database down");
     });
     expect(result.lines[0].catalogue_item_id).toBeNull();
+  });
+});
+
+describe("askedButInNoCatalogue", () => {
+  const parsedLine = (item: string, catalogue_item_id: string | null = null): OrderLine => ({
+    raw_phrase: `${item} 5 kg`,
+    brand: null,
+    item,
+    variant: null,
+    pack_size: null,
+    quantity: 5,
+    unit: "kg",
+    needs_quantity: false,
+    catalogue_item_id,
+    confidence: 0.4,
+    replaces_line_index: null,
+  });
+  const order = (lines: OrderLine[], asked: number[]): ParsedOrder => ({
+    lines,
+    clarifications: asked.map((line_index) => ({ line_index, question_hi: "फिर से बोलिए", options: [] })),
+    removes_line_indexes: [],
+  });
+  // Scores as the local catalogue gives them: "दाल" alone brings Chana Dal close.
+  const scores: Record<string, number> = { "उड़द दाल": 0.33, "surf excel": 1 };
+  const match = async (phrase: string) =>
+    phrase in scores ? [{ catalogue_item_id: "x", label: "x", score: scores[phrase] }] : [];
+
+  it("finds the asked-about lines whose product no catalogue has anything close to", async () => {
+    const parsed = order(
+      [parsedLine("उड़द दाल"), parsedLine("Surf Excel"), parsedLine("Foo Bar"), parsedLine("Maggi", "maggi-70")],
+      [0, 1, 2, 3],
+    );
+    expect([...(await askedButInNoCatalogue(parsed, match))].sort()).toEqual([0, 2]);
+  });
+
+  it("leaves alone a line with no question, and any line when the lookup fails", async () => {
+    expect((await askedButInNoCatalogue(order([parsedLine("उड़द दाल")], []), match)).size).toBe(0);
+    const failing = async () => {
+      throw new Error("database down");
+    };
+    expect((await askedButInNoCatalogue(order([parsedLine("उड़द दाल")], [0]), failing)).size).toBe(0);
   });
 });

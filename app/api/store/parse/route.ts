@@ -6,7 +6,7 @@ import {
 } from "@/lib/adapters/parseOrder";
 import { storeScope, unauthorized } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
-import { buildCandidates, matchUnresolved, supabaseMatchFn } from "@/lib/match/matcher";
+import { askedButInNoCatalogue, buildCandidates, matchUnresolved, supabaseMatchFn } from "@/lib/match/matcher";
 import { env } from "@/lib/env";
 import { routeParsed } from "@/lib/orders/route";
 import { PLACED_STATUSES, routingFor } from "@/lib/orders/store";
@@ -99,7 +99,7 @@ export async function POST(request: Request) {
   }
   const transcript = asciiDigits((utterance.data.transcript ?? "").trim());
   if (!transcript) {
-    return NextResponse.json({ lines: [], clarifications: [], removes_line_indexes: [] });
+    return NextResponse.json({ lines: [], clarifications: [], removes_line_indexes: [], unavailable: [] });
   }
 
   // Lines already on this order, and recent placed orders: the newest one of
@@ -190,8 +190,11 @@ export async function POST(request: Request) {
   });
   // Lines the model understood but could not tie to a catalogue item get a second look.
   const matchedLines = await matchUnresolved(checked, matchFn);
+  // And a question about a product no catalogue has anything like cannot be answered.
+  const inNoCatalogue = await askedButInNoCatalogue(matchedLines, matchFn);
 
   // Which distributor each line goes to, decided in code (lib/orders/route.ts).
+  // A line none of them can supply now is left off and named in `unavailable`.
   let result;
   try {
     const routing = await routingFor(
@@ -205,6 +208,8 @@ export async function POST(request: Request) {
       distributors: scope.distributors,
       offersFor: routing.offersFor,
       lastSupplierFor: routing.lastSupplierFor,
+      labelFor: routing.labelFor,
+      inNoCatalogue,
       currentDistributors: currentRows.map((row) => row.distributor_id),
     });
   } catch {

@@ -98,6 +98,39 @@ export async function buildCandidates(
 }
 
 /**
+ * Below this, the closest catalogue row shares no more than a word with the
+ * name: "उड़द दाल" comes closest to Chana Dal and Toor Dal at 0.33, through
+ * "दाल". A product that is in a catalogue scores 0.75 or more by its name.
+ */
+export const KNOWN_PRODUCT_SCORE = 0.5;
+
+/**
+ * The lines the model left without a catalogue item and asked about, whose
+ * product no catalogue has anything close to. Asked "उड़द दाल catalogue में
+ * नहीं मिली, फिर से बोलिए", the shopkeeper has no answer that would help, so
+ * routing treats them as not available. A lookup that fails counts as found,
+ * so a line is never dropped for a database hiccup.
+ */
+export async function askedButInNoCatalogue(parsed: ParsedOrder, match: MatchFn): Promise<Set<number>> {
+  const asked = new Set(parsed.clarifications.map((clarification) => clarification.line_index));
+  const unknown = new Set<number>();
+  await Promise.all(
+    parsed.lines.map(async (line, index) => {
+      if (line.catalogue_item_id !== null || !asked.has(index)) return;
+      const name = line.item.trim().toLowerCase();
+      if (name === "") return;
+      try {
+        const candidates = await match(name);
+        if (!candidates.some((candidate) => candidate.score >= KNOWN_PRODUCT_SCORE)) unknown.add(index);
+      } catch {
+        // Not known either way: the question stays.
+      }
+    }),
+  );
+  return unknown;
+}
+
+/**
  * A second look for lines the model understood but left without a catalogue
  * item. That happens when the words he just said did not name the product,
  * for example "250 g वाला" in answer to "which pack?": the model fills in the

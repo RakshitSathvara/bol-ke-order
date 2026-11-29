@@ -142,6 +142,7 @@ describe("applyParsed", () => {
         { line_index: 1, question_hi: "Kurkure किससे मंगाएं?", options: ["Sharma Traders", "Gupta Agency"], kind: "distributor" },
       ],
       removes_line_indexes: [],
+      unavailable: [],
     });
     expect(result.map((line) => line.distributor_id)).toEqual(["gupta", null]);
     expect(result[1].clarification).toEqual({

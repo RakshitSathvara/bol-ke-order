@@ -77,9 +77,14 @@ describe("checkItem", () => {
   it("lets an edit change just one thing", () => {
     expect(checkItem({ mrp: 30 }, false)).toEqual({ ok: true, value: { mrp: 30 } });
     expect(checkItem({ case_size: null }, false)).toEqual({ ok: true, value: { case_size: null } });
+    // Marking an item out of stock, and back.
+    expect(checkItem({ in_stock: false }, false)).toEqual({ ok: true, value: { in_stock: false } });
+    expect(checkItem({ in_stock: true }, false)).toEqual({ ok: true, value: { in_stock: true } });
   });
 
   it.each([
+    [{ in_stock: "no" }, "in_stock"],
+    [{ in_stock: null }, "in_stock"],
     [{ mrp: 0 }, "mrp"],
     [{ mrp: -5 }, "mrp"],
     [{ mrp: "28" }, "mrp"],

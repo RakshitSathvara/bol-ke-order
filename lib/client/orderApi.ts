@@ -23,7 +23,13 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-export type ResolveResponse = { resolved: boolean; alias_added: boolean; order: OrderView };
+export type ResolveResponse = {
+  resolved: boolean;
+  alias_added: boolean;
+  order: OrderView;
+  /** Items the answer took off because no distributor can supply them now. */
+  unavailable?: string[];
+};
 
 export const fetchOrder = (orderId: string, fetchImpl: typeof fetch = fetch) =>
   call<{ order: OrderView }>(`/api/store/orders/${orderId}`, undefined, fetchImpl);

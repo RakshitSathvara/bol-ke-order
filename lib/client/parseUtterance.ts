@@ -1,9 +1,9 @@
-import type { ParsedOrder } from "@/domain/schema";
+import type { RoutedOrder } from "@/domain/schema";
 
 /** Asks /api/store/parse to turn a saved utterance into order lines. */
 
 export type ParseResult =
-  | { ok: true; data: ParsedOrder }
+  | { ok: true; data: RoutedOrder }
   | { ok: false; reason: "unauthorized" | "not_configured" | "failed" };
 
 export async function parseUtterance(
@@ -18,7 +18,7 @@ export async function parseUtterance(
       body: JSON.stringify({ order_id: orderId, utterance_id: utteranceId }),
     });
     if (response.ok) {
-      return { ok: true, data: (await response.json()) as ParsedOrder };
+      return { ok: true, data: (await response.json()) as RoutedOrder };
     }
     if (response.status === 401) return { ok: false, reason: "unauthorized" };
     const body = (await response.json().catch(() => ({}))) as { error?: string };

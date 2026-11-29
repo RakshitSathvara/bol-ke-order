@@ -62,6 +62,8 @@ export const COUNTED = {
   open: { one: "{n} question open", many: "{n} questions open" },
   left: { one: "{n} item is still on the order", many: "{n} items are still on the order" },
   readOut: { one: "Read out the whole order · {n} item", many: "Read out the whole order · {n} items" },
+  // Items left off because no distributor can supply them now; {name} lists them.
+  notAvailable: { one: "{name} is not available", many: "{name} are not available" },
 } as const;
 
 export const counted = (n: number, key: keyof typeof COUNTED): string =>

@@ -17,7 +17,7 @@ import {
   type MoveCommand,
 } from "@/domain/speech";
 import { send, useResource } from "@/lib/client/api";
-import { rupees } from "@/lib/client/format";
+import { rupees, spellGrams } from "@/lib/client/format";
 import {
   askQuestion,
   fetchSummary,
@@ -35,13 +35,14 @@ import { useT } from "@/lib/i18n";
 import { toLatin } from "@/lib/i18n/latin";
 import { applyParsed } from "@/lib/orders/compute";
 import { questionKind } from "@/lib/orders/price";
+import { unavailableSpeech } from "@/lib/orders/route";
 import { linesSpeech, removalSpeech, sentSpeech, spokenName } from "@/lib/orders/summary";
 import type { ShopInfo } from "@/lib/shop/types";
 import { LineRow, QuestionCard, lineName, type DistributorTag } from "./desk/LineRow";
 import { HomeStage, ReviewStage, SentStage, ServiceWarning, type SentOrder } from "./desk/stages";
 import { NOTICE, RECORDER_NOTICE, STATUS, counted } from "./desk/text";
 
-type Banner = { tone: "info" | "done"; text: string };
+type Banner = { tone: "info" | "done" | "warn"; text: string };
 type Stage = "home" | "listening" | "review" | "sent";
 /** What the last utterance did, shown under the transcript. */
 type Action = { id: number; ok: boolean; text: string };
@@ -151,8 +152,11 @@ export function OrderDesk() {
     return () => window.removeEventListener(STATUS_SPEECH, onStatus);
   }, [say]);
 
-  /** Shows the saved order. Returns true if it asked a new question aloud. */
-  function show(next: OrderView): boolean {
+  /**
+   * Shows the saved order, and asks its first open question aloud, once,
+   * after `lead` when there is one. Returns true if it asked a new question.
+   */
+  function show(next: OrderView, lead: string[] = []): boolean {
     orderRef.current = next;
     setOrder(next);
 
@@ -161,7 +165,7 @@ export function OrderDesk() {
     if (!question) spokenRef.current = null;
     else if (question.question_hi !== spokenRef.current) {
       spokenRef.current = question.question_hi;
-      say(question.question_hi);
+      say(lead.length > 0 ? [...lead, question.question_hi] : question.question_hi);
       return true;
     }
     return false;
@@ -174,6 +178,20 @@ export function OrderDesk() {
       return null;
     }
     return result;
+  }
+
+  /**
+   * Items left off because no distributor can supply them now: shown in the
+   * screen's language, and returned to be said before anything else.
+   */
+  function leftOff(names: string[]): string[] {
+    if (names.length === 0) return [];
+    const text = t(counted(names.length, "notAvailable"), {
+      name: names.map((name) => spellGrams(toLatin(name))).join(", "),
+    });
+    setNotice(text);
+    setBanner({ tone: "warn", text });
+    return [unavailableSpeech(names)];
   }
 
   function enqueue(task: () => Promise<void>) {
@@ -419,9 +437,13 @@ export function OrderDesk() {
       if (!answer?.resolved) historyRef.current.pop();
       if (answer?.resolved) {
         setSent(null);
-        const askedAloud = show(answer.order);
+        // A product no distributor has now is taken off, and that is said before anything else.
+        const lead = leftOff(answer.unavailable ?? []);
+        const askedAloud = show(answer.order, lead);
         const asked = current.lines[openIndex];
-        if (answer.order.lines.length < current.lines.length) {
+        if (lead.length > 0) {
+          if (!askedAloud) say(lead);
+        } else if (answer.order.lines.length < current.lines.length) {
           // "हटा दो": the line he was asked about is off the order.
           log(true, t("Removed: {name}", { name: lineName(asked) }));
           if (!askedAloud) say(removalSpeech([spokenName(asked)]));
@@ -436,13 +458,18 @@ export function OrderDesk() {
       setNotice(parsed.reason === "not_configured" ? NOTICE.parsingOff : NOTICE.notUnderstood);
       return;
     }
+    // Items none of the shop's distributors can supply now, left off by the server.
+    const unavailable = parsed.data.unavailable ?? [];
     // "Maggi हटा दो": the lines he asked to take off, as they are on the order now.
     const removed = (parsed.data.removes_line_indexes ?? [])
       .map((index) => current.lines[index])
       .filter((line): line is SavedLine => line !== undefined);
     if (parsed.data.lines.length === 0 && removed.length === 0) {
       const open = openIndex !== -1 ? current.lines[openIndex].clarification : null;
-      if (open) {
+      if (unavailable.length > 0) {
+        // Nothing he said can be ordered now: say so, then any open question again.
+        say([...leftOff(unavailable), ...(open ? [open.question_hi] : [])]);
+      } else if (open) {
         // He was answering, but the answer did not fit: ask again, so he hears what is wanted.
         setNotice(NOTICE.answerNotEnough);
         say(open.question_hi);
@@ -458,7 +485,11 @@ export function OrderDesk() {
       return;
     }
     setSent(null);
-    const askedAloud = show(saved.order);
+    // Items left off as not available are said first, and a new question after them.
+    const lead = leftOff(unavailable);
+    const askedAloud = show(saved.order, lead);
+    // With no new question, what changed is said after them, so it works hands-free.
+    const told = [...lead];
     // New lines take him back from the review to the list; a tick for each.
     const added = parsed.data.lines.filter((line) => line.replaces_line_index === null).length;
     if (added > 0) {
@@ -473,27 +504,25 @@ export function OrderDesk() {
           ? t("Removed: {name}", { name: lineName(removed[0]) })
           : t("{n} items removed", { n: removed.length }),
       );
-      // Said aloud as well, so it works hands-free. A new question goes first.
-      if (!askedAloud) say(removalSpeech(removed.map(spokenName)));
+      told.push(removalSpeech(removed.map(spokenName)));
     }
-    if (parsed.data.lines.length === 0) return;
-
-    const asked = parsed.data.clarifications.length;
-    const only = parsed.data.lines.length === 1 ? parsed.data.lines[0] : null;
-    log(
-      true,
-      asked > 0
-        ? t(counted(asked, "asked"), { n: asked })
-        : only && only.replaces_line_index !== null
-          ? // He corrected or re-said a line that was already there.
-            t("Corrected: {name}", { name: toLatin(spokenName({ ...only, label: null })) })
-          : t(counted(added, "added"), { n: added }),
-    );
-    // A corrected line is said back, so the change is heard hands-free.
-    if (only && only.replaces_line_index !== null && !askedAloud) {
-      const changed = saved.order.lines[only.replaces_line_index];
-      if (changed) say(linesSpeech([changed]));
+    if (parsed.data.lines.length > 0) {
+      const asked = parsed.data.clarifications.length;
+      const only = parsed.data.lines.length === 1 ? parsed.data.lines[0] : null;
+      log(
+        true,
+        asked > 0
+          ? t(counted(asked, "asked"), { n: asked })
+          : only && only.replaces_line_index !== null
+            ? // He corrected or re-said a line that was already there.
+              t("Corrected: {name}", { name: toLatin(spokenName({ ...only, label: null })) })
+            : t(counted(added, "added"), { n: added }),
+      );
+      // A corrected line is said back, so the change is heard.
+      const changed = only && only.replaces_line_index !== null ? saved.order.lines[only.replaces_line_index] : null;
+      if (changed) told.push(...linesSpeech([changed]));
     }
+    if (!askedAloud && told.length > 0) say(told);
   }
 
   /** "Maggi Gupta से मंगाओ": the line goes on that distributor's order, if it stocks it. */
@@ -587,9 +616,11 @@ export function OrderDesk() {
       const answer = unwrap(await resolveByTap(current.id, lineIndex, optionIndex), NOTICE.answerNotSaved);
       if (!answer?.resolved) historyRef.current.pop();
       if (!answer) return;
-      const askedAloud = show(answer.order);
+      const lead = leftOff(answer.unavailable ?? []);
+      const askedAloud = show(answer.order, lead);
       if (!answer.resolved) setNotice(NOTICE.answerNotEnough);
-      else if (answer.order.lines.length < current.lines.length && !askedAloud) {
+      else if (!askedAloud && lead.length > 0) say(lead);
+      else if (!askedAloud && answer.order.lines.length < current.lines.length) {
         say(removalSpeech([spokenName(current.lines[lineIndex])]));
       }
     });
@@ -732,7 +763,12 @@ export function OrderDesk() {
             />
           )}
           {banner && (
-            <p role="status" className="rounded-2xl bg-info-soft px-4 py-3 text-[17px] font-semibold text-info">
+            <p
+              role="status"
+              className={`rounded-2xl px-4 py-3 text-[17px] font-semibold ${
+                banner.tone === "warn" ? "bg-warn-soft text-warn" : "bg-info-soft text-info"
+              }`}
+            >
               {toLatin(banner.text)}
             </p>
           )}
@@ -811,7 +847,8 @@ export function OrderDesk() {
                         <span />
                       </span>
                     )}
-                    <span className="truncate">{t(status.text)}</span>
+                    {/* A notice may run to two lines, so a long item name is not cut off. */}
+                    <span className={notice ? "line-clamp-2" : "truncate"}>{t(status.text)}</span>
                   </p>
                   <p className="truncate text-[15px] text-ink-2">
                     {heard ? `“${toLatin(heard)}”` : t("What you say appears here")}

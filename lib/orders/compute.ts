@@ -34,6 +34,8 @@ export type CatalogueInfo = {
   distributor_id?: string;
   /** Shared by every distributor's row for the same product; null for a product of its own. */
   product_key?: string | null;
+  /** False while its distributor has it marked out of stock. */
+  in_stock?: boolean;
 };
 
 const text = (value: unknown): string | null => {
@@ -50,8 +52,8 @@ function question(value: unknown): LineQuestion | null {
   const options = Array.isArray(raw.options)
     ? raw.options.map(text).filter((option): option is string => option !== null).slice(0, 3)
     : [];
-  return raw.kind === "distributor"
-    ? { question_hi: questionHi, options, kind: "distributor" }
+  return raw.kind === "distributor" || raw.kind === "unavailable"
+    ? { question_hi: questionHi, options, kind: raw.kind }
     : { question_hi: questionHi, options };
 }
 
@@ -110,13 +112,13 @@ export function sanitizeLines(
     }
     // While "किससे मंगाएं?" is open, or still to come, the line has no
     // distributor yet, even if its catalogue row (the first distributor's)
-    // says otherwise.
+    // says otherwise. Nor does a line no distributor can supply now.
     const given =
       typeof raw.distributor_id === "string" && distributors?.allowed.has(raw.distributor_id)
         ? raw.distributor_id
         : null;
     const distributorId =
-      clarification?.kind === "distributor" || raw.distributor_id === null
+      clarification?.kind !== undefined || raw.distributor_id === null
         ? null
         : ((catalogueId ? distributors?.of(catalogueId) : undefined) ?? given);
 

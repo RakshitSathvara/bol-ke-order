@@ -419,6 +419,11 @@ export const HINGLISH: Record<string, string> = {
   "{name} declined your order": "{name} ne aapka order mana kar diya",
   "Open Orders": "Orders kholiye",
   "बंद कीजिये": "Band kijiye",
+
+  // An item no distributor can supply now
+  "{name} is not available": "{name} available nahin hai",
+  "{name} are not available": "{name} available nahin hain",
+  "Out of stock": "Stock mein nahin",
 };
 
 /**
@@ -566,4 +571,9 @@ export const GU: Record<string, string> = {
   "{name} declined your order": "{name} એ તમારો order ના પાડ્યો",
   "Open Orders": "Orders ખોલો",
   "बंद कीजिये": "બંધ કરો",
+
+  // An item no distributor can supply now
+  "{name} is not available": "{name} ઉપલબ્ધ નથી",
+  "{name} are not available": "{name} ઉપલબ્ધ નથી",
+  "Out of stock": "Stock માં નથી",
 };

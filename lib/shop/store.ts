@@ -131,7 +131,7 @@ export async function listOrders(scope: StoreScope, limit = 100): Promise<OrderS
 }
 
 const ITEM_COLUMNS =
-  "id, distributor_id, distributor_item_code, brand, name, variant, pack_size, unit, mrp, case_size, catalogue_aliases(id, alias, shop_id)";
+  "id, distributor_id, distributor_item_code, brand, name, variant, pack_size, unit, mrp, case_size, in_stock, catalogue_aliases(id, alias, shop_id)";
 
 type ItemRow = {
   id: string;
@@ -144,6 +144,7 @@ type ItemRow = {
   unit: string;
   mrp: number | string | null;
   case_size: number | null;
+  in_stock: boolean;
   catalogue_aliases: { id: string; alias: string; shop_id: string | null }[];
 };
 
@@ -164,6 +165,7 @@ export function toCatalogueRow(row: ItemRow, shopId: string | null): CatalogueRo
     unit: row.unit as Unit,
     mrp: row.mrp === null ? null : Number(row.mrp),
     case_size: row.case_size,
+    in_stock: row.in_stock,
     aliases,
   };
 }
