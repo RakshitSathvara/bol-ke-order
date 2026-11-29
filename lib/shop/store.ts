@@ -85,6 +85,7 @@ type OrderRow = {
   sent_at: string | null;
   updated_at: string;
   estimated_total: number | string | null;
+  distributor_note: string | null;
   order_lines: { needs_clarification: boolean; distributor_id: string | null }[];
   distributors: { name: string } | null;
 };
@@ -109,6 +110,7 @@ const toSummary = (row: OrderRow): OrderSummary => ({
   // The draft spans distributors, so it has none of its own.
   distributor_name: row.status === "draft" ? null : (row.distributors?.name ?? null),
   lines_per_distributor: linesPerDistributor(row.order_lines),
+  distributor_note: row.distributor_note,
 });
 
 /** The shop's orders, newest first. Cancelled orders and empty drafts are left out. */
@@ -116,7 +118,7 @@ export async function listOrders(scope: StoreScope, limit = 100): Promise<OrderS
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, status, created_at, sent_at, updated_at, estimated_total, order_lines(needs_clarification, distributor_id), distributors(name)",
+      "id, status, created_at, sent_at, updated_at, estimated_total, distributor_note, order_lines(needs_clarification, distributor_id), distributors(name)",
     )
     .eq("shop_id", scope.shopId)
     .neq("status", "cancelled")

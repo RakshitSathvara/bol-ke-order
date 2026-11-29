@@ -18,6 +18,7 @@ import {
 } from "@/components/ui";
 import type { OrderStatus, OrderView } from "@/domain/schema";
 import { send, useResource } from "@/lib/client/api";
+import { useOnOrdersChanged } from "@/lib/client/statusWatch";
 import { dateTime, rupees } from "@/lib/client/format";
 import type { OrderSummary } from "@/lib/shop/types";
 import { useT, type Translate } from "@/lib/i18n";
@@ -72,6 +73,7 @@ function OrderDetail({
   const t = useT();
   const router = useRouter();
   const detail = useResource<{ order: OrderView }>(`/api/store/orders/${id}`);
+  useOnOrdersChanged(detail.reload);
   const [asking, setAsking] = useState<"repeat" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -274,6 +276,7 @@ function OrderDetail({
 export function OrdersScreen() {
   const t = useT();
   const list = useResource<{ orders: OrderSummary[] }>("/api/store/orders");
+  useOnOrdersChanged(list.reload);
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string | null>(null);
 

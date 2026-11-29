@@ -52,6 +52,8 @@ A picker in the top bar chooses whose site it is: Sharma Traders or Gupta Agency
 
 `draft` → **sent** (the store says "भेज दो"; each distributor's lines become one order in that distributor's inbox) → **accepted** → **dispatched** → **delivered**. The distributor can **decline** a sent order instead, and the store can take back (**cancel**) a sent order until the distributor acts on it. Each step is a conditional update, so two clicks can never apply the same step twice.
 
+The store hears of each step the distributor takes. While a store screen is open it re-checks every 15 seconds, and at once when the app comes back into view. An accept, dispatch, delivery or decline shows as a banner at the top, with the distributor's message when they accept or decline. It is said aloud unless the mic is listening, and the Orders and Dashboard screens refresh. The device keeps the statuses already told, so a step taken while the app was closed is told when it opens, and a step told in one tab is not told again in another.
+
 The open order is the whole spoken list, and each line carries its distributor. Sending places each distributor's part in that distributor's inbox on their site, in one transaction; whatever is not sent ("सिर्फ Sharma को भेज दो") stays on the open order. The WhatsApp message with a PDF is not built.
 
 ### No sign-in
@@ -162,7 +164,7 @@ The shape above is the one to keep. The parts below were built to demo standard 
 Two product decisions also shape the design:
 
 - **A shop orders from several distributors.** Decided on 29 Nov from the hackathon's Activities: the shop speaks one list and the app splits it by distributor. `shop_distributors` lists who a shop buys from, and each distributor's row of a shared product carries the same `product_key`. `shops.distributor_id` is left from the one-distributor design: still written, no longer read. Stop writing it and drop it in a later migration.
-- **The distributor must have the page open.** New orders show up only because the inbox re-checks every 15 seconds. A live product has to push them out, by WhatsApp or a notification; `lib/adapters/sendPO.ts` is still a stub.
+- **Both sides must have the app open.** New orders show up only because the inbox re-checks every 15 seconds, and the shop hears of a distributor's reply only while a store screen is open, or when it next opens. A live product has to push both out, by WhatsApp or a notification; `lib/adapters/sendPO.ts` is still a stub.
 
 ## Run with Docker
 
@@ -339,7 +341,7 @@ components/       site frame (PortalShell), waveform, icons, UI building blocks
 domain/           everything kirana-specific (order schema, parse prompt, speech, catalogue)
 lib/auth/         the per-route guard (which shop and distributor) and the origin check
 lib/adapters/     one file per vendor: transcribe, parseOrder, speak, sendPO
-lib/client/       mic capture, speech playback, waveform maths, API helpers (browser only)
+lib/client/       mic capture, speech playback, waveform maths, the order-status watch, API helpers (browser only)
 lib/match/        phrase splitting and the catalogue matcher
 lib/stt/          upload checks and the hints for speech-to-text
 docker/           the demo database, the API gateway and the server start script for Docker

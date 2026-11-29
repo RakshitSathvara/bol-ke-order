@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COUNTED, EXAMPLES, NOTICE, STATUS } from "@/app/store/(app)/desk/text";
+import { STATUS_ALERT_TEXT } from "@/components/StatusAlerts";
 import { STORE_NAV } from "@/components/StoreShell";
 import { DELTA } from "@/components/ui";
 import { STATUS_LABEL } from "@/lib/client/format";
@@ -113,6 +114,7 @@ describe("dictionary", () => {
       "app/store/(app)/desk/stages.tsx",
       "components/StoreShell.tsx",
       "components/PortalShell.tsx",
+      "components/StatusAlerts.tsx",
     ];
     const texts = new Set<string>([
       ...EXAMPLES.map((example) => example.does),
@@ -121,6 +123,7 @@ describe("dictionary", () => {
       ...Object.values(COUNTED).flatMap((forms) => [forms.one, forms.many]),
       ...STORE_NAV.map((item) => item.label),
       ...Object.values(DELTA).map((delta) => delta.label),
+      ...Object.values(STATUS_ALERT_TEXT),
       // The link to the other site, in PortalShell.
       "Distributor dashboard",
       "Distributor",

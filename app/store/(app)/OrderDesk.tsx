@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon, MicIcon, SpeakerIcon, StopIcon } from "@/components/icons";
 import { Button, Card, Skeleton } from "@/components/ui";
 import { Waveform, type Playback } from "@/components/Waveform";
@@ -28,6 +28,7 @@ import {
 import { parseUtterance } from "@/lib/client/parseUtterance";
 import { sendUtterance } from "@/lib/client/sendUtterance";
 import { SpeechPlayer } from "@/lib/client/speech";
+import { STATUS_SPEECH } from "@/lib/client/statusWatch";
 import { playTicks, prepareTicks } from "@/lib/client/tick";
 import { UtteranceRecorder, type RecorderError } from "@/lib/client/utteranceRecorder";
 import { useT } from "@/lib/i18n";
@@ -123,7 +124,7 @@ export function OrderDesk() {
    * A list is spoken one part after another. A single reply is split into its
    * sentences, so the voice starts with the first while the rest are made.
    */
-  function say(text: string | string[]) {
+  const say = useCallback((text: string | string[]) => {
     speechRef.current ??= new SpeechPlayer({
       onStart: (playing) => {
         recorderRef.current?.mute();
@@ -137,7 +138,18 @@ export function OrderDesk() {
       },
     });
     void speechRef.current.say(Array.isArray(text) ? text : sentencesOf(text));
-  }
+  }, []);
+
+  // A distributor's reply, from the store frame's watch. Said here because this
+  // page pauses the mic while it speaks; while he is speaking, the banner alone tells him.
+  useEffect(() => {
+    const onStatus = (event: Event) => {
+      event.preventDefault();
+      if (!recorderRef.current) say((event as CustomEvent<string[]>).detail);
+    };
+    window.addEventListener(STATUS_SPEECH, onStatus);
+    return () => window.removeEventListener(STATUS_SPEECH, onStatus);
+  }, [say]);
 
   /** Shows the saved order. Returns true if it asked a new question aloud. */
   function show(next: OrderView): boolean {

@@ -23,6 +23,7 @@ import {
   Stat,
 } from "@/components/ui";
 import { send, useResource } from "@/lib/client/api";
+import { useOnOrdersChanged } from "@/lib/client/statusWatch";
 import { relativeDay, rupees, seconds, todayLine } from "@/lib/client/format";
 import type { Overview } from "@/lib/shop/types";
 import { useT } from "@/lib/i18n";
@@ -34,6 +35,7 @@ export function DashboardScreen() {
   const t = useT();
   const router = useRouter();
   const overview = useResource<Overview>("/api/store/overview");
+  useOnOrdersChanged(overview.reload);
   const [repeating, setRepeating] = useState(false);
   const data = overview.data;
 

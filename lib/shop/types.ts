@@ -27,6 +27,8 @@ export type OrderSummary = {
   distributor_name: string | null;
   /** Lines per distributor id: on the draft, what repeating that distributor's order replaces. */
   lines_per_distributor: Record<string, number>;
+  /** What the distributor wrote when accepting or declining. */
+  distributor_note: string | null;
 };
 
 /** `own`: a word this shop added or taught; otherwise it came with the catalogue. */

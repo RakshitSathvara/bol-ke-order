@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useResource } from "@/lib/client/api";
+import { SpeechPlayer } from "@/lib/client/speech";
+import { STATUS_SPEECH, useOrderStatusWatch } from "@/lib/client/statusWatch";
+import { statusSpeech, type StatusChange } from "@/lib/orders/statusAlerts";
 import type { ShopInfo } from "@/lib/shop/types";
 import { useT } from "@/lib/i18n";
 import { BoxIcon, HomeIcon, MenuIcon, MicIcon, PulseIcon, ReceiptIcon, StoreIcon, XIcon } from "./icons";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { Logo, SiteSwitch, type NavItem } from "./PortalShell";
+import { StatusAlerts, type Alert } from "./StatusAlerts";
+
+/** How long a distributor's reply stays at the top of the screen. */
+const ALERT_MS = 20_000;
 
 /**
  * The store site's frame (Plan 03, decisions 3 and 4). The order page is the
@@ -102,6 +109,27 @@ function StoreMenu({ shop }: { shop: ShopInfo | null }) {
 
 export function StoreShell({ children }: { children: ReactNode }) {
   const shop = useResource<ShopInfo>("/api/store/shop");
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const keyRef = useRef(1);
+  const speakerRef = useRef<SpeechPlayer | null>(null);
+
+  // A distributor accepted, dispatched, delivered or declined an order: show it and say it.
+  const onChanges = useCallback((changes: StatusChange[]) => {
+    const added = changes.map((change) => ({ ...change, key: keyRef.current++ }));
+    setAlerts((current) => [...added, ...current].slice(0, 3));
+    for (const alert of added) {
+      setTimeout(() => setAlerts((current) => current.filter((one) => one.key !== alert.key)), ALERT_MS);
+    }
+    // The order page says it itself, since it pauses the mic while speaking; elsewhere the frame does.
+    const sentences = changes.map(statusSpeech);
+    const unclaimed = window.dispatchEvent(new CustomEvent(STATUS_SPEECH, { detail: sentences, cancelable: true }));
+    if (unclaimed) {
+      speakerRef.current ??= new SpeechPlayer();
+      void speakerRef.current.say(sentences);
+    }
+  }, []);
+  useOrderStatusWatch(onChanges);
+
   return (
     <div className="portal-store min-h-dvh">
       <header className="no-print sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
@@ -123,6 +151,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <StatusAlerts alerts={alerts} onClose={(key) => setAlerts((current) => current.filter((one) => one.key !== key))} />
       <main className="px-4 pb-16 pt-5 lg:px-10 lg:pt-8">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>

@@ -411,6 +411,14 @@ export const HINGLISH: Record<string, string> = {
   "That answer was not enough. Say it again.": "Is jawab se baat nahin bani. Phir boliye.",
   "The order did not open. Check the network and reload the page.":
     "Order nahin khula. Network dekhiye aur page dobara kholiye.",
+
+  // A distributor's reply, at the top of the screen
+  "{name} accepted your order": "{name} ne aapka order manzoor kiya",
+  "{name} dispatched your order": "{name} ne aapka maal bhej diya",
+  "{name} delivered your order": "{name} ka order pahunch gaya",
+  "{name} declined your order": "{name} ne aapka order mana kar diya",
+  "Open Orders": "Orders kholiye",
+  "बंद कीजिये": "Band kijiye",
 };
 
 /**
@@ -550,4 +558,12 @@ export const GU: Record<string, string> = {
   "Didn't understand. Say the item and how much.": "સમજાયું નહીં. Item અને કેટલું જોઈએ તે બોલો.",
   "That answer was not enough. Say it again.": "આ જવાબથી વાત ન બની. ફરી બોલો.",
   "The order did not open. Check the network and reload the page.": "Order ખૂલ્યો નહીં. Network તપાસો અને page ફરી ખોલો.",
+
+  // A distributor's reply, at the top of the screen
+  "{name} accepted your order": "{name} એ તમારો order મંજૂર કર્યો",
+  "{name} dispatched your order": "{name} એ તમારો માલ મોકલી દીધો",
+  "{name} delivered your order": "{name} નો order પહોંચી ગયો",
+  "{name} declined your order": "{name} એ તમારો order ના પાડ્યો",
+  "Open Orders": "Orders ખોલો",
+  "बंद कीजिये": "બંધ કરો",
 };
