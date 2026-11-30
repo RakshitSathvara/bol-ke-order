@@ -293,6 +293,15 @@ export const HINGLISH: Record<string, string> = {
   "Shop dashboard": "Dukaan dashboard",
   "Distributors: {names}": "Distributors: {names}",
 
+  // The front page
+  "Speak your order once. Each distributor gets its own list.":
+    "Ek baar order boliye. Har distributor ko apni list milti hai.",
+  "You hear when each one is accepted, dispatched and delivered.":
+    "Har order manzoor hone, maal bhejne aur pahunchne par app aapko bolkar batata hai.",
+  "No sign-in: try both sides.": "Sign-in nahin chahiye: dono taraf aazmaiye.",
+  "A shopkeeper speaks his order into a phone, and it goes out as two lists, one for each distributor.":
+    "Dukaandaar phone mein order bolta hai, aur woh do list ban kar jaata hai, har distributor ke liye ek.",
+
   // The order page: home
   "Start speaking": "Bolna shuru karein",
   "Say your order the way you always do. Each line goes to the right distributor.":
@@ -457,6 +466,15 @@ export const GU: Record<string, string> = {
   Shop: "દુકાન",
   "Shop dashboard": "દુકાન ડેશબોર્ડ",
   "Distributors: {names}": "Distributors: {names}",
+
+  // The front page
+  "Speak your order once. Each distributor gets its own list.":
+    "એક વાર order બોલો. દરેક distributor ને પોતાની list મળે છે.",
+  "You hear when each one is accepted, dispatched and delivered.":
+    "દરેક order મંજૂર થાય, માલ મોકલાય અને પહોંચે, ત્યારે app તમને બોલીને કહે છે.",
+  "No sign-in: try both sides.": "Sign-in ની જરૂર નથી: બંને બાજુ અજમાવો.",
+  "A shopkeeper speaks his order into a phone, and it goes out as two lists, one for each distributor.":
+    "દુકાનદાર phone માં order બોલે છે, અને તે બે list બનીને જાય છે, દરેક distributor માટે એક.",
 
   // The order page: home
   "Start speaking": "બોલવાનું શરૂ કરો",

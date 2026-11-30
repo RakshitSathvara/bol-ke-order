@@ -6,12 +6,12 @@ To run it on your own machine with one command and no keys, see [Run with Docker
 
 ## What works today
 
-Two sites in one app, each with its own pages and its own look. There is no sign-in: the address opens the shop's order page, and the button in the top-right corner of each site opens the other.
+Two sites in one app, each with its own pages and its own look. There is no sign-in: the address opens a front page with a button into each site, and the button in the top-right corner of each site opens the other.
 
 | | Store site `/store` | Distributor site `/distributor` |
 |---|---|---|
 | Who | The kirana owner | The wholesale distributor |
-| Opens at | `/` and `/store` | `/distributor`, or the top-right button on the store site |
+| Opens at | `/store`, or its button on the front page `/` | `/distributor`, its button on the front page, or the top-right button on the store site |
 | Language | Hinglish in Latin script first; English and Gujarati from the switch | The same switch; screens in English until translated |
 | Accent | Green | Blue |
 
@@ -305,7 +305,7 @@ The eval uses the real matcher when `.env.local` has the Supabase values, over b
 
 Colours, shadows and the font are tokens in `app/globals.css`; light and dark are decided there once, so components carry no dark-mode classes of their own. The colours come from the logo and app icon: cream paper and navy ink, the icon's orange on the store site and a teal on the distributor's, and the icon's navy for dark mode. Buttons with words on them use a deeper orange than the icon's, so white text on them stays readable; the icon's own orange fills the mic button, which carries only an icon.
 
-The logo is `public/brand/logo-mark.png`. The browser icons are `app/icon.png` and `app/apple-icon.png`, and the installed app's icons are in `public/icons/` (with a full-bleed one for launchers that crop).
+The logo is `public/brand/logo-mark.png` and the front page's picture `public/brand/kirana-shopkeeper.webp`. The browser icons are `app/icon.png` and `app/apple-icon.png`, the installed app's icons are in `public/icons/` (with a full-bleed one for launchers that crop), and `app/opengraph-image.jpg` is the picture a shared link shows.
 
 `components/ui.tsx` holds the building blocks (button, card, pill, stat, field) and `components/icons.tsx` the icons. The font is Hind, drawn for interfaces in both Devanagari and Latin, and self-hosted by `next/font` at build time.
 
@@ -340,7 +340,8 @@ Matching is a Postgres function, `match_catalogue_many`, using trigram similarit
 ## Layout
 
 ```
-app/store/        the store site: (app)/ with its screens; / redirects here (next.config.ts)
+app/page.tsx      the front page, with a button into each site (components/Landing.tsx)
+app/store/        the store site: (app)/ with its screens
 app/distributor/  the distributor site: (app)/ with its screens
 app/api/store/    the store's API          app/api/distributor/  the distributor's API
 components/       site frame (PortalShell), waveform, icons, UI building blocks

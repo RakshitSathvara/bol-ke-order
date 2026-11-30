@@ -57,11 +57,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
-  // There is no sign-in, so the front door is the shop's dashboard, and the
-  // old sign-in pages lead to their site.
+  // There is no sign-in: the front page (app/page.tsx) opens either site, and
+  // the old sign-in pages lead to their site.
   async redirects() {
     return [
-      { source: "/", destination: "/store", permanent: false },
       { source: "/store/login", destination: "/store", permanent: false },
       // The order page is the store's home now (Plan 03, step 6).
       { source: "/store/order", destination: "/store", permanent: false },

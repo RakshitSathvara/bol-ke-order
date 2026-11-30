@@ -107,8 +107,9 @@ describe("dictionary", () => {
     expect(loose).toEqual([]);
   });
 
-  it("has Hinglish and Gujarati for everything on the order page and in the store's frame", () => {
+  it("has Hinglish and Gujarati for everything on the front page, the order page and the store's frame", () => {
     const files = [
+      "components/Landing.tsx",
       "app/store/(app)/OrderDesk.tsx",
       "app/store/(app)/desk/LineRow.tsx",
       "app/store/(app)/desk/stages.tsx",
