@@ -176,7 +176,7 @@ One command builds and starts the whole app with its own demo database. No keys 
 docker compose up --build
 ```
 
-Then open http://localhost:3000. The first build takes a few minutes. It opens on the shop's order page, and the button in the top-right corner opens the distributor's. There is nothing to sign in to.
+Then open http://localhost:3000. The first build takes a few minutes. It opens on the front page, with a button into the shop's site and one into the distributor's; in either site, the button in the top-right corner opens the other. There is nothing to sign in to.
 
 **What works without keys:** both sites, two distributors' catalogues (120 items each, 30 products in both), three past orders with each, the distributor picker, repeating an order, changing quantities, sending each distributor's order to its inbox, and accepting, dispatching and delivering it. Voice needs two vendor keys, so the order screen names the keys that are not set and leaves the mic disabled.
 
@@ -186,6 +186,14 @@ Then open http://localhost:3000. The first build takes a few minutes. It opens o
 SARVAM_API_KEY=...
 ANTHROPIC_API_KEY=...
 ```
+
+Compose does not read `.env.local`. If your keys are already there for `npm run dev`, point Compose at that file instead of copying them:
+
+```bash
+docker compose --env-file .env.local up --build
+```
+
+Either way, only the two vendor keys reach the container. The database is still the local one.
 
 **What runs:**
 
