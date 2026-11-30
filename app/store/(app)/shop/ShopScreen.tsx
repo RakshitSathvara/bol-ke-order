@@ -6,7 +6,105 @@ import { ChevronRightIcon, PulseIcon } from "@/components/icons";
 import { Button, Card, Field, LoadError, PageHeader, Pill, Skeleton, inputClass } from "@/components/ui";
 import { send, useResource } from "@/lib/client/api";
 import type { ShopInfo } from "@/lib/shop/types";
+import { SPOKEN_LANGUAGES, SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "@/lib/stt/language";
 import { useT } from "@/lib/i18n";
+
+/** What each choice covers, under its name. */
+const LANGUAGE_HINTS: Record<SpokenLanguage, string | null> = {
+  "hi-IN": "Hindi, or Hindi with English words",
+  "gu-IN": "Gujarati, or Gujarati with English words",
+  "en-IN": null,
+};
+
+/**
+ * The languages the shop orders in (Plan 03, step 5). The order page hears
+ * each clip in whichever of them was spoken, and never in any other.
+ */
+function LanguagesForm({ info, onSaved }: { info: ShopInfo; onSaved: (next: ShopInfo) => void }) {
+  const t = useT();
+  const [languages, setLanguages] = useState<SpokenLanguage[]>(info.shop.languages);
+  const [start, setStart] = useState<SpokenLanguage>(info.shop.language_code);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+
+  function toggle(code: SpokenLanguage) {
+    const next = languages.includes(code)
+      ? languages.filter((one) => one !== code)
+      : SPOKEN_LANGUAGES.filter((one) => one === code || languages.includes(one));
+    if (next.length === 0) return; // one always stays
+    setLanguages(next);
+    if (!next.includes(start)) setStart(next[0]);
+    setNote(null);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setNote(null);
+    const result = await send<ShopInfo>("PATCH", "/api/store/shop", { languages, language_code: start });
+    setBusy(false);
+    if (result.ok) {
+      onSaved(result.data);
+      setNote({ tone: "ok", text: t("Save हो गया") });
+    } else setNote({ tone: "bad", text: t("Save नहीं हुआ, फिर कोशिश कीजिये") });
+  }
+
+  return (
+    <Card as="form" onSubmit={submit} className="space-y-4 p-5 lg:p-6">
+      <div>
+        <h2 className="text-lg font-bold">{t("Languages")}</h2>
+        <p className="text-sm text-ink-2">{t("The order page hears each clip in whichever of these you speak.")}</p>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="sr-only">{t("Languages you order in")}</legend>
+        {SPOKEN_LANGUAGES.map((code) => {
+          const only = languages.length === 1 && languages[0] === code;
+          const hint = LANGUAGE_HINTS[code];
+          return (
+            <label
+              key={code}
+              className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-3.5 py-2 transition-colors has-checked:border-brand has-checked:bg-brand-soft/60"
+            >
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 accent-brand"
+                checked={languages.includes(code)}
+                disabled={only}
+                onChange={() => toggle(code)}
+              />
+              <span className="min-w-0">
+                <span className="block font-medium">{t(SPOKEN_LANGUAGE_NAMES[code])}</span>
+                {hint && <span className="block text-sm text-ink-3">{t(hint)}</span>}
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
+      <Field
+        label={t("Starting language")}
+        hint={t("When the app can't tell a clip's language, it uses the last one it was sure of, or this one.")}
+      >
+        <select className={inputClass} value={start} onChange={(event) => setStart(event.target.value as SpokenLanguage)}>
+          {languages.map((code) => (
+            <option key={code} value={code}>
+              {t(SPOKEN_LANGUAGE_NAMES[code])}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div className="flex items-center gap-3">
+        <Button type="submit" disabled={busy}>
+          {t("Save कीजिये")}
+        </Button>
+        {note && (
+          <span role="status" className={`text-sm font-semibold ${note.tone === "ok" ? "text-brand" : "text-danger"}`}>
+            {note.text}
+          </span>
+        )}
+      </div>
+    </Card>
+  );
+}
 
 const FIELD_ERRORS: Record<string, string> = {
   shop_name: "दुकान का नाम लिखिये",
@@ -92,6 +190,7 @@ export function ShopScreen() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <ShopForm info={info} onSaved={(next) => shop.setData(next)} />
+          <LanguagesForm info={info} onSaved={(next) => shop.setData(next)} />
 
           <Card className="p-5 lg:p-6">
             <h2 className="text-lg font-bold">{t("Distributors")}</h2>

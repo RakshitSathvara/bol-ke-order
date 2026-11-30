@@ -16,9 +16,11 @@ export type TranscribeInput = {
   /** Up to 50 brand and product names to bias recognition towards. */
   keyterms?: string[];
   /**
-   * The language the speaker orders in, e.g. "hi-IN". Without it the vendor
-   * guesses per clip, and a short clip is sometimes written in another
-   * language's script. A code the vendor does not list is not sent.
+   * The language to hear the clip in, e.g. "hi-IN". Without it the vendor
+   * guesses per clip and returns its confidence, but a short clip is sometimes
+   * written in another language's script; the STT route checks the guess and
+   * hears a doubtful clip again with a language (lib/stt/language.ts). A code
+   * the vendor does not list is not sent.
    */
   languageCode?: string | null;
 };

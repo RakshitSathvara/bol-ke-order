@@ -1,4 +1,5 @@
 import { UNITS, type Unit } from "@/domain/schema";
+import { SPOKEN_LANGUAGES, isSpokenLanguage, type SpokenLanguage } from "@/lib/stt/language";
 
 /** Checks on what the screens send. Pure, so they are unit-tested. */
 
@@ -24,7 +25,14 @@ function phone(value: unknown, requirePlus: boolean): string | null {
 export type Checked<T> = { ok: true; value: T } | { ok: false; field: string };
 
 /** What a shop may change about itself. */
-export type ShopPatch = { name?: string; owner_phone?: string | null };
+export type ShopPatch = {
+  name?: string;
+  owner_phone?: string | null;
+  /** The languages its clips may be heard in, in the app's order. */
+  languages?: SpokenLanguage[];
+  /** The starting language: always one of `languages`. */
+  language_code?: SpokenLanguage;
+};
 
 export function checkShopPatch(input: unknown): Checked<ShopPatch> {
   if (typeof input !== "object" || input === null) return { ok: false, field: "body" };
@@ -43,6 +51,16 @@ export function checkShopPatch(input: unknown): Checked<ShopPatch> {
       if (!value) return { ok: false, field: "owner_phone" };
       patch.owner_phone = value;
     }
+  }
+  // The two change together, so the starting language is always one he speaks.
+  if ("languages" in raw || "language_code" in raw) {
+    const chosen = Array.isArray(raw.languages) ? raw.languages : [];
+    if (chosen.length === 0 || !chosen.every(isSpokenLanguage)) return { ok: false, field: "languages" };
+    if (!isSpokenLanguage(raw.language_code) || !chosen.includes(raw.language_code)) {
+      return { ok: false, field: "language_code" };
+    }
+    patch.languages = SPOKEN_LANGUAGES.filter((code) => chosen.includes(code));
+    patch.language_code = raw.language_code;
   }
   if (Object.keys(patch).length === 0) return { ok: false, field: "body" };
   return { ok: true, value: patch };

@@ -6,7 +6,46 @@ import { useResource } from "@/lib/client/api";
 import { dateTime, seconds } from "@/lib/client/format";
 import { SLOW_MS } from "@/lib/shop/stats";
 import type { ActivityRow, SpeedStats } from "@/lib/shop/types";
-import { useT } from "@/lib/i18n";
+import { SPOKEN_LANGUAGE_NAMES, isSpokenLanguage } from "@/lib/stt/language";
+import { useLang, useT } from "@/lib/i18n";
+
+/**
+ * Which language a clip was heard in, and how sure speech-to-text was of its
+ * own guess, so a wrong guess can be seen on a phone (Plan 03, step 5). When
+ * the guess was in doubt, the clip was heard again in another language.
+ */
+function HeardIn({ row }: { row: ActivityRow }) {
+  const t = useT();
+  const { lang } = useLang();
+  if (!row.language_code) return null;
+  const name = (code: string) => {
+    if (isSpokenLanguage(code)) return t(SPOKEN_LANGUAGE_NAMES[code]);
+    // Another language speech-to-text guessed, named in the screen's language.
+    try {
+      return new Intl.DisplayNames([lang === "gu" ? "gu" : "en"], { type: "language" }).of(code.split("-")[0]) ?? code;
+    } catch {
+      return code;
+    }
+  };
+  const sure = row.language_probability === null ? null : `${Math.round(row.language_probability * 100)}%`;
+  if (row.heard_as && row.heard_as !== row.language_code) {
+    return (
+      <span className="block text-sm text-warn">
+        {t("First heard as {guess} ({sure}), then in {language}", {
+          guess: name(row.heard_as),
+          sure: sure ?? "?",
+          language: name(row.language_code),
+        })}
+      </span>
+    );
+  }
+  return (
+    <span className="block text-sm text-ink-3" title={t("How sure speech-to-text was of the language")}>
+      {name(row.language_code)}
+      {sure && <span className="tabular-nums"> · {sure}</span>}
+    </span>
+  );
+}
 
 /** Bar for one utterance: how long hearing and understanding took, against the target. */
 function SpeedBar({ row }: { row: ActivityRow }) {
@@ -113,8 +152,11 @@ export function ActivityScreen() {
                         className="grid gap-x-4 gap-y-1.5 border-b border-line px-4 py-3 last:border-b-0 lg:grid-cols-[150px_minmax(0,1fr)_72px_72px_72px_170px] lg:items-center lg:px-6"
                       >
                         <span className="text-sm text-ink-3">{dateTime(row.created_at)}</span>
-                        <span className="font-medium lg:truncate" title={row.transcript ?? undefined}>
-                          {row.transcript || <span className="text-ink-3">{t("(कुछ सुनाई नहीं दिया)")}</span>}
+                        <span className="min-w-0">
+                          <span className="block font-medium lg:truncate" title={row.transcript ?? undefined}>
+                            {row.transcript || <span className="text-ink-3">{t("(कुछ सुनाई नहीं दिया)")}</span>}
+                          </span>
+                          <HeardIn row={row} />
                         </span>
                         <span className="hidden text-right text-[15px] tabular-nums text-ink-2 lg:block">
                           {seconds(row.stt_ms)}

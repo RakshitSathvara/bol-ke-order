@@ -3,6 +3,7 @@ import type { Distributor, Unit } from "@/domain/schema";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { PLACED_STATUSES, ensureDraft, getOrder } from "@/lib/orders/store";
+import type { SpokenLanguage } from "@/lib/stt/language";
 import { speedStats } from "./stats";
 import type {
   ActivityRow,
@@ -44,7 +45,7 @@ export async function getShop(scope: StoreScope): Promise<ShopInfo> {
   const [shop, distributors] = await Promise.all([
     db()
       .from("shops")
-      .select("id, name, owner_phone, language_code")
+      .select("id, name, owner_phone, language_code, languages")
       .eq("id", scope.shopId)
       .maybeSingle(),
     db().from("distributors").select("id, name, whatsapp_number").in("id", distributorIdsOf(scope)),
@@ -59,7 +60,9 @@ export async function getShop(scope: StoreScope): Promise<ShopInfo> {
       id: data.id,
       name: data.name,
       owner_phone: data.owner_phone,
-      language_code: data.language_code,
+      // The database allows only these (migration 20261130120000).
+      language_code: data.language_code as SpokenLanguage,
+      languages: data.languages as SpokenLanguage[],
     },
     distributors: scope.distributors
       .map((distributor) => byId.get(distributor.id))
@@ -242,7 +245,9 @@ export async function removeAlias(scope: StoreScope, aliasId: string): Promise<C
 export async function listActivity(scope: StoreScope, limit = 100): Promise<ActivityRow[]> {
   const { data, error } = await db()
     .from("utterances")
-    .select("id, created_at, transcript, duration_ms, stt_ms, parse_ms, orders!inner(shop_id)")
+    .select(
+      "id, created_at, transcript, language_code, heard_as, language_probability, duration_ms, stt_ms, parse_ms, orders!inner(shop_id)",
+    )
     .eq("orders.shop_id", scope.shopId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -251,6 +256,9 @@ export async function listActivity(scope: StoreScope, limit = 100): Promise<Acti
     id: row.id,
     created_at: row.created_at,
     transcript: row.transcript,
+    language_code: row.language_code,
+    heard_as: row.heard_as,
+    language_probability: row.language_probability,
     duration_ms: row.duration_ms,
     stt_ms: row.stt_ms,
     parse_ms: row.parse_ms,

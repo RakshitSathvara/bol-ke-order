@@ -7,6 +7,7 @@ const body = {
   transcript: "दो carton",
   language_code: "hi-IN",
   language_probability: 0.9,
+  heard_as: "hi-IN",
   utterance_id: "u1",
 };
 

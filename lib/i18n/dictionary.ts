@@ -302,6 +302,22 @@ export const HINGLISH: Record<string, string> = {
   "A shopkeeper speaks his order into a phone, and it goes out as two lists, one for each distributor.":
     "Dukaandaar phone mein order bolta hai, aur woh do list ban kar jaata hai, har distributor ke liye ek.",
 
+  // The languages a shop orders in: the Shop and Activity screens (Plan 03, step 5)
+  Hinglish: "Hinglish",
+  Gujarati: "Gujarati",
+  English: "English",
+  Languages: "Bhashayein",
+  "The order page hears each clip in whichever of these you speak.":
+    "Order page aapki har baat inmein se usi bhasha mein sunta hai jo aap bolte hain.",
+  "Languages you order in": "Jin bhashaon mein aap order bolte hain",
+  "Hindi, or Hindi with English words": "Hindi, ya Hindi mein English shabd",
+  "Gujarati, or Gujarati with English words": "Gujarati, ya Gujarati mein English shabd",
+  "Starting language": "Shuruaat ki bhasha",
+  "When the app can't tell a clip's language, it uses the last one it was sure of, or this one.":
+    "Jab app ko baat ki bhasha samajh na aaye, woh pichhli pakki bhasha lagata hai, ya yeh wali.",
+  "First heard as {guess} ({sure}), then in {language}": "Pehle {guess} ({sure}) laga, phir {language} mein suna",
+  "How sure speech-to-text was of the language": "Speech-to-text bhasha ko lekar kitna pakka tha",
+
   // The order page: home
   "Start speaking": "Bolna shuru karein",
   "Say your order the way you always do. Each line goes to the right distributor.":
@@ -475,6 +491,22 @@ export const GU: Record<string, string> = {
   "No sign-in: try both sides.": "Sign-in ની જરૂર નથી: બંને બાજુ અજમાવો.",
   "A shopkeeper speaks his order into a phone, and it goes out as two lists, one for each distributor.":
     "દુકાનદાર phone માં order બોલે છે, અને તે બે list બનીને જાય છે, દરેક distributor માટે એક.",
+
+  // The languages a shop orders in: the Shop and Activity screens (Plan 03, step 5)
+  Hinglish: "Hinglish",
+  Gujarati: "ગુજરાતી",
+  English: "English",
+  Languages: "ભાષાઓ",
+  "The order page hears each clip in whichever of these you speak.":
+    "Order page તમારી દરેક વાત આમાંથી એ જ ભાષામાં સાંભળે છે જે તમે બોલો છો.",
+  "Languages you order in": "જે ભાષાઓમાં તમે order બોલો છો",
+  "Hindi, or Hindi with English words": "હિન્દી, અથવા હિન્દીમાં English શબ્દો",
+  "Gujarati, or Gujarati with English words": "ગુજરાતી, અથવા ગુજરાતીમાં English શબ્દો",
+  "Starting language": "શરૂઆતની ભાષા",
+  "When the app can't tell a clip's language, it uses the last one it was sure of, or this one.":
+    "App ને વાતની ભાષા ન સમજાય ત્યારે તે છેલ્લી ખાતરીવાળી ભાષા, અથવા આ ભાષા વાપરે છે.",
+  "First heard as {guess} ({sure}), then in {language}": "પહેલાં {guess} ({sure}) લાગ્યું, પછી {language} માં સાંભળ્યું",
+  "How sure speech-to-text was of the language": "Speech-to-text ભાષા વિશે કેટલું ચોક્કસ હતું",
 
   // The order page: home
   "Start speaking": "બોલવાનું શરૂ કરો",

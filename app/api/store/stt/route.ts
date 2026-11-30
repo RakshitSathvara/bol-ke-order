@@ -3,15 +3,18 @@ import {
   TranscribeError,
   sarvamTranscriber,
   type TranscribeErrorCode,
+  type TranscribeResult,
 } from "@/lib/adapters/transcribe";
 import { storeScope, unauthorized } from "@/lib/auth/guard";
 import { AUDIO_BUCKET, db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { hearingHintsFor } from "@/lib/stt/hints";
+import { hearingHintsFor, languagesFor } from "@/lib/stt/hints";
+import { languageToRetry, type SpokenLanguage } from "@/lib/stt/language";
 import { validateUpload } from "@/lib/stt/validateUpload";
 
-// A hung vendor call fails fast, far below Vercel's ceiling.
-export const maxDuration = 30;
+// A hung vendor call fails fast, far below Vercel's ceiling. A doubtful clip is
+// heard twice, each call within the adapter's own 20-second limit.
+export const maxDuration = 45;
 
 const STATUS_FOR: Record<TranscribeErrorCode, number> = {
   credit: 503,
@@ -25,7 +28,13 @@ const STATUS_FOR: Record<TranscribeErrorCode, number> = {
 /**
  * POST /api/store/stt
  * multipart: audio (WebM/Opus, at most 25 s and 1 MB), order_id, optional duration_ms
- * -> { transcript, language_code, language_probability, utterance_id }
+ * -> { transcript, language_code, language_probability, heard_as, utterance_id }
+ *
+ * The clip is heard with no language first. When speech-to-text's guess is not
+ * one of the shop's languages, or not sure enough, it is heard again in the
+ * last language that passed (lib/stt/language.ts). language_code is the
+ * language of the transcript kept; heard_as and language_probability are the
+ * first guess and its confidence.
  *
  * Errors are short codes only. Audio and transcripts are never logged.
  */
@@ -52,11 +61,12 @@ export async function POST(request: Request) {
   const { audio, orderId, mimeType, extension, durationMs } = checked.upload;
 
   // Check the order before spending vendor credit on it. What speech-to-text is
-  // told about this shop (its language, the names to listen for) loads
+  // told about this shop (the names to listen for, its languages) loads
   // alongside, so it adds no wait.
-  const [order, hints] = await Promise.all([
+  const [order, hints, languages] = await Promise.all([
     db().from("orders").select("id").eq("id", orderId).eq("shop_id", scope.shopId).maybeSingle(),
     hearingHintsFor(scope),
+    languagesFor(scope.shopId),
   ]);
   if (order.error) {
     console.error("stt: order lookup failed", order.error.code);
@@ -75,15 +85,17 @@ export async function POST(request: Request) {
     .upload(audioPath, audio, { contentType: mimeType });
 
   const transcriber = sarvamTranscriber({ apiKey });
-  const startedAt = performance.now();
-  let result;
-  try {
-    result = await transcriber.transcribe({
+  const hear = (languageCode: SpokenLanguage | null) =>
+    transcriber.transcribe({
       audio,
       filename: `utterance.${extension}`,
       keyterms: hints.keyterms,
-      languageCode: hints.languageCode,
+      languageCode,
     });
+  const startedAt = performance.now();
+  let guess: TranscribeResult;
+  try {
+    guess = await hear(null);
   } catch (error) {
     const code = error instanceof TranscribeError ? error.code : "vendor";
     const vendorStatus = error instanceof TranscribeError ? error.status : undefined;
@@ -95,7 +107,21 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ error: code }, { status: STATUS_FOR[code] });
   }
+
+  // Nothing was heard: a second call would hear nothing too.
+  const retryIn = guess.transcript.trim() ? languageToRetry(guess, languages) : null;
+  let kept = guess;
+  if (retryIn) {
+    try {
+      kept = await hear(retryIn);
+    } catch (error) {
+      // The first transcript is still better than none.
+      const code = error instanceof TranscribeError ? error.code : "vendor";
+      console.error("stt: second hearing failed", code);
+    }
+  }
   const sttMs = Math.round(performance.now() - startedAt);
+  const languageCode = kept === guess ? guess.languageCode : retryIn;
 
   const upload = await uploadPromise;
   if (upload.error) {
@@ -103,7 +129,7 @@ export async function POST(request: Request) {
     console.error("stt: audio upload failed");
   }
 
-  const transcript = result.transcript.trim();
+  const transcript = kept.transcript.trim();
 
   const inserted = await db()
     .from("utterances")
@@ -112,11 +138,12 @@ export async function POST(request: Request) {
       order_id: orderId,
       audio_url: upload.error ? null : audioPath,
       transcript,
-      language_code: result.languageCode,
-      language_probability: result.languageProbability,
+      language_code: languageCode,
+      language_probability: guess.languageProbability,
+      heard_as: guess.languageCode,
       duration_ms: durationMs,
       stt_ms: sttMs,
-      sarvam_request_id: result.requestId,
+      sarvam_request_id: kept.requestId,
     });
   if (inserted.error) {
     console.error("stt: utterance insert failed", inserted.error.code);
@@ -130,8 +157,9 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     transcript,
-    language_code: result.languageCode,
-    language_probability: result.languageProbability,
+    language_code: languageCode,
+    language_probability: guess.languageProbability,
+    heard_as: guess.languageCode,
     utterance_id: utteranceId,
   });
 }

@@ -2,8 +2,12 @@
 
 export type SttResponse = {
   transcript: string;
+  /** The language the transcript is in. */
   language_code: string | null;
+  /** How sure speech-to-text was of its own first guess, heard_as. */
   language_probability: number | null;
+  /** The first guess; differs from language_code when the clip was heard again. */
+  heard_as: string | null;
   utterance_id: string;
 };
 

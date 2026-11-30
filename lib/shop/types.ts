@@ -1,9 +1,18 @@
 import type { OrderStatus, Unit } from "@/domain/schema";
+import type { SpokenLanguage } from "@/lib/stt/language";
 
 /** Shapes the store's screens read. Shared by routes and the browser. */
 
 export type ShopInfo = {
-  shop: { id: string; name: string; owner_phone: string | null; language_code: string };
+  shop: {
+    id: string;
+    name: string;
+    owner_phone: string | null;
+    /** The starting language: a doubtful clip is heard in it before any has passed. */
+    language_code: SpokenLanguage;
+    /** The languages its clips may be heard in. */
+    languages: SpokenLanguage[];
+  };
   /** The distributors this shop buys from, in the shop's order. Only each distributor can change its own. */
   distributors: { id: string; name: string; whatsapp_number: string }[];
   services: {
@@ -56,6 +65,11 @@ export type ActivityRow = {
   id: string;
   created_at: string;
   transcript: string | null;
+  /** The language the transcript is in. */
+  language_code: string | null;
+  /** Speech-to-text's first guess, and how sure it was. Null on clips from before 30 Nov. */
+  heard_as: string | null;
+  language_probability: number | null;
   duration_ms: number | null;
   stt_ms: number | null;
   parse_ms: number | null;

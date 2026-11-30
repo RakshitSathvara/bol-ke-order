@@ -22,6 +22,24 @@ describe("checkShopPatch", () => {
     expect(checkShopPatch({ owner_phone: "" })).toEqual({ ok: true, value: { owner_phone: null } });
   });
 
+  it("takes the languages a shop orders in, in the app's order, with a starting language among them", () => {
+    expect(checkShopPatch({ languages: ["en-IN", "gu-IN", "gu-IN"], language_code: "gu-IN" })).toEqual({
+      ok: true,
+      value: { languages: ["gu-IN", "en-IN"], language_code: "gu-IN" },
+    });
+  });
+
+  it.each([
+    [{ languages: [], language_code: "hi-IN" }, "languages"],
+    [{ languages: ["hi-IN", "pa-IN"], language_code: "hi-IN" }, "languages"],
+    [{ languages: "hi-IN", language_code: "hi-IN" }, "languages"],
+    [{ languages: ["hi-IN"], language_code: "gu-IN" }, "language_code"],
+    [{ languages: ["hi-IN"] }, "language_code"],
+    [{ language_code: "hi-IN" }, "languages"],
+  ])("refuses languages that do not fit together: %j", (input, field) => {
+    expect(checkShopPatch(input)).toEqual({ ok: false, field });
+  });
+
   it("ignores the distributor's fields: a shop cannot change those", () => {
     expect(checkShopPatch({ whatsapp_number: "+919876543210" })).toEqual({ ok: false, field: "body" });
   });
