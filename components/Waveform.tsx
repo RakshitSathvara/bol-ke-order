@@ -51,7 +51,7 @@ export function Waveform({
     let levels: number[] = []; // live history, oldest first
     let lastSample = 0;
     let samples: Float32Array<ArrayBuffer> | null = null;
-    let colours = { brand: "#0d7556", info: "#1f4fbf", quiet: "#d3cdc0" };
+    let colours = { brand: "#a84c12", info: "#1f4fbf", quiet: "#d9cbbb" };
     let coloursReadAt = 0;
 
     const fit = () => {

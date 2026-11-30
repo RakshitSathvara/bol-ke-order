@@ -303,7 +303,11 @@ The eval uses the real matcher when `.env.local` has the Supabase values, over b
 
 ## Design
 
-Colours, shadows and the font are tokens in `app/globals.css`; light and dark are decided there once, so components carry no dark-mode classes of their own. `components/ui.tsx` holds the building blocks (button, card, pill, stat, field) and `components/icons.tsx` the icons. The font is Hind, drawn for interfaces in both Devanagari and Latin, and self-hosted by `next/font` at build time.
+Colours, shadows and the font are tokens in `app/globals.css`; light and dark are decided there once, so components carry no dark-mode classes of their own. The colours come from the logo and app icon: cream paper and navy ink, the icon's orange on the store site and a teal on the distributor's, and the icon's navy for dark mode. Buttons with words on them use a deeper orange than the icon's, so white text on them stays readable; the icon's own orange fills the mic button, which carries only an icon.
+
+The logo is `public/brand/logo-mark.png`. The browser icons are `app/icon.png` and `app/apple-icon.png`, and the installed app's icons are in `public/icons/` (with a full-bleed one for launchers that crop).
+
+`components/ui.tsx` holds the building blocks (button, card, pill, stat, field) and `components/icons.tsx` the icons. The font is Hind, drawn for interfaces in both Devanagari and Latin, and self-hosted by `next/font` at build time.
 
 Screens fetch their data from the API after loading, so every page is a static shell. Lists that sit beside a detail panel use container queries, so they lay out by their own width and not the screen's.
 

@@ -857,8 +857,8 @@ export function OrderDesk() {
                   disabled={speechOff}
                   aria-pressed={listening}
                   aria-label={listening ? t("Stop the mic") : t("Start the mic")}
-                  className={`relative grid h-16 w-16 shrink-0 place-items-center rounded-full text-on-brand shadow-pop transition-transform active:scale-95 disabled:opacity-50 ${
-                    listening ? "bg-brand-strong" : "bg-brand"
+                  className={`relative grid h-16 w-16 shrink-0 place-items-center rounded-full shadow-pop transition-transform active:scale-95 disabled:opacity-50 ${
+                    listening ? "bg-brand-strong text-on-brand" : "bg-brand-vivid text-on-brand-vivid"
                   }`}
                 >
                   {listening && (

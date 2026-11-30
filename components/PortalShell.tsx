@@ -1,8 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import logoMark from "@/public/brand/logo-mark.png";
 import { ChevronRightIcon, MicIcon, StoreIcon, TruckIcon, type HomeIcon } from "./icons";
 import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -35,12 +37,10 @@ export function Logo({
   squeeze?: boolean;
 }) {
   const t = useT();
-  const Mark = role === "store" ? MicIcon : TruckIcon;
   return (
     <span className="flex items-center gap-2.5">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand text-on-brand">
-        <Mark size={20} strokeWidth={2} />
-      </span>
+      {/* The name beside it says what it is, so the mark itself is silent. */}
+      <Image src={logoMark} alt="" width={36} height={36} loading="eager" className="h-9 w-9 shrink-0" />
       <span className={`leading-tight ${squeeze ? "hidden min-[380px]:block" : ""}`}>
         <span className="block text-[17px] font-bold tracking-tight">{t("Bol ke Order")}</span>
         {!compact && (
@@ -204,7 +204,7 @@ export function PortalShell({
               <Link
                 href={action.href}
                 aria-label={t(action.label)}
-                className="mx-auto -mt-6 grid h-14 w-14 place-items-center rounded-full bg-brand text-on-brand shadow-pop ring-4 ring-bg"
+                className="mx-auto -mt-6 grid h-14 w-14 place-items-center rounded-full bg-brand-vivid text-on-brand-vivid shadow-pop ring-4 ring-bg"
               >
                 <MicIcon size={24} strokeWidth={2} />
               </Link>

@@ -63,7 +63,7 @@ export function HomeStage({
         onClick={onStart}
         disabled={disabled}
         aria-label={t("Start the mic")}
-        className="mt-8 grid h-40 w-40 place-items-center rounded-full bg-brand text-on-brand shadow-pop ring-8 ring-brand-soft transition-transform hover:bg-brand-strong active:scale-95 disabled:opacity-50"
+        className="mt-8 grid h-40 w-40 place-items-center rounded-full bg-brand-vivid text-on-brand-vivid shadow-pop ring-8 ring-brand-soft transition-transform hover:brightness-95 active:scale-95 disabled:opacity-50"
       >
         <MicIcon size={64} strokeWidth={1.8} />
       </button>

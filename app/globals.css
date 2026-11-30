@@ -3,58 +3,67 @@
 /*
  * Design tokens. Every colour in the app comes from here, so light and dark
  * are decided once and components never carry their own dark-mode classes.
- * The look: warm paper, ink, one green for action, amber for "needs an answer".
+ * The look comes from the logo and app icon: cream paper, navy ink, the icon's
+ * orange for action, gold for "needs an answer". Dark mode is the icon's navy.
+ *
+ * --brand carries white text, so it is a deeper orange than the icon's own
+ * (#d2661e has 3.7:1 with white, short of the 4.5 text needs). The icon's
+ * orange is --brand-vivid, for fills that carry only an icon: the mic button.
  */
 :root {
-  --bg: #f5f3ee;
-  --surface: #ffffff;
-  --surface-2: #faf8f4;
-  --line: #e7e2d8;
-  --line-strong: #d3cdc0;
+  --bg: #f6f0ea;
+  --surface: #fffdf9;
+  --surface-2: #fbf6f0;
+  --line: #eadfd3;
+  --line-strong: #d9cbbb;
 
-  --ink: #1b1a16;
-  --ink-2: #57534b;
-  --ink-3: #8a857b;
+  --ink: #181e2a;
+  --ink-2: #4a5163;
+  --ink-3: #5f6577;
 
-  --brand: #0d7556;
-  --brand-strong: #095a42;
-  --brand-soft: #e1f2ea;
+  --brand: #a84c12;
+  --brand-strong: #8c3f0e;
+  --brand-soft: #fbe6d4;
   --on-brand: #ffffff;
+  --brand-vivid: #d2661e;
+  --on-brand-vivid: #ffffff;
 
-  --warn: #a8520a;
-  --warn-soft: #fdf1d7;
-  --warn-line: #efd08e;
+  --warn: #7a5200;
+  --warn-soft: #fff1cc;
+  --warn-line: #eed28a;
 
-  --danger: #b3261e;
+  --danger: #b42318;
   --danger-soft: #fce8e6;
 
   --info: #1f4fbf;
   --info-soft: #e4ecff;
 
-  --shadow-card: 0 1px 2px rgb(27 26 22 / 0.04), 0 12px 28px -18px rgb(27 26 22 / 0.2);
-  --shadow-pop: 0 2px 6px rgb(27 26 22 / 0.08), 0 24px 48px -20px rgb(27 26 22 / 0.3);
+  --shadow-card: 0 1px 2px rgb(24 30 42 / 0.04), 0 12px 28px -18px rgb(24 30 42 / 0.2);
+  --shadow-pop: 0 2px 6px rgb(24 30 42 / 0.08), 0 24px 48px -20px rgb(24 30 42 / 0.3);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121110;
-    --surface: #1b1a18;
-    --surface-2: #211f1c;
-    --line: #2f2c27;
-    --line-strong: #46423a;
+    --bg: #11151e;
+    --surface: #181d28;
+    --surface-2: #1e2431;
+    --line: #2a3140;
+    --line-strong: #3b4354;
 
-    --ink: #f2efe8;
-    --ink-2: #bcb7ab;
-    --ink-3: #8c877c;
+    --ink: #f4eee4;
+    --ink-2: #c3bcb0;
+    --ink-3: #9c978f;
 
-    --brand: #3ccf9b;
-    --brand-strong: #6fe0b6;
-    --brand-soft: #123327;
-    --on-brand: #062219;
+    --brand: #f0893f;
+    --brand-strong: #f6a76a;
+    --brand-soft: #3a2414;
+    --on-brand: #1a0e04;
+    --brand-vivid: #d2661e;
+    --on-brand-vivid: #ffffff;
 
-    --warn: #f3b550;
-    --warn-soft: #35270c;
-    --warn-line: #5c4414;
+    --warn: #f2c35a;
+    --warn-soft: #33290f;
+    --warn-line: #5a4718;
 
     --danger: #ff8a80;
     --danger-soft: #3a1614;
@@ -68,22 +77,26 @@
 }
 
 /*
- * The distributor's site uses the same system with its own accent, so the two
- * sites are never mistaken for each other.
+ * The distributor's site uses the same system with its own accent, a teal,
+ * so the two sites are never mistaken for each other.
  */
 .portal-distributor {
-  --brand: #3142b8;
-  --brand-strong: #232f8c;
-  --brand-soft: #e8ebff;
+  --brand: #2f6262;
+  --brand-strong: #1f4b4b;
+  --brand-soft: #ddedea;
   --on-brand: #ffffff;
+  --brand-vivid: #426c6c;
+  --on-brand-vivid: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   .portal-distributor {
-    --brand: #98a5ff;
-    --brand-strong: #bcc5ff;
-    --brand-soft: #1c2152;
-    --on-brand: #0b0f33;
+    --brand: #5fbdb3;
+    --brand-strong: #8ad3cb;
+    --brand-soft: #12302e;
+    --on-brand: #04201e;
+    --brand-vivid: #3f8f87;
+    --on-brand-vivid: #ffffff;
   }
 }
 
@@ -100,6 +113,8 @@
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
   --color-on-brand: var(--on-brand);
+  --color-brand-vivid: var(--brand-vivid);
+  --color-on-brand-vivid: var(--on-brand-vivid);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-warn-line: var(--warn-line);

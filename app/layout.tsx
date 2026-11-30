@@ -21,15 +21,16 @@ const hindGujarati = Hind_Vadodara({
 
 export const metadata: Metadata = {
   title: { default: "Bol ke Order", template: "%s · Bol ke Order" },
-  description: "Kirana reordering by voice, for the shop and its distributor.",
+  description: "Kirana reordering by voice, for the shop and its distributors.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // The page colours from app/globals.css, so the browser's bar matches the page.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f3ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#121110" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f0ea" },
+    { media: "(prefers-color-scheme: dark)", color: "#11151e" },
   ],
 };
 
