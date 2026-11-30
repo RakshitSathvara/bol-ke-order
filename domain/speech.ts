@@ -31,10 +31,17 @@ export const TTS_SAMPLE_RATE = 24000;
 /** Short text keeps speech fast; Sarvam's own limit is 2,500. */
 export const MAX_SPEECH_CHARS = 500;
 
-/** Said when the shopkeeper has finished listing: the app reads the summary back. */
+/**
+ * Said when the shopkeeper has finished listing: the app reads the summary
+ * back. Each command list here has Hindi in both scripts, English, and
+ * Gujarati in both scripts, since a clip is heard in whichever language it was
+ * said (Plan 03, step 5).
+ */
 const DONE_PHRASES = [
   "बस", "हो गया", "इतना ही", "और कुछ नहीं", "खत्म", "order पूरा",
   "bas", "ho gaya", "itna hi", "aur kuch nahin", "done", "that's all", "thats all",
+  // Gujarati: "thai gayu" is "done", "etlu j" is "that's all".
+  "thai gayu", "thai gyu", "etlu j", "etlu ja", "થઈ ગયું", "થઇ ગયું", "બસ", "એટલું જ",
 ];
 
 const normalise = (text: string) =>
@@ -57,9 +64,9 @@ export function isDonePhrase(transcript: string): boolean {
  * only the one-sentence summary. It takes a word for reading and a word for
  * "all of it", so a product line never matches. Matched in code, like the rest.
  */
-const READ_WORDS = /(सुना|पढ़|पढ|\bsuna|\bpadh|\bread\b)/i;
+const READ_WORDS = /(सुना|पढ़|पढ|\bsuna|\bpadh|\bread\b|સંભળાવ|વાંચ|\bsambhalav|\bsambhlav|\bvanch|\bvaanch)/i;
 const WHOLE_WORDS =
-  /(पूरा|पूरी|पूरे|सब|सारा|सारी|सारे|\blist\b|\border\b|\bpura\b|\bpoora\b|\bpuri\b|\bsab\b|\bsara\b|\bsaara\b|\bfull\b|\bwhole\b|\beverything\b)/i;
+  /(पूरा|पूरी|पूरे|सब|सारा|सारी|सारे|\blist\b|\border\b|\bpura\b|\bpoora\b|\bpuri\b|\bsab\b|\bsara\b|\bsaara\b|\bfull\b|\bwhole\b|\beverything\b|બધું|બધો|આખો|આખું|ઓર્ડર|\bbadhu\b|\baakho\b|\baakhu\b)/i;
 
 export function isReadAllPhrase(transcript: string): boolean {
   const said = normalise(transcript);
@@ -75,8 +82,14 @@ const CONFIRM_PHRASES = [
   "हाँ", "हां", "जी", "जी हाँ", "हाँ जी", "ठीक है", "कर दो", "कर दीजिये", "कर दीजिए",
   "confirm", "confirm कर दो", "भेज दो", "भेज दीजिये", "भेज दीजिए",
   "haan", "yes", "ok", "okay", "theek hai", "kar do", "bhej do",
+  // Gujarati: "haa" is yes, "barabar" is right, "mokli do" is send it.
+  "haa", "barabar", "mokli do", "હા", "હાં", "બરાબર", "મોકલી દો",
 ];
-const REFUSALS = /(नहीं|मत|रुक|nahin|nahi|mat|ruk|wait|\bno\b)/i;
+/**
+ * Any hint of "no" or "wait", in Hindi, English or Gujarati ("nathi", "nahi",
+ * "thobho"). Gujarati "ના" is left out: it is also "of" ("Sharma ના order").
+ */
+const REFUSALS = /(नहीं|मत|रुक|nahin|nahi|mat|ruk|wait|\bno\b|નથી|નહીં|નહિ|થોભ|\bnathi\b|\bthobh)/i;
 
 /** True for a short "yes, go ahead". Any hint of "no" makes it false. */
 export function isConfirmPhrase(transcript: string): boolean {
@@ -96,17 +109,17 @@ export function isConfirmPhrase(transcript: string): boolean {
 const SEND_FILLER = new Set([
   "हाँ", "हां", "जी", "ठीक", "है", "अब", "तो", "बस", "अच्छा", "इसे", "इसको", "ये", "यह", "को", "order", "ऑर्डर",
   "ok", "okay", "yes", "please", "the", "it", "this", "my", "now", "haan", "haa", "ha", "ji", "हा",
-  // A Gujarati yes.
-  "હા", "હાં",
+  // A Gujarati yes, "now" and "this".
+  "હા", "હાં", "હવે", "have", "આ", "aa", "ઓર્ડર",
   // Both orders: "दोनों को भेज दो", "सब भेज दो", "send all", "બંને મોકલી દો".
-  "दोनों", "dono", "both", "सब", "sab", "सबको", "sabko", "सारे", "saare", "all", "બંને",
+  "दोनों", "dono", "both", "सब", "sab", "सबको", "sabko", "सारे", "saare", "all", "બંને", "banne", "બધા", "badha",
 ]);
 const SEND_COMMANDS = new Set([
   "send", "send कर दो", "send कर दीजिये", "send कर दीजिए", "send करो",
   "भेज दो", "भेज दीजिये", "भेज दीजिए", "भेजो", "भेज देना",
   "bhej do", "bhej dijiye", "bhejo",
   // Gujarati: "mokli do" is "send it".
-  "mokli do", "mokli dyo", "મોકલી દો", "મોકલી દ્યો",
+  "mokli do", "mokli dyo", "mokli aapo", "moklo", "મોકલી દો", "મોકલી દ્યો", "મોકલી આપો", "મોકલો",
 ]);
 
 /**
@@ -114,10 +127,12 @@ const SEND_COMMANDS = new Set([
  * verbs count only next to the word "order", since "कर दो" alone also ends an
  * order line ("Parle-G 3 कर दो").
  */
-const ORDER_WORDS = new Set(["order", "ऑर्डर", "आर्डर"]);
+const ORDER_WORDS = new Set(["order", "ऑर्डर", "आर्डर", "ઓર્ડર"]);
 const ORDER_VERBS = new Set([
   "कर दो", "करो", "कर दीजिये", "कर दीजिए", "भरो", "भर दो", "लगा दो", "लगाओ", "दे दो", "place करो", "place कर दो",
   "kar do", "karo", "kar dijiye", "bharo", "bhar do", "laga do", "lagao", "de do", "place karo", "place kar do", "place",
+  // Gujarati: "kari do" is "do it", "aapi do" is "give it".
+  "kari do", "aapi do", "કરી દો", "કરો", "આપી દો",
 ]);
 
 export function isSendPhrase(transcript: string): boolean {
@@ -148,10 +163,10 @@ export type NamedDistributor = { id: string; name: string };
  * as written.
  */
 const NAME_FORMS: Record<string, string[]> = {
-  sharma: ["sharma", "शर्मा"],
-  gupta: ["gupta", "गुप्ता"],
-  traders: ["traders", "trader", "ट्रेडर्स", "ट्रेडर"],
-  agency: ["agency", "एजेंसी"],
+  sharma: ["sharma", "शर्मा", "શર્મા"],
+  gupta: ["gupta", "गुप्ता", "ગુપ્તા"],
+  traders: ["traders", "trader", "ट्रेडर्स", "ट्रेडर", "ટ્રેડર્સ"],
+  agency: ["agency", "एजेंसी", "એજન્સી"],
 };
 
 function nameForms(name: string): Set<string> {
@@ -176,8 +191,12 @@ export function distributorNamed<T extends NamedDistributor>(
   return named.length === 1 ? named[0] : null;
 }
 
-const ONLY_WORDS = new Set(["sirf", "सिर्फ", "केवल", "keval", "only", "bas", "बस"]);
-const TO_WORDS = new Set(["ko", "को", "ke", "के", "liye", "लिए", "wale", "वाले", "ka", "का", "to"]);
+const ONLY_WORDS = new Set(["sirf", "सिर्फ", "केवल", "keval", "only", "bas", "बस", "fakt", "ફક્ત", "બસ"]);
+const TO_WORDS = new Set([
+  "ko", "को", "ke", "के", "liye", "लिए", "wale", "वाले", "ka", "का", "to",
+  // Gujarati: "Sharma ne mokli do", "Sharma mate".
+  "ne", "ને", "mate", "માટે",
+]);
 
 /**
  * "सिर्फ Sharma को भेज दो", "sirf Sharma ko bhej do", "only Sharma, send it":
@@ -200,9 +219,13 @@ export function sendTargetOf<T extends NamedDistributor>(
   return isSendPhrase(rest) ? target : null;
 }
 
-const FROM_WORDS = new Set(["se", "से", "from"]);
-const ORDER_VERB = /^(मंग|मँग|mang|le$|ले$|lo$|लो$|order|ऑर्डर)/;
-const MOVE_FILLER = new Set(["ab", "अब", "ye", "yeh", "ये", "यह", "wala", "वाला", "wali", "वाली", "bhi", "भी"]);
+// Gujarati: "Maggi Gupta pasethi mangavo", "Maggi Gupta thi mangavo".
+const FROM_WORDS = new Set(["se", "से", "from", "thi", "થી", "pase", "પાસે", "pasethi", "પાસેથી"]);
+const ORDER_VERB = /^(मंग|मँग|mang|le$|ले$|lo$|लो$|order|ऑर्डर|મંગ|ઓર્ડર|લો$)/;
+const MOVE_FILLER = new Set([
+  "ab", "अब", "ye", "yeh", "ये", "यह", "wala", "वाला", "wali", "वाली", "bhi", "भी",
+  "have", "હવે", "aa", "આ", "valu", "વાળું", "vala", "વાળા", "pan", "પણ",
+]);
 
 export type MoveCommand<T extends NamedDistributor> = {
   distributor: T;
@@ -241,6 +264,9 @@ const REMOVE_PHRASES = new Set([
   "हटा दो", "हटाओ", "हटा दीजिये", "हटा दीजिए", "हटा दें", "रहने दो", "नहीं चाहिए", "मत मंगाओ",
   "hata do", "hatao", "hata dijiye", "hata dein", "rehne do", "nahi chahiye", "nahin chahiye", "mat mangao",
   "remove", "remove karo", "remove kar do", "cancel", "cancel karo",
+  // Gujarati: "kadhi nakho" is "take it out", "nathi joitu" is "don't want it".
+  "kadhi nakho", "kaadhi nakho", "rehva do", "nathi joitu", "nathi joiye",
+  "કાઢી નાખો", "કાઢી નાંખો", "રહેવા દો", "નથી જોઈતું", "નથી જોઇતું", "નથી જોઈએ", "કેન્સલ કરો",
 ]);
 
 /** "हटा दो" said as the answer to a question about a line: take that line off. */
@@ -276,6 +302,9 @@ export function sentencesOf(text: string): string[] {
 const UNDO_PHRASES = new Set([
   "वापस", "वापस करो", "वापस कर दो", "पहले जैसा", "पहले जैसा करो",
   "wapas", "wapis", "vapas", "wapas karo", "wapas kar do", "pehle jaisa", "undo",
+  // Gujarati: "paachhu karo" is "put it back", "pehla jevu" is "as before".
+  "pachhu", "paachhu", "pachu", "pachhu karo", "paachhu karo", "pachu karo", "pehla jevu", "pehla jevu karo",
+  "પાછું", "પાછું કરો", "પહેલા જેવું", "પહેલાં જેવું", "પહેલા જેવું કરો",
 ]);
 
 /** "वापस", "wapas", "undo": put the order back as it was before the last change. */

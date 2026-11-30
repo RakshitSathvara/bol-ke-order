@@ -199,6 +199,48 @@ describe("moveCommandOf", () => {
   );
 });
 
+describe("the commands in Gujarati (Plan 03, step 5)", () => {
+  it.each(["thai gayu", "થઈ ગયું", "થઇ ગયું.", "બસ", "etlu j", "એટલું જ"])("%s finishes the list", (said) => {
+    expect(isDonePhrase(said)).toBe(true);
+  });
+
+  it.each(["mokli do", "મોકલી દો", "હા મોકલી દો", "બંને મોકલી દો", "ઓર્ડર કરી દો", "મોકલો"])("%s sends", (said) => {
+    expect(isSendPhrase(said)).toBe(true);
+  });
+
+  it.each(["મોકલી ના દો નથી", "નહીં મોકલો", "Maggi 2 carton મોકલી દો", "થોભો"])("%s does not send", (said) => {
+    expect(isSendPhrase(said)).toBe(false);
+  });
+
+  it.each(["હા", "haa", "બરાબર"])("%s says yes after the readback", (said) => {
+    expect(isConfirmPhrase(said)).toBe(true);
+  });
+
+  it.each(["kadhi nakho", "કાઢી નાખો", "નથી જોઈતું", "nathi joitu"])("%s takes the line off", (said) => {
+    expect(isRemovePhrase(said)).toBe(true);
+  });
+
+  it.each(["paachhu karo", "પાછું કરો", "પહેલા જેવું"])("%s undoes the last change", (said) => {
+    expect(isUndoPhrase(said)).toBe(true);
+  });
+
+  it.each(["બધું સંભળાવો", "aakho order vaancho"])("%s reads every line", (said) => {
+    expect(isReadAllPhrase(said)).toBe(true);
+  });
+
+  it("names a distributor in Gujarati script, sends to one, and moves a line", () => {
+    const sharma = { id: "s", name: "Sharma Traders" };
+    const gupta = { id: "g", name: "Gupta Agency" };
+    expect(distributorNamed("શર્મા", [sharma, gupta])).toBe(sharma);
+    expect(sendTargetOf("ફક્ત Sharma ને મોકલી દો", [sharma, gupta])).toBe(sharma);
+    expect(moveCommandOf("Maggi Gupta pasethi mangavo", [sharma, gupta])).toEqual({
+      distributor: gupta,
+      productWords: ["maggi"],
+    });
+    expect(moveCommandOf("Maggi ગુપ્તા થી મંગાવો", [sharma, gupta])?.distributor).toBe(gupta);
+  });
+});
+
 describe("isUndoPhrase", () => {
   it.each(["वापस", "वापस करो", "wapas kar do", "Undo.", "पहले जैसा करो"])("%s undoes the last change", (said) => {
     expect(isUndoPhrase(said)).toBe(true);

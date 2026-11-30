@@ -1,6 +1,6 @@
 # Bol ke Order
 
-A kirana owner speaks a stock-take in Hinglish; the app turns it into one purchase order for each distributor the shop buys from. The Build Spec and Project Plan (`.docx`) in this folder describe the original hackathon scope; this README describes what is built, which now goes beyond them (a distributor site as well as the shop's).
+A kirana owner speaks a stock-take in Hinglish, Gujarati or English; the app turns it into one purchase order for each distributor the shop buys from. The Build Spec and Project Plan (`.docx`) in this folder describe the original hackathon scope; this README describes what is built, which now goes beyond them (a distributor site as well as the shop's).
 
 To run it on your own machine with one command and no keys, see [Run with Docker](#run-with-docker). New to the code? Read [Architecture](#architecture) first: how it is built, why, and what must change before it goes live.
 
@@ -281,7 +281,7 @@ On Vercel the build fails if a required environment variable is missing, the spe
 
 ### The phrase set
 
-`tests/phrases.json` holds 41 Hinglish phrases with what each should produce: the lines, and any line it should take off. Every change to `domain/prompts.ts`, the model or a threshold is judged against it, and it must pass nine in ten or better (27 of the first 30; 37 of 41 today). It calls the real model once per phrase, so it is not part of `npm test` or CI:
+`tests/phrases.json` holds 54 phrases, 41 in Hinglish, 9 in Gujarati and 4 in English, with what each should produce: the lines, and any line it should take off. They are typed the way speech-to-text returns them, Gujarati in Gujarati script. Every change to `domain/prompts.ts`, the model or a threshold is judged against it, and it must pass nine in ten or better (49 of 54 today). It calls the real model once per phrase, so it is not part of `npm test` or CI:
 
 ```bash
 npm run eval
@@ -289,11 +289,12 @@ npm run eval
 
 To compare models, set `PARSE_MODEL` for that run, for example `PARSE_MODEL=claude-haiku-5-5 npm run eval`.
 
-Results from a laptop, five calls at a time. "Time" is matching plus parsing. The first row is 23 Nov 2026, after removal by voice and re-said lines were added; the rest are 21 Nov, on the first 30 phrases.
+Results from a laptop, five calls at a time. "Time" is matching plus parsing. The first row is 30 Nov 2026, with the Gujarati and English phrases; the second is 23 Nov, after removal by voice and re-said lines were added; the rest are 21 Nov, on the first 30 phrases.
 
 | Setting | Passed | Median time | Slowest |
 |---|---|---|---|
-| `claude-sonnet-5-5` with catalogue (current) | 41 of 41 | 2.3 s | 4.2 s |
+| `claude-sonnet-5-5` with catalogue (current) | 54 of 54 | 1.9 s | 3.6 s |
+| `claude-sonnet-5-5` with catalogue | 41 of 41 | 2.3 s | 4.2 s |
 | `claude-sonnet-5-5` with catalogue | 30 of 30 | 2.5 s | 3.4 s |
 | `claude-sonnet-5-5`, no catalogue | 30 of 30 | 2.1 s | 2.7 s |
 | `claude-sonnet-5-5`, no catalogue, `PARSE_THINKING=between_tools` | 30 of 30 | 2.2 s | 3.4 s |

@@ -30,7 +30,20 @@ describe("splitPhrases", () => {
     expect(splitPhrases(transcript)).toEqual(expected);
   });
 
+  // Gujarati clips come back in Gujarati script (Plan 03, step 5).
+  it.each([
+    ["Parle-G નાના 2 carton", ["parle-g small"]],
+    ["ખાંડ 50 kg", ["sugar 50 kg"]],
+    ["Tata મીઠું 1 કિલો 20 પેકેટ", ["tata salt 1 kg"]],
+    ["Maggi બે carton અને Kurkure ત્રણ પેટી", ["maggi", "kurkure"]],
+    ["Frooti નાની 2 carton અને મોટી 1 carton", ["frooti small", "frooti large"]],
+    ["મને Amul ઘી 1 લીટર 5 નંગ જોઈએ છે", ["amul ghee 1 litre"]],
+  ])("%s, in Gujarati", (transcript, expected) => {
+    expect(splitPhrases(transcript)).toEqual(expected);
+  });
+
   it("returns nothing for filler, bare numbers or a pack with no product", () => {
+    expect(splitPhrases("હા બસ")).toEqual([]);
     expect(splitPhrases("हाँ बस इतना ही")).toEqual([]);
     expect(splitPhrases("Hello, आज का order लिखो")).toEqual([]);
     expect(splitPhrases("1 kg 12 piece")).toEqual([]);

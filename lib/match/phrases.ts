@@ -9,26 +9,30 @@
 
 export const MAX_PHRASES = 12;
 
-const SEPARATORS = /[,;.।\n]|\s(?:और|aur|and|फिर|phir|तथा|plus)\s/giu;
+// Gujarati clips come back in Gujarati script (Plan 03, step 5), so each list
+// below has the Gujarati words beside the Hindi and English ones.
+const SEPARATORS = /[,;.।\n]|\s(?:और|aur|and|फिर|phir|तथा|plus|અને|ane|પછી|pachhi)\s/giu;
 
 const COUNT_UNITS = new Set([
-  "carton", "cartons", "कार्टन", "peti", "पेटी",
-  "piece", "pieces", "pc", "pcs", "पीस",
-  "packet", "packets", "pkt", "पैकेट",
-  "box", "boxes", "dabba", "डिब्बा", "डिब्बे",
-  "dozen", "darjan", "दर्जन",
+  "carton", "cartons", "कार्टन", "peti", "पेटी", "પેટી",
+  "piece", "pieces", "pc", "pcs", "पीस", "નંગ", "nang",
+  "packet", "packets", "pkt", "पैकेट", "પેકેટ",
+  "box", "boxes", "dabba", "डिब्बा", "डिब्बे", "ડબ્બો", "ડબ્બા",
+  "dozen", "darjan", "दर्जन", "ડઝન",
 ]);
 
 export const PACK_UNITS: Record<string, string> = {
-  kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", किलो: "kg",
-  g: "g", gm: "g", gms: "g", gram: "g", grams: "g", ग्राम: "g",
-  l: "litre", ltr: "litre", litre: "litre", litres: "litre", liter: "litre", liters: "litre", लीटर: "litre",
-  ml: "ml", एमएल: "ml",
+  kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", किलो: "kg", કિલો: "kg",
+  g: "g", gm: "g", gms: "g", gram: "g", grams: "g", ग्राम: "g", ગ્રામ: "g",
+  l: "litre", ltr: "litre", litre: "litre", litres: "litre", liter: "litre", liters: "litre", लीटर: "litre", લીટર: "litre", લિટર: "litre",
+  ml: "ml", एमएल: "ml", એમએલ: "ml",
 };
 
 const NUMBER_WORDS = new Set([
   "एक", "दो", "तीन", "चार", "पांच", "पाँच", "छह", "छः", "सात", "आठ", "नौ", "दस",
   "बारह", "पंद्रह", "बीस", "पच्चीस", "तीस", "चालीस", "पचास", "सौ",
+  "એક", "બે", "ત્રણ", "ચાર", "પાંચ", "છ", "સાત", "આઠ", "નવ", "દસ",
+  "બાર", "પંદર", "વીસ", "પચીસ", "ત્રીસ", "ચાલીસ", "પચાસ", "સો",
 ]);
 
 // Words that carry no product information.
@@ -38,10 +42,30 @@ const FILLERS = new Set([
   "का", "की", "के", "को", "है", "हैं", "भी", "वाला", "वाली", "वाले", "में", "से", "ये", "यह", "वो", "एक",
   "नहीं", "nahin", "nahi", "खतम", "खत्म", "khatam", "order", "आज", "बस", "इतना", "ही",
   "please", "ka", "ki", "ke", "hai", "bhi", "wala",
+  // Gujarati: "mane joie chhe" is "I need", "no / ni / nu / na" is "of".
+  "હા", "મને", "અમને", "જોઈએ", "જોઇએ", "છે", "આપો", "આપજો", "મોકલો", "મોકલી", "દો", "કરો", "કરી",
+  "નો", "ની", "નું", "ના", "ને", "થી", "પણ", "આ", "તે", "વાળું", "વાળા", "વાળી", "ઓર્ડર", "બસ", "હવે",
+  "નથી", "પતી", "ગયું", "ખલાસ", "આજે",
 ]);
 
 // Size words alone name no product: "बड़ा 1 carton" continues the product before it.
 const SIZE_WORDS = new Set(["छोटा", "छोटी", "छोटे", "बड़ा", "बड़ी", "बड़े", "chhota", "chota", "bada", "small", "large", "big", "medium"]);
+
+/**
+ * Gujarati words the catalogue's spoken names do not have, as the word they do
+ * have: its names are in Latin and Devanagari, so "ખાંડ" (sugar) or "નાના"
+ * (small) would match nothing. Sizes and the staples of a kirana shelf; a
+ * brand name comes back in Latin script whatever the language. Latin
+ * spellings only where no Hindi word reads the same ("mota" is Hindi too).
+ */
+const GUJARATI_WORDS: Record<string, string> = {
+  નાના: "small", નાનું: "small", નાની: "small", નાનો: "small", nana: "small", nanu: "small",
+  મોટા: "large", મોટું: "large", મોટી: "large", મોટો: "large",
+  ખાંડ: "sugar", khand: "sugar", મીઠું: "salt", mithu: "salt", તેલ: "oil", ચા: "tea",
+  લોટ: "atta", ચોખા: "rice", chokha: "rice", દાળ: "dal", તુવેર: "toor", tuver: "toor",
+  મગ: "moong", ચણા: "chana", હળદર: "haldi", જીરું: "jeera", ઘી: "ghee", દૂધ: "milk",
+  સાબુ: "soap", બિસ્કિટ: "biscuit", બિસ્કીટ: "biscuit", શેમ્પૂ: "shampoo", ટૂથપેસ્ટ: "toothpaste",
+};
 
 const isNumber = (token: string) => /^\d+(?:\.\d+)?$/.test(token);
 // \p{M} keeps Devanagari vowel signs, which are marks and not letters.
@@ -51,7 +75,12 @@ const clean = (token: string) =>
 const isSizeOnly = (part: string) => SIZE_WORDS.has(part) || /^\d/.test(part);
 
 function phraseFrom(segment: string, previousProduct: string): string {
-  const tokens = segment.toLowerCase().split(/\s+/).map(clean).filter(Boolean);
+  const tokens = segment
+    .toLowerCase()
+    .split(/\s+/)
+    .map(clean)
+    .filter(Boolean)
+    .map((token) => GUJARATI_WORDS[token] ?? token);
   const kept: string[] = [];
 
   for (let i = 0; i < tokens.length; i++) {
@@ -119,9 +148,10 @@ function packTokens(text: string): string[] {
   return (
     text
       .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
+      .replace(/[૦-૯]/g, (digit) => String(digit.charCodeAt(0) - 0x0ae6))
       .toLowerCase()
       // "1kg" and "500ml" are one word as heard; split the number from the unit.
-      .replace(/(\d)(?=[a-zऀ-ॿ])/g, "$1 ")
+      .replace(/(\d)(?=[a-zऀ-ॿ઀-૿])/g, "$1 ")
       .split(/[\s,।]+/)
       .map((token) => token.replace(/\.$/, ""))
       .filter(Boolean)
@@ -154,6 +184,7 @@ export function packOf(text: string): Pack | null {
 const COUNT_WORDS: Record<string, number> = {
   एक: 1, ek: 1, one: 1, दो: 2, do: 2, two: 2, तीन: 3, teen: 3, three: 3,
   चार: 4, char: 4, four: 4, पांच: 5, पाँच: 5, panch: 5, five: 5,
+  એક: 1, બે: 2, ત્રણ: 3, tran: 3, ચાર: 4, પાંચ: 5,
 };
 // "दे दो", "भेज दो": here "दो" is "give", not two.
 const VERBS_BEFORE_DO = new Set(["दे", "de", "कर", "kar", "भेज", "bhej", "हटा", "hata", "लगा", "laga"]);
