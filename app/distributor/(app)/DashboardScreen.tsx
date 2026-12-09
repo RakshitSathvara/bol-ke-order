@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { BoxIcon, ChevronRightIcon, InboxIcon, StoreIcon, TruckIcon } from "@/components/icons";
+import { StepPills } from "@/components/OrderProgress";
+import { BoxIcon, ChevronRightIcon, GearIcon, InboxIcon, StoreIcon, TruckIcon } from "@/components/icons";
 import {
   Card,
   EmptyState,
@@ -22,13 +23,16 @@ function OrderLink({ order }: { order: InboxOrder }) {
   return (
     <li className="border-b border-line last:border-b-0">
       <Link
-        href="/distributor/orders"
+        href={`/distributor/orders?order=${order.id}`}
         className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-surface-2 lg:px-5"
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{order.shop_name}</span>
           <span className="block truncate text-sm text-ink-3">
             {whenText(order.sent_at, t.lang)} · {t("{n} items", { n: order.line_count })}
+          </span>
+          <span className="mt-1 flex flex-wrap gap-1 empty:hidden">
+            <StepPills order={order} />
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-3">
@@ -70,11 +74,24 @@ export function DashboardScreen() {
     );
   }
 
-  const { counts, month, today, waiting, recent, demand } = data;
+  const { counts, month, today, waiting, deliveries, problems, recent, demand } = data;
 
   return (
     <>
-      <PageHeader title={data.name} subtitle={t("Orders from your shops, at a glance.")} />
+      <PageHeader
+        title={data.name}
+        subtitle={t("Orders from your shops, at a glance.")}
+        // The phone's tab bar has no room for it.
+        actions={
+          <Link
+            href="/distributor/settings"
+            aria-label={t("Settings")}
+            className="grid h-11 w-11 place-items-center rounded-xl text-ink-2 hover:bg-surface-2 lg:hidden"
+          >
+            <GearIcon />
+          </Link>
+        }
+      />
 
       <section className="rise overflow-hidden rounded-3xl bg-brand px-5 py-6 text-on-brand shadow-card lg:px-8 lg:py-7">
         <div className="flex flex-wrap items-center justify-between gap-5">
@@ -114,7 +131,7 @@ export function DashboardScreen() {
           icon={<BoxIcon />}
           label={t("This month")}
           value={rupees(month.value)}
-          sub={t(month.orders === 1 ? "{n} order · at MRP" : "{n} orders · at MRP", { n: month.orders })}
+          sub={t(month.orders === 1 ? "{n} order · at your rates" : "{n} orders · at your rates", { n: month.orders })}
         />
         <Stat
           icon={<StoreIcon />}
@@ -123,6 +140,25 @@ export function DashboardScreen() {
           sub={t("{n} catalogue items", { n: counts.catalogue_items })}
         />
       </div>
+
+      {[
+        { title: t("Problems reported"), orders: problems },
+        { title: t("To deliver, by day"), orders: deliveries },
+      ].map(
+        ({ title, orders }) =>
+          orders.length > 0 && (
+            <section key={title} className="mt-7">
+              <SectionTitle>{title}</SectionTitle>
+              <Card className="overflow-hidden">
+                <ul>
+                  {orders.map((order) => (
+                    <OrderLink key={order.id} order={order} />
+                  ))}
+                </ul>
+              </Card>
+            </section>
+          ),
+      )}
 
       <div className="mt-7 grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section>

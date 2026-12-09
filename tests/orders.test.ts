@@ -105,13 +105,13 @@ describe("sanitizeLines", () => {
       [
         {
           ...draft({ confidence: 7 }),
-          clarification: { question_hi: "Matic या normal?", options: ["Matic", "Normal", "Bar", "Liquid", 5] },
+          clarification: { question_hi: "Matic या normal?", options: ["Matic", "Normal", "Bar", "Liquid", "Powder", 5] },
         },
       ],
       known,
     )!;
     expect(line.confidence).toBe(1);
-    expect(line.clarification?.options).toEqual(["Matic", "Normal", "Bar"]);
+    expect(line.clarification?.options).toEqual(["Matic", "Normal", "Bar", "Liquid"]);
     expect(line.resolved_by).toBeNull();
   });
 });
@@ -143,6 +143,7 @@ describe("applyParsed", () => {
       ],
       removes_line_indexes: [],
       unavailable: [],
+      pending: [],
     });
     expect(result.map((line) => line.distributor_id)).toEqual(["gupta", null]);
     expect(result[1].clarification).toEqual({

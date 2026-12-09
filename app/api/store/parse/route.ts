@@ -58,18 +58,20 @@ function toOrderLine(row: LineRow): OrderLine {
 }
 
 /**
- * POST /api/store/parse { order_id, utterance_id }
+ * POST /api/store/parse { order_id, utterance_id, part? }
  * -> { lines: OrderLine[], clarifications: Clarification[], removes_line_indexes: number[] }
  *
  * The transcript is read from the saved utterance, not from the request, so
  * the only text that reaches the model is what speech-to-text produced.
+ * `part` is the stretch of it about this order, when he said several things
+ * at once; words that are not in the transcript are ignored.
  * Nothing is saved here except parse_ms; the phone saves lines separately.
  */
 export async function POST(request: Request) {
   const scope = await storeScope();
   if (!scope) return unauthorized();
 
-  let body: { order_id?: unknown; utterance_id?: unknown };
+  let body: { order_id?: unknown; utterance_id?: unknown; part?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -97,9 +99,11 @@ export async function POST(request: Request) {
   if (!utterance.data) {
     return NextResponse.json({ error: "utterance_not_found" }, { status: 404 });
   }
-  const transcript = asciiDigits((utterance.data.transcript ?? "").trim());
+  const whole = (utterance.data.transcript ?? "").trim();
+  const part = typeof body.part === "string" ? body.part.trim() : "";
+  const transcript = asciiDigits(part !== "" && whole.includes(part) ? part : whole);
   if (!transcript) {
-    return NextResponse.json({ lines: [], clarifications: [], removes_line_indexes: [], unavailable: [] });
+    return NextResponse.json({ lines: [], clarifications: [], removes_line_indexes: [], unavailable: [], pending: [] });
   }
 
   // Lines already on this order, and recent placed orders: the newest one of

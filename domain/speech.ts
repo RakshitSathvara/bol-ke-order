@@ -18,6 +18,9 @@ export const TTS_MODEL = "bulbul:v4-flash";
  */
 export const TTS_SPEAKER = "ishita_enhi_customer_expressive";
 
+/** Gujarati replies: one of the Gujarati personas in Sarvam's list for this model, 9 Dec 2026. Not yet chosen by ear. */
+export const TTS_SPEAKER_GU = "pooja_gu_customer";
+
 /**
  * How lively the voice is, 0.01 to 1 (Sarvam's default 0.6): higher sounds
  * more expressive and less flat, but too high can add artefacts. 0.8 since
@@ -272,6 +275,14 @@ const REMOVE_PHRASES = new Set([
 /** "हटा दो" said as the answer to a question about a line: take that line off. */
 export function isRemovePhrase(transcript: string): boolean {
   return REMOVE_PHRASES.has(normalise(transcript));
+}
+
+// "बाद में", "pending में रख दो": keep it until an agency has it.
+const PENDING_WORDS = /(बाद|पेंडिंग|इंतज़ार|इंतजार|પછી|પેન્ડિંગ|\bpending\b|\bbaad\b|\blater\b|\bpachhi\b|\bpachi\b)/i;
+
+/** Said as the answer to "another agency, later, or take it off?": keep it on pending orders. */
+export function isPendingPhrase(transcript: string): boolean {
+  return PENDING_WORDS.test(normalise(transcript));
 }
 
 /**

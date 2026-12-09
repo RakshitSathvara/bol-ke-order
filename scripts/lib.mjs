@@ -1,4 +1,5 @@
-/** Shared by the seed scripts: env from .env.local, a CSV reader, a Supabase client. */
+/** Shared by the seed scripts: env from .env.local, a CSV reader, dates, a Supabase client. */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
@@ -66,6 +67,47 @@ export function parseCsv(text) {
 
 export function readCatalogue() {
   return parseCsv(fs.readFileSync("domain/catalogue.csv", "utf8"));
+}
+
+let catalogue = null;
+
+/** One agency's row for a product, found by name, pack and variant, with its rate. */
+export function findItem(distributor, name, pack = "", variant = "") {
+  catalogue ??= readCatalogue();
+  const row = catalogue.find((item) => item.name === name && item.pack_size === pack && item.variant === variant);
+  if (!row) throw new Error(`Not in domain/catalogue.csv: ${name} ${variant} ${pack}`);
+  const stock = stockedBy(row).find((entry) => entry.name === distributor);
+  if (!stock) throw new Error(`${distributor} does not stock ${name} ${variant} ${pack}`);
+  return { row, stock, rate: Number((distributor === "gupta" && row.gupta_mrp) || row.mrp) };
+}
+
+/** Selling units in one carton, box, dozen or single. */
+export function unitsPer(unit, row) {
+  if (unit === row.unit) return 1;
+  if (unit === "carton") return Number(row.case_size) || 1;
+  if (unit === "box") return Number(row.box_size) || 1;
+  return unit === "dozen" ? 12 : 1;
+}
+
+export const money = (value) => Math.round(value * 100) / 100;
+
+/** The same name always gives the same id, so running a script again finds its own rows. */
+export function idFor(name) {
+  const hex = createHash("md5").update(`bko-demo:${name}`).digest("hex");
+  return [hex.slice(0, 8), hex.slice(8, 12), `4${hex.slice(13, 16)}`, `8${hex.slice(17, 20)}`, hex.slice(20, 32)].join("-");
+}
+
+// Days are yyyy-mm-dd in India, as in lib/dates.ts.
+const OFFSET_MS = 5.5 * 3_600_000;
+export const today = () => new Date(Date.now() + OFFSET_MS).toISOString().slice(0, 10);
+export const addDays = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+export const weekdayOf = (day) => new Date(`${day}T00:00:00Z`).getUTCDay();
+/** A time on a day in India, hours as a number: 9.5 is half past nine. */
+export const at = (day, hours) => new Date(Date.parse(`${day}T00:00:00Z`) - OFFSET_MS + hours * 3_600_000).toISOString();
+export function monthOf(day, move = 0) {
+  const date = new Date(`${day.slice(0, 7)}-01T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + move);
+  return date.toISOString().slice(0, 10);
 }
 
 export function database() {

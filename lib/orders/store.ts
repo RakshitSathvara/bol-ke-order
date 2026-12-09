@@ -7,11 +7,12 @@ import type {
   ResolvedBy,
   SavedLine,
 } from "@/domain/schema";
-import { asciiDigits, distributorNamed, isConfirmPhrase, isRemovePhrase } from "@/domain/speech";
+import { asciiDigits, distributorNamed, isPendingPhrase, isRemovePhrase } from "@/domain/speech";
 import { db } from "@/lib/db";
 import { supabaseMatchFn } from "@/lib/match/matcher";
 import { PACK_UNITS, packLabel, packOf, packsIn, samePack, type Pack } from "@/lib/match/phrases";
 import { listShopDistributors } from "@/lib/shop/distributors";
+import { ORDER_STEP_COLUMNS, orderSteps, placedTotal, type OrderStepRow } from "./steps";
 import {
   packAnswer,
   priceAnswer,
@@ -22,16 +23,28 @@ import {
 } from "./price";
 import {
   deltaVsLast,
-  estimateTotal,
-  lineTotal,
   looksLikeAnswer,
   pickUnique,
+  priceOf,
   quantityFromAnswer,
   sanitizeLines,
   spokenPhrase,
+  sumTotals,
+  todaysPrice,
   type CatalogueInfo,
 } from "./compute";
-import { distributorQuestion, itemName, routeLine, unavailableQuestion, type Offer } from "./route";
+import { OrderError } from "./errors";
+import { addPending, clearOrdered } from "./pending";
+import {
+  choicesFor,
+  distributorQuestion,
+  itemName,
+  rateFor,
+  routeLine,
+  unavailableQuestion,
+  type Choice,
+  type Offer,
+} from "./route";
 
 /**
  * Reading and saving a shop's orders. Every function takes the shop that is
@@ -43,33 +56,54 @@ import { distributorQuestion, itemName, routeLine, unavailableQuestion, type Off
  * per distributor, each in that distributor's inbox.
  */
 
-export class OrderError extends Error {
-  constructor(
-    readonly code:
-      | "not_found"
-      | "not_draft"
-      | "not_ready" // empty, or a question is still open
-      | "not_allowed"
-      | "invalid_lines"
-      | "invalid_line"
-      | "server",
-  ) {
-    super(code);
-    this.name = "OrderError";
-  }
-}
+export { OrderError } from "./errors";
 
 /** Orders the distributor has been given: they count as "the last order". */
 export const PLACED_STATUSES = ["sent", "accepted", "dispatched", "delivered"] as const;
 
 const LINE_COLUMNS =
-  "line_index, raw_phrase, brand, item, variant, pack_size, quantity, unit, catalogue_item_id, distributor_id, confidence, clarification, resolved_by, delta_vs_last";
+  "line_index, raw_phrase, brand, item, variant, pack_size, quantity, unit, catalogue_item_id, distributor_id, confidence, clarification, resolved_by, delta_vs_last, unit_price, units_per, accepted_quantity, received_quantity, received_reason, received_note, shortage_action";
 
-type LineRow = Omit<DraftLine, "confidence"> & {
-  line_index: number;
-  confidence: number | null;
-  delta_vs_last: Delta | null;
+const numberOr = (value: number | string | null): number | null => (value === null ? null : Number(value));
+
+/** What happened to a line after it was sent. */
+type PlacedLine = Pick<
+  SavedLine,
+  | "unit_price"
+  | "units_per"
+  | "accepted_quantity"
+  | "received_quantity"
+  | "received_reason"
+  | "received_note"
+  | "shortage_action"
+>;
+
+const NOT_PLACED: PlacedLine = {
+  unit_price: null,
+  units_per: null,
+  accepted_quantity: null,
+  received_quantity: null,
+  received_reason: null,
+  received_note: null,
+  shortage_action: null,
 };
+
+type LineRow = Omit<DraftLine, "confidence"> &
+  PlacedLine & {
+    line_index: number;
+    confidence: number | null;
+    delta_vs_last: Delta | null;
+  };
+
+const toPlaced = (row: LineRow): PlacedLine => ({
+  unit_price: numberOr(row.unit_price),
+  units_per: numberOr(row.units_per),
+  accepted_quantity: numberOr(row.accepted_quantity),
+  received_quantity: numberOr(row.received_quantity),
+  received_reason: row.received_reason,
+  received_note: row.received_note,
+  shortage_action: row.shortage_action,
+});
 
 const toDraft = (row: LineRow): DraftLine => ({
   raw_phrase: row.raw_phrase,
@@ -104,6 +138,9 @@ type OrderContext = {
   lines: DraftLine[];
   /** What each line was marked as when it was last saved. */
   storedDeltas: (Delta | null)[];
+  /** Saved prices and quantities, by position; only a placed order has them. */
+  placed: PlacedLine[];
+  steps: OrderStepRow;
   /** Each distributor's last placed order before this one. */
   lastOrders: Map<string, DraftLine[]>;
 };
@@ -124,7 +161,7 @@ async function loadContext(shopId: string, orderId: string): Promise<OrderContex
     db()
       .from("orders")
       .select(
-        `id, status, shop_id, distributor_id, created_at, sent_at, updated_at, distributor_note, order_lines(${LINE_COLUMNS})`,
+        `id, status, shop_id, distributor_id, created_at, sent_at, updated_at, distributor_note, ${ORDER_STEP_COLUMNS}, order_lines(${LINE_COLUMNS})`,
       )
       .eq("id", orderId)
       .eq("shop_id", shopId)
@@ -142,26 +179,38 @@ async function loadContext(shopId: string, orderId: string): Promise<OrderContex
   ]);
   if (order.error || placed.error) throw new OrderError("server");
   if (!order.data) throw new OrderError("not_found");
+  const row = order.data as unknown as OrderStepRow & {
+    id: string;
+    status: OrderView["status"];
+    distributor_id: string | null;
+    created_at: string;
+    sent_at: string | null;
+    updated_at: string;
+    distributor_note: string | null;
+    order_lines: unknown;
+  };
 
   const lastOrders = new Map<string, DraftLine[]>();
-  for (const row of placed.data) {
-    if (!row.distributor_id || lastOrders.has(row.distributor_id)) continue;
-    lastOrders.set(row.distributor_id, sortedLines(row.order_lines).map(toDraft));
+  for (const before of placed.data as unknown as { distributor_id: string | null; order_lines: unknown }[]) {
+    if (!before.distributor_id || lastOrders.has(before.distributor_id)) continue;
+    lastOrders.set(before.distributor_id, sortedLines(before.order_lines).map(toDraft));
   }
-  const own = sortedLines(order.data.order_lines);
+  const own = sortedLines(row.order_lines);
 
   return {
-    id: order.data.id,
-    status: order.data.status,
+    id: row.id,
+    status: row.status,
     shopId,
-    createdAt: order.data.created_at,
-    sentAt: order.data.sent_at,
-    updatedAt: order.data.updated_at,
-    distributorNote: order.data.distributor_note,
-    orderDistributorId: order.data.distributor_id,
+    createdAt: row.created_at,
+    sentAt: row.sent_at,
+    updatedAt: row.updated_at,
+    distributorNote: row.distributor_note,
+    orderDistributorId: row.distributor_id,
     distributors,
     lines: own.map(toDraft),
-    storedDeltas: own.map((row) => row.delta_vs_last),
+    storedDeltas: own.map((line) => line.delta_vs_last),
+    placed: own.map(toPlaced),
+    steps: row,
     lastOrders,
   };
 }
@@ -175,7 +224,7 @@ async function catalogueFor(
   if (unique.length === 0 || distributors.length === 0) return new Map();
   const { data, error } = await db()
     .from("catalogue_items")
-    .select("id, name, variant, pack_size, unit, mrp, case_size, distributor_id, product_key, in_stock")
+    .select("id, name, variant, pack_size, unit, mrp, case_size, box_size, distributor_id, product_key, in_stock")
     .in("distributor_id", distributors)
     .in("id", unique);
   if (error) throw new OrderError("server");
@@ -187,6 +236,7 @@ async function catalogueFor(
         label: [row.name, row.variant, row.pack_size].filter(Boolean).join(" "),
         mrp: row.mrp === null ? null : Number(row.mrp),
         case_size: row.case_size,
+        box_size: row.box_size,
         pack_size: row.pack_size,
         unit: row.unit,
         distributor_id: row.distributor_id,
@@ -211,7 +261,15 @@ async function offersFor(
     offers.set(
       id,
       info.distributor_id
-        ? [{ distributor_id: info.distributor_id, catalogue_item_id: id, in_stock: info.in_stock !== false }]
+        ? [
+            {
+              distributor_id: info.distributor_id,
+              catalogue_item_id: id,
+              in_stock: info.in_stock !== false,
+              mrp: info.mrp,
+              packing: { unit: info.unit, case_size: info.case_size, box_size: info.box_size },
+            },
+          ]
         : [],
     );
   }
@@ -222,7 +280,7 @@ async function offersFor(
 
   const { data, error } = await db()
     .from("catalogue_items")
-    .select("id, distributor_id, product_key, in_stock")
+    .select("id, distributor_id, product_key, in_stock, mrp, unit, case_size, box_size")
     .in("distributor_id", distributors)
     .in("product_key", keys);
   if (error) throw new OrderError("server");
@@ -232,7 +290,13 @@ async function offersFor(
       id,
       data
         .filter((row) => row.product_key === info.product_key)
-        .map((row) => ({ distributor_id: row.distributor_id, catalogue_item_id: row.id, in_stock: row.in_stock })),
+        .map((row) => ({
+          distributor_id: row.distributor_id,
+          catalogue_item_id: row.id,
+          in_stock: row.in_stock,
+          mrp: numberOr(row.mrp),
+          packing: { unit: row.unit, case_size: row.case_size, box_size: row.box_size },
+        })),
     );
   }
   return offers;
@@ -295,15 +359,23 @@ function toView(
   const saved: SavedLine[] = lines.map((line, index) => {
     const info = catalogue.get(line.catalogue_item_id ?? "");
     const last = line.distributor_id ? (context.lastOrders.get(line.distributor_id) ?? []) : null;
+    // A sent order is shown at the prices it was sent with. One sent before
+    // they were saved shows today's, and the screen says so.
+    const placed = (live ? undefined : context.placed[index]) ?? NOT_PLACED;
+    const kept = !live && placed.unit_price !== null;
+    const price = kept ? { unit_price: placed.unit_price, units_per: placed.units_per } : todaysPrice(line, info);
     return {
       ...line,
+      ...placed,
+      ...price,
+      price_saved: live || kept || info === undefined,
       delta_vs_last: live
         ? last
           ? deltaVsLast(line, last, catalogue)
           : null
         : (context.storedDeltas[index] ?? null),
       label: info?.label ?? null,
-      line_total: lineTotal(line, info),
+      line_total: priceOf(placed.accepted_quantity ?? line.quantity, price.units_per, price.unit_price),
     };
   });
   return {
@@ -313,7 +385,9 @@ function toView(
     sent_at: context.sentAt,
     updated_at: context.updatedAt,
     distributor_note: context.distributorNote,
-    estimated_total: estimateTotal(lines, catalogue),
+    estimated_total: live ? sumTotals(saved.map((line) => line.line_total)) : placedTotal(context.steps),
+    prices_are_todays: saved.some((line) => !line.price_saved),
+    ...orderSteps(context.steps),
     lines: saved,
     distributor_id: context.orderDistributorId,
     distributors: context.distributors,
@@ -336,11 +410,54 @@ export async function getOrder(shopId: string, orderId: string): Promise<OrderVi
   // A cancelled order is kept only for its history; to the shop it is gone.
   if (context.status === "cancelled") throw new OrderError("not_found");
   const catalogue = await catalogueFor(distributorIds(context), contextIds(context, context.lines));
-  return toView(context, context.lines, catalogue);
+  return withRates(context, toView(context, context.lines, catalogue), catalogue);
 }
 
-/** A saved line as the database functions take it. */
-const lineRow = (line: SavedLine) => ({
+/** Part of it could not be supplied, and the shop has not said what to do about that. */
+export const isShort = (line: Pick<SavedLine, "quantity" | "accepted_quantity" | "shortage_action">): boolean =>
+  line.accepted_quantity !== null && line.accepted_quantity < (line.quantity ?? 0) && line.shortage_action === null;
+
+/**
+ * The draft's lines, each with every agency's rate for it, when more than one of
+ * them sells it. On a placed order, the same for a line its agency is short of:
+ * the rest can come from another.
+ */
+async function withRates(
+  context: OrderContext,
+  view: OrderView,
+  catalogue: ReadonlyMap<string, CatalogueInfo>,
+): Promise<OrderView> {
+  const wanted = view.status === "draft" ? view.lines : view.status === "declined" ? [] : view.lines.filter(isShort);
+  if (wanted.length === 0) return view;
+  const onOrder = new Map<string, CatalogueInfo>();
+  for (const id of idsOf(wanted)) {
+    const info = catalogue.get(id);
+    if (info) onOrder.set(id, info);
+  }
+  const offers = await offersFor(distributorIds(context), onOrder);
+  return {
+    ...view,
+    lines: view.lines.map((line) => {
+      const of = offers.get(line.catalogue_item_id ?? "") ?? [];
+      if (of.length < 2 || !wanted.includes(line)) return line;
+      const rates = context.distributors.flatMap((distributor) =>
+        of
+          .filter((offer) => offer.distributor_id === distributor.id)
+          .map((offer) => ({
+            distributor_id: offer.distributor_id,
+            catalogue_item_id: offer.catalogue_item_id,
+            rate: rateFor(line.unit, offer),
+            in_stock: offer.in_stock,
+          })),
+      );
+      return { ...line, rates };
+    }),
+  };
+}
+
+/** A saved line as the database functions take it. Its price is kept only once it is sent. */
+const lineRow = (line: SavedLine, sending = false) => ({
+  ...(sending ? { unit_price: line.unit_price, units_per: line.units_per } : {}),
   raw_phrase: line.raw_phrase,
   brand: line.brand,
   item: line.item,
@@ -391,46 +508,78 @@ async function applyMoves(
 }
 
 /**
+ * The stock check every save and every send goes through, however a line got
+ * onto the order: by voice, from a past order, from a monthly draft or by
+ * hand. A line whose agency is out of it loses that agency and is routed
+ * again below, which asks the shop what to do. A line already asked about is
+ * looked at again too, since the goods may be back.
+ */
+function releaseOutOfStock(lines: DraftLine[], catalogue: ReadonlyMap<string, CatalogueInfo>): DraftLine[] {
+  return lines.map((line) => {
+    const info = catalogue.get(line.catalogue_item_id ?? "");
+    if (!info) return line;
+    const waiting = line.clarification?.kind === "unavailable";
+    if (!waiting && (line.clarification || info.in_stock !== false)) return line;
+    return { ...line, distributor_id: null, clarification: null };
+  });
+}
+
+/**
  * A line with neither a distributor nor an open question is routed here: say
  * a count was tapped in while "किससे मंगाएं?" was still to come. So the rules
  * of lib/orders/route.ts hold however a line was changed: it is assigned to a
- * distributor or the shop is asked. A line no distributor can supply any more
- * is asked about too ("हटा दें?"), so it never drops off the order unseen.
+ * distributor or the shop is asked. A line its agency, or every agency, is out
+ * of is asked about too, so it never drops off the order unseen and never
+ * changes agency by itself.
  */
 async function routeWaiting(
   context: OrderContext,
-  lines: DraftLine[],
+  given: DraftLine[],
   catalogue: Map<string, CatalogueInfo>,
 ): Promise<DraftLine[]> {
+  const lines = releaseOutOfStock(given, catalogue);
+  const released = new Set(lines.flatMap((line, index) => (line === given[index] ? [] : [index])));
   const waiting = lines.filter((line) => line.distributor_id === null && !line.clarification);
   if (waiting.length === 0) return lines;
   const ids = distributorIds(context);
   const routing = await routingFor(context.shopId, context.distributors, idsOf(waiting));
   const added: string[] = [];
-  const routed = lines.map((line): DraftLine => {
+  const routed = lines.map((line, index): DraftLine => {
     if (line.distributor_id !== null || line.clarification) return line;
     const itemId = line.catalogue_item_id;
     const route = routeLine({
       offers: itemId ? routing.offersFor(itemId) : [],
       shopDistributors: ids,
       lastSupplier: itemId ? routing.lastSupplierFor(itemId) : null,
-      current: null,
+      // The agency it was for, when that one is out of it: never changed without asking.
+      current: released.has(index) ? (catalogue.get(itemId ?? "")?.distributor_id ?? null) : null,
     });
     if (route.kind === "assigned") {
       if (!catalogue.has(route.catalogue_item_id)) added.push(route.catalogue_item_id);
-      return { ...line, distributor_id: route.distributor_id, catalogue_item_id: route.catalogue_item_id };
+      return {
+        ...line,
+        distributor_id: route.distributor_id,
+        catalogue_item_id: route.catalogue_item_id,
+        resolved_by: line.resolved_by ?? "auto",
+      };
     }
+    const name = (itemId ? routing.labelFor(itemId) : null) ?? itemName(line);
     if (route.kind === "unavailable") {
-      return { ...line, clarification: unavailableQuestion(line.item), resolved_by: null };
+      return { ...line, clarification: unavailableQuestion(name), resolved_by: null };
     }
-    return {
-      ...line,
-      clarification: distributorQuestion(
-        line.item,
-        context.distributors.filter((distributor) => route.distributor_ids.includes(distributor.id)),
-      ),
-      resolved_by: null,
-    };
+    const offers = itemId ? routing.offersFor(itemId) : [];
+    const choices = choicesFor(context.distributors, route.distributor_ids, offers, line.unit);
+    if (route.kind === "out") {
+      if (!catalogue.has(route.catalogue_item_id)) added.push(route.catalogue_item_id);
+      const outAt = context.distributors.find((distributor) => distributor.id === route.out_at);
+      return {
+        ...line,
+        catalogue_item_id: route.catalogue_item_id,
+        clarification: unavailableQuestion(name, outAt?.name ?? null, choices),
+        resolved_by: null,
+      };
+    }
+    return { ...line, clarification: distributorQuestion(line.item, choices), resolved_by: null };
   });
   for (const [id, info] of await catalogueFor(ids, added)) catalogue.set(id, info);
   return routed;
@@ -453,14 +602,14 @@ async function persist(context: OrderContext, rawLines: unknown): Promise<OrderV
   const view = toView(context, lines, catalogue);
   const { error } = await db().rpc("replace_order_lines", {
     p_order_id: context.id,
-    p_lines: view.lines.map(lineRow),
+    p_lines: view.lines.map((line) => lineRow(line)),
     p_estimated_total: view.estimated_total,
   });
   if (error) {
     console.error("orders: save failed", error.code);
     throw new OrderError(error.code === "P0002" ? "not_draft" : "server");
   }
-  return view;
+  return withRates(context, view, catalogue);
 }
 
 /** Replaces the order's lines with what the phone sent, after checking them. */
@@ -477,8 +626,10 @@ export type ResolveResult = {
   resolved: boolean;
   alias_added: boolean;
   order: OrderView;
-  /** Items the answer took off because no distributor can supply them now. */
+  /** Items the answer took off because no distributor can supply them now. They are on pending orders. */
   unavailable: string[];
+  /** The item he chose to keep on pending orders instead. */
+  kept_pending?: string;
 };
 
 /** Remembers how this shop says a product. Never fails the caller. */
@@ -590,20 +741,24 @@ async function askWhatIsMissing(
   next: DraftLine,
   source: Exclude<ResolvedBy, "auto">,
 ): Promise<boolean> {
-  let choices: Distributor[] = [];
+  let choices: Choice[] = [];
+  // Its usual agency is out of it and another has it: the save asks about that (routeWaiting).
+  let usualIsOut = false;
   if (next.distributor_id === null) {
-    const offered = next.catalogue_item_id
-      ? (await routingFor(shopId, context.distributors, [next.catalogue_item_id]))
-          .offersFor(next.catalogue_item_id)
-          .filter((offer) => offer.in_stock)
-          .map((offer) => offer.distributor_id)
-      : [];
-    choices = context.distributors.filter((distributor) => offered.includes(distributor.id));
+    const itemId = next.catalogue_item_id;
+    const routing = itemId ? await routingFor(shopId, context.distributors, [itemId]) : null;
+    const all = itemId && routing ? routing.offersFor(itemId) : [];
+    const having = all.filter((offer) => offer.in_stock);
+    choices = choicesFor(context.distributors, having.map((offer) => offer.distributor_id), having, next.unit);
     if (choices.length === 0) return false;
+    const last = itemId && routing ? routing.lastSupplierFor(itemId) : null;
+    usualIsOut = all.some((offer) => offer.distributor_id === last && !offer.in_stock);
   }
   if (next.quantity === null) {
     next.clarification = { question_hi: `${next.item} कितने ${next.unit}?`, options: [] };
     next.resolved_by = null;
+  } else if (next.distributor_id === null && usualIsOut) {
+    next.clarification = null;
   } else if (next.distributor_id === null) {
     next.clarification = distributorQuestion(next.item, choices);
     next.resolved_by = null;
@@ -676,7 +831,8 @@ async function splitByPack(
  * Applies an answer to one line's open question.
  * - A distributor question is answered by a distributor's name, or by
  *   "हटा दो", which takes the line off.
- * - "… अभी available नहीं है। हटा दें?" is answered by "हटा दो" or "हाँ".
+ * - "… Sharma Traders के पास खत्म है।" is answered by another agency's name, by
+ *   "बाद के लिए रखो" (pending orders) or by "हटा दो".
  * - A number answers "how many?".
  * - A pack size ("1 kg") picks that pack of the product; two or more packs
  *   ("एक 70 ग्राम वाला और एक 280 ग्राम वाला") make one line per pack.
@@ -685,7 +841,7 @@ async function splitByPack(
  * A resolved match is remembered as this shop's word for the product, so the
  * question is not asked again. Whatever is still missing is asked next:
  * the count first, then the distributor. A line no distributor can supply
- * now is taken off instead, and named in `unavailable` for the shop.
+ * now goes on pending orders instead, and is named in `unavailable`.
  */
 export async function resolveLine(
   shopId: string,
@@ -727,10 +883,19 @@ export async function resolveLine(
 
   const text = asciiDigits(answer.trim()).slice(0, 200);
   if (text === "") return unresolved();
-  if (line.clarification.kind === "unavailable") {
-    return isRemovePhrase(text) || isConfirmPhrase(text) ? replaceWith([]) : unresolved();
-  }
-  const asksDistributor = line.clarification.kind === "distributor";
+  const keepPending = async (parts: DraftLine[]) => {
+    for (const part of parts) {
+      await addPending(shopId, {
+        name: await nameOf(part),
+        catalogue_item_id: part.catalogue_item_id,
+        quantity: part.quantity ?? 1,
+        unit: part.unit,
+      });
+    }
+  };
+  // Both questions can be answered with an agency's name or "हटा दो".
+  const outOfStock = line.clarification.kind === "unavailable";
+  const asksDistributor = outOfStock || line.clarification.kind === "distributor";
   const packs = asksDistributor ? [] : packsIn(text);
   // A long spoken reply is a new order line, not an answer, unless it only
   // says packs of this line's product. A tap is always an answer.
@@ -741,6 +906,10 @@ export async function resolveLine(
   if (asksDistributor) {
     // "हटा दो": an item he would rather drop.
     if (isRemovePhrase(text)) return replaceWith([]);
+    if (outOfStock && isPendingPhrase(text)) {
+      await keepPending([line]);
+      return { ...(await replaceWith([])), kept_pending: await nameOf(line) };
+    }
     const target = distributorNamed(text, context.distributors);
     if (!target) return unresolved();
     const next: DraftLine = { ...line, distributor_id: target.id };
@@ -761,6 +930,7 @@ export async function resolveLine(
     if (source === "voice" && !aboutThisLine(text, line)) return unresolved();
     const split = await splitByPack(shopId, context, line, packs, source);
     if (!split) return unresolved();
+    await keepPending(split.unavailable);
     return replaceWith(split.parts, null, await Promise.all(split.unavailable.map(nameOf)));
   }
 
@@ -771,6 +941,7 @@ export async function resolveLine(
   if (quantity !== null) {
     next.quantity = quantity;
     if (!(await askWhatIsMissing(shopId, context, next, source))) {
+      await keepPending([next]);
       return replaceWith([], null, [await nameOf(next)]);
     }
     return replaceWith([next]);
@@ -793,6 +964,7 @@ export async function resolveLine(
   const available =
     (await matchAndRoute(shopId, context, next, chosen, line.distributor_id)) &&
     (await askWhatIsMissing(shopId, context, next, source));
+  if (!available) await keepPending([next]);
   // His word for the product is worth keeping even while it is out of stock.
   return available ? replaceWith([next], chosen) : replaceWith([], chosen, [await nameOf(next)]);
 }
@@ -884,6 +1056,10 @@ export type SendResult = {
  * With `onlyDistributorId` ("sirf Sharma ko bhej do") only that distributor's
  * lines go, and the rest stay on the draft. Refused while what would be sent
  * is empty, has an open question, or has a line with no distributor yet.
+ *
+ * Stock and prices are looked at once more here. An item that has run out since
+ * it was added becomes a question on the draft and nothing is sent; what is
+ * sent keeps the prices of this moment.
  */
 export async function sendOrder(
   shopId: string,
@@ -896,6 +1072,11 @@ export async function sendOrder(
   if (onlyDistributorId && !ids.includes(onlyDistributorId)) throw new OrderError("not_allowed");
 
   const catalogue = await catalogueFor(ids, contextIds(context, context.lines));
+  const checked = releaseOutOfStock(context.lines, catalogue);
+  if (checked.some((line, index) => line !== context.lines[index] && !context.lines[index].clarification)) {
+    await persist(context, context.lines);
+    throw new OrderError("not_ready");
+  }
   const view = toView(context, context.lines, catalogue);
   const going = onlyDistributorId
     ? view.lines.filter((line) => line.distributor_id === onlyDistributorId)
@@ -912,20 +1093,28 @@ export async function sendOrder(
     .filter((lines) => lines.length > 0)
     .map((lines) => ({
       distributor_id: lines[0].distributor_id,
-      lines: lines.map(lineRow),
-      total: estimateTotal(lines, catalogue),
+      lines: lines.map((line) => lineRow(line, true)),
+      total: sumTotals(lines.map((line) => line.line_total)),
     }));
 
   const { data, error } = await db().rpc("send_draft", {
     p_order_id: orderId,
     p_parts: parts,
-    p_rest_lines: staying.map(lineRow),
-    p_rest_total: estimateTotal(staying, catalogue),
+    p_rest_lines: staying.map((line) => lineRow(line)),
+    p_rest_total: sumTotals(staying.map((line) => line.line_total)),
   });
   if (error) {
     console.error("orders: send failed", error.code);
     throw new OrderError(error.code === "P0002" ? "not_draft" : "server");
   }
+  // What was sent is no longer pending.
+  await clearOrdered(
+    shopId,
+    going.flatMap((line) => {
+      const info = catalogue.get(line.catalogue_item_id ?? "");
+      return info ? [info.product_key ?? info.id] : [];
+    }),
+  );
   const sent = await Promise.all((data as string[]).map((id) => getOrder(shopId, id)));
   return { sent, draft: await getOrder(shopId, orderId) };
 }
@@ -949,7 +1138,8 @@ export async function cancelSentOrder(shopId: string, orderId: string): Promise<
 
 /**
  * Copies a past order's lines into the open draft. They replace that
- * distributor's lines on the draft; other distributors' lines stay.
+ * distributor's lines on the draft; other distributors' lines stay. An item
+ * that has run out since is asked about, like one ordered by voice.
  */
 export async function repeatOrder(shopId: string, orderId: string): Promise<OrderView> {
   const source = await loadContext(shopId, orderId);
@@ -957,7 +1147,11 @@ export async function repeatOrder(shopId: string, orderId: string): Promise<Orde
   const draft = await loadContext(shopId, await ensureDraft(shopId));
   if (draft.id === source.id) return getOrder(shopId, draft.id);
   const from = source.orderDistributorId;
-  const kept = from ? draft.lines.filter((line) => line.distributor_id !== from) : [];
+  // A line waiting on a question has no agency yet: it goes when the repeated order has the same item.
+  const again = new Set(source.lines.map((line) => line.catalogue_item_id));
+  const kept = from
+    ? draft.lines.filter((line) => (line.distributor_id ? line.distributor_id !== from : !again.has(line.catalogue_item_id)))
+    : [];
   return persist(draft, [
     ...kept,
     ...source.lines.map((line) => ({
@@ -967,4 +1161,64 @@ export async function repeatOrder(shopId: string, orderId: string): Promise<Orde
       distributor_id: from ?? line.distributor_id,
     })),
   ]);
+}
+
+/**
+ * Adds lines to the open draft from somewhere other than the mic: the missing
+ * part of a short order, a pending item, a monthly draft. A product already on
+ * the draft from the same agency and in the same unit has its quantity raised
+ * or, with `replace`, set; anything else is a line of its own. Every line goes
+ * through the same stock check as a spoken one.
+ */
+export async function addToDraft(
+  shopId: string,
+  items: { catalogue_item_id: string; quantity: number; unit: DraftLine["unit"]; replace?: boolean }[],
+): Promise<OrderView> {
+  const draft = await loadContext(shopId, await ensureDraft(shopId));
+  const ids = distributorIds(draft);
+  const catalogue = await catalogueFor(ids, items.map((item) => item.catalogue_item_id));
+  const lines = [...draft.lines];
+  for (const item of items) {
+    const info = catalogue.get(item.catalogue_item_id);
+    if (!info) throw new OrderError("invalid_lines");
+    const at = lines.findIndex(
+      (line) =>
+        line.catalogue_item_id === item.catalogue_item_id && (item.replace === true || line.unit === item.unit),
+    );
+    if (at !== -1) {
+      lines[at] = {
+        ...lines[at],
+        unit: item.unit,
+        quantity: item.replace ? item.quantity : (lines[at].quantity ?? 0) + item.quantity,
+        // A question about the product or the agency stays; one about the count is answered.
+        clarification: lines[at].quantity === null ? null : lines[at].clarification,
+      };
+      continue;
+    }
+    lines.push({
+      raw_phrase: "",
+      brand: null,
+      item: info.label,
+      variant: null,
+      pack_size: null,
+      quantity: item.quantity,
+      unit: item.unit,
+      catalogue_item_id: item.catalogue_item_id,
+      confidence: 1,
+      clarification: null,
+      resolved_by: "tap",
+      distributor_id: info.distributor_id ?? null,
+    });
+  }
+  return persist(draft, lines);
+}
+
+/** These products' rows at the shop's agencies: for choosing where to order from. */
+export async function offersForItems(
+  distributors: Distributor[],
+  catalogueItemIds: string[],
+): Promise<{ offers: Map<string, Offer[]>; catalogue: Map<string, CatalogueInfo> }> {
+  const ids = distributors.map((distributor) => distributor.id);
+  const catalogue = await catalogueFor(ids, catalogueItemIds);
+  return { offers: await offersFor(ids, catalogue), catalogue };
 }

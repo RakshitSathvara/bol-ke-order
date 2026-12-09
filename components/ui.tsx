@@ -283,6 +283,7 @@ export function Stat({
 /** The inside of one order row: when, how much, and where it stands. */
 export function OrderRowBody({
   order,
+  children,
 }: {
   order: {
     status: OrderStatus;
@@ -292,6 +293,8 @@ export function OrderRowBody({
     /** Whose inbox a placed order is in. */
     distributor_name?: string | null;
   };
+  /** Anything more to say about it, under the date. */
+  children?: ReactNode;
 }) {
   const t = useT();
   return (
@@ -302,6 +305,7 @@ export function OrderRowBody({
           {relativeDay(order.created_at, t.lang)} · {t("{n} items", { n: order.line_count })}
           {order.distributor_name ? ` · ${order.distributor_name}` : ""}
         </span>
+        {children && <span className="mt-1 flex flex-wrap gap-1 empty:hidden">{children}</span>}
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-3">
         <span className="w-20 text-right font-semibold tabular-nums">

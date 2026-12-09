@@ -29,6 +29,8 @@ export type ResolveResponse = {
   order: OrderView;
   /** Items the answer took off because no distributor can supply them now. */
   unavailable?: string[];
+  /** The item he chose to keep on pending orders. */
+  kept_pending?: string;
 };
 
 export const fetchOrder = (orderId: string, fetchImpl: typeof fetch = fetch) =>
@@ -100,11 +102,13 @@ export async function askQuestion(
   orderId: string,
   utteranceId: string,
   fetchImpl: typeof fetch = fetch,
+  /** He asked about a rate in words of his own. */
+  understood = false,
 ): Promise<PriceResponse> {
   try {
     const response = await fetchImpl(
       `/api/store/orders/${orderId}/ask`,
-      json("POST", { utterance_id: utteranceId }),
+      json("POST", understood ? { utterance_id: utteranceId, understood } : { utterance_id: utteranceId }),
     );
     if (response.status === 401) return { ok: false, reason: "unauthorized" };
     const body = (await response.json()) as {

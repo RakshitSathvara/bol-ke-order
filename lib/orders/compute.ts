@@ -26,6 +26,8 @@ export type CatalogueInfo = {
   label: string;
   mrp: number | null;
   case_size: number | null;
+  /** Selling units in a box; null when the agency has not given it. */
+  box_size?: number | null;
   /** The pack ("2 kg"); null for goods sold loose by weight. */
   pack_size?: string | null;
   /** What one of it is called: piece, packet, kg. */
@@ -50,7 +52,7 @@ function question(value: unknown): LineQuestion | null {
   const questionHi = text(raw.question_hi);
   if (!questionHi) return null;
   const options = Array.isArray(raw.options)
-    ? raw.options.map(text).filter((option): option is string => option !== null).slice(0, 3)
+    ? raw.options.map(text).filter((option): option is string => option !== null).slice(0, 4)
     : [];
   return raw.kind === "distributor" || raw.kind === "unavailable"
     ? { question_hi: questionHi, options, kind: raw.kind }
@@ -190,30 +192,61 @@ export function applyParsed(current: DraftLine[], parsed: ParsedOrder | RoutedOr
   );
 }
 
-/** Selling units in one ordered unit: a carton holds case_size, a dozen 12. */
-export function unitsPerOrderUnit(unit: Unit, caseSize: number | null): number {
-  if (unit === "carton") return caseSize ?? 1;
-  if (unit === "dozen") return 12;
-  return 1;
+export const money = (value: number): number => Math.round(value * 100) / 100;
+
+/** What the conversion between units needs to know about a product. */
+export type Packing = Pick<CatalogueInfo, "unit" | "case_size" | "box_size">;
+
+/**
+ * Selling units in one ordered unit: a carton holds case_size, a box box_size,
+ * a dozen 12. Null when the size is not known: then the price is not known
+ * either, and nothing is guessed. A product sold by the box is counted in
+ * boxes, and a piece of it is a part of one.
+ */
+export function unitsPerOrderUnit(unit: Unit, packing: Packing): number | null {
+  if (unit === packing.unit) return 1;
+  if (unit === "carton") return packing.case_size;
+  if (unit === "box") return packing.box_size ?? null;
+  if (packing.unit === "box") {
+    if (!packing.box_size) return null;
+    return (unit === "dozen" ? 12 : 1) / packing.box_size;
+  }
+  return unit === "dozen" ? 12 : 1;
 }
 
-/** Estimated value of one line at MRP, or null if it cannot be priced. */
-export function lineTotal(line: DraftLine, info: CatalogueInfo | undefined): number | null {
-  if (!info || info.mrp === null || line.quantity === null) return null;
-  const total = line.quantity * unitsPerOrderUnit(line.unit, info.case_size) * info.mrp;
-  return Math.round(total * 100) / 100;
+/**
+ * The one price calculation, for lists, details, summaries and speech: a
+ * quantity, times the selling units in its unit, times the agency's rate.
+ */
+export function priceOf(quantity: number | null, unitsPer: number | null, unitPrice: number | null): number | null {
+  return quantity === null || unitsPer === null || unitPrice === null ? null : money(quantity * unitsPer * unitPrice);
 }
+
+/** The price and size a line has in today's catalogue. */
+export function todaysPrice(
+  line: Pick<DraftLine, "unit">,
+  info: CatalogueInfo | undefined,
+): { unit_price: number | null; units_per: number | null } {
+  return info
+    ? { unit_price: info.mrp, units_per: unitsPerOrderUnit(line.unit, info) }
+    : { unit_price: null, units_per: null };
+}
+
+/** Estimated value of one line at the agency's rate today, or null if it cannot be priced. */
+export function lineTotal(line: Pick<DraftLine, "unit" | "quantity">, info: CatalogueInfo | undefined): number | null {
+  const { unit_price: price, units_per: per } = todaysPrice(line, info);
+  return priceOf(line.quantity, per, price);
+}
+
+/** Adds up what is known; a line whose price is not known adds nothing. */
+export const sumTotals = (totals: (number | null)[]): number =>
+  money(totals.reduce<number>((sum, total) => sum + (total ?? 0), 0));
 
 export function estimateTotal(
   lines: DraftLine[],
   catalogue: ReadonlyMap<string, CatalogueInfo>,
 ): number {
-  const sum = lines.reduce(
-    (total, line) =>
-      total + (lineTotal(line, catalogue.get(line.catalogue_item_id ?? "")) ?? 0),
-    0,
-  );
-  return Math.round(sum * 100) / 100;
+  return sumTotals(lines.map((line) => lineTotal(line, catalogue.get(line.catalogue_item_id ?? ""))));
 }
 
 type Comparable = Pick<DraftLine, "catalogue_item_id" | "item" | "pack_size" | "quantity" | "unit">;
@@ -240,9 +273,13 @@ export function deltaVsLast(
   const key = lineKey(line, catalogue);
   const before = lastOrder.find((other) => lineKey(other, catalogue) === key);
   if (!before || before.quantity === null) return "new";
-  const caseSize = catalogue.get(line.catalogue_item_id ?? "")?.case_size ?? null;
-  const now = line.quantity * unitsPerOrderUnit(line.unit, caseSize);
-  const then = before.quantity * unitsPerOrderUnit(before.unit, caseSize);
+  const packing = catalogue.get(line.catalogue_item_id ?? "") ?? { case_size: null };
+  const per = unitsPerOrderUnit(line.unit, packing);
+  const perBefore = unitsPerOrderUnit(before.unit, packing);
+  // Two different units of unknown size cannot be compared.
+  if (line.unit !== before.unit && (per === null || perBefore === null)) return null;
+  const now = line.quantity * (per ?? 1);
+  const then = before.quantity * (perBefore ?? 1);
   if (now === then) return "same";
   return now > then ? "more" : "less";
 }

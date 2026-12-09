@@ -1,6 +1,6 @@
 import type { Unit } from "@/domain/schema";
 import { splitPhrases } from "@/lib/match/phrases";
-import { unitsPerOrderUnit, type CatalogueInfo } from "./compute";
+import { priceOf, unitsPerOrderUnit, type CatalogueInfo } from "./compute";
 
 /**
  * Questions the shopkeeper asks instead of ordering:
@@ -108,6 +108,14 @@ export function packAnswer(info: CatalogueInfo, container: Unit | null): PriceAn
       speech_text: `${info.label}, 1 dozen में 12 ${each}।`,
     };
   }
+  // A carton unless he asked about a box.
+  if (container === "box" && info.unit !== "box") {
+    if (!info.box_size) return null;
+    return {
+      answer_hi: `${info.label}: 1 box में ${info.box_size} ${each}`,
+      speech_text: `${info.label}, 1 box में ${info.box_size} ${each}।`,
+    };
+  }
   if (info.case_size === null) return null;
   return {
     answer_hi: `${info.label}: 1 carton में ${info.case_size} ${each}`,
@@ -115,10 +123,15 @@ export function packAnswer(info: CatalogueInfo, container: Unit | null): PriceAn
   };
 }
 
-/** The price of one unit of a catalogue item, as a sentence. */
+/** The price of one unit of a catalogue item, as a sentence. Never a guess: an unknown box or carton is said to be so. */
 export function priceAnswer(info: CatalogueInfo, unit: Unit): PriceAnswer | null {
   if (info.mrp === null) return null;
-  const price = Math.round(info.mrp * unitsPerOrderUnit(unit, info.case_size));
+  const exact = priceOf(1, unitsPerOrderUnit(unit, info), info.mrp);
+  if (exact === null) {
+    const text = `${info.label}: 1 ${unit} का दाम पता नहीं`;
+    return { answer_hi: text, speech_text: `${info.label}, 1 ${unit} का दाम पता नहीं है।` };
+  }
+  const price = Math.round(exact);
   return {
     answer_hi: `${info.label}: 1 ${unit} लगभग ₹${price.toLocaleString("en-IN")}`,
     speech_text: `${info.label}, 1 ${unit} लगभग ${price} रुपये।`,

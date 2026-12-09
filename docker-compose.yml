@@ -23,6 +23,21 @@ services:
       timeout: 5s
       retries: 60
 
+  # Applies migrations newer than the database, then finishes. A database kept
+  # from an earlier version is brought up to date without losing anything.
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/db.Dockerfile
+    command: ["migrate"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    depends_on:
+      db:
+        condition: service_healthy
+
   # Serves the database the way Supabase's API does.
   postgrest:
     image: postgrest/postgrest:v12.2.12
@@ -32,8 +47,8 @@ services:
       PGRST_DB_EXTRA_SEARCH_PATH: public, extensions
       PGRST_DB_ANON_ROLE: service_role
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   # Puts PostgREST at the address the app expects of Supabase (/rest/v1).
   gateway:
@@ -48,8 +63,8 @@ services:
       timeout: 5s
       retries: 60
 
-  # Loads both distributors' catalogues (120 items each, 30 products in both)
-  # and three past orders with each.
+  # Loads both distributors' catalogues (30 products are in both), six months of
+  # past orders, and the shop's demo stock, sales and payments.
   # Runs on every start and finishes; the app waits for it.
   seed:
     build:

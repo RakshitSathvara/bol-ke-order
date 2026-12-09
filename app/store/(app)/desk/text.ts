@@ -8,7 +8,7 @@ import type { RecorderError } from "@/lib/client/utteranceRecorder";
  * test can check that every string has both.
  */
 
-/** What can be said, as it is said. Shown in Latin letters and never translated. */
+/** What can be said, as it is said. Shown in Latin letters and never translated. Any other words with the same meaning work too. */
 export const EXAMPLES = [
   { say: "Parle-G छोटा 2 carton", does: "Adds to the order" },
   { say: "Maggi 5 नहीं 8 carton", does: "A correction" },
@@ -20,6 +20,10 @@ export const EXAMPLES = [
   { say: "बस", does: "Hear the whole order" },
   { say: "भेज दो", does: "Send to the distributors" },
   { say: "सिर्फ Sharma को भेज दो", does: "Send to one distributor" },
+  { say: "ग्राहक आया है, 2 किलो चीनी और एक नमक", does: "Starts a customer's bill" },
+  { say: "आज क्या क्या है?", does: "Today's reminders" },
+  { say: "क्या मंगवाना चाहिए?", does: "Opens the monthly draft" },
+  { say: "दुकान बंद कर रहा हूँ, हिसाब बताओ", does: "The day's accounts" },
 ] as const;
 
 /** What went wrong, or what to do next, in one line under the mic. */
@@ -45,6 +49,7 @@ export const NOTICE = {
   notAnOrder: "Didn't understand. Say the item and how much.",
   answerNotEnough: "That answer was not enough. Say it again.",
   offline: "No internet connection.",
+  pendingNotSaved: "The item could not be kept on pending orders.",
   speechKeyRejected: "The speech key (SARVAM_API_KEY) was not accepted. Voice is off.",
   speechNoCredit: "The speech key (SARVAM_API_KEY) has no credit left. Voice is off.",
   parsingKeyRejected: "The Claude key (ANTHROPIC_API_KEY) was not accepted. Spoken orders can't be understood.",
@@ -90,7 +95,7 @@ export const COUNTED = {
   left: { one: "{n} item is still on the order", many: "{n} items are still on the order" },
   readOut: { one: "Read out the whole order · {n} item", many: "Read out the whole order · {n} items" },
   // Items left off because no distributor can supply them now; {name} lists them.
-  notAvailable: { one: "{name} is not available", many: "{name} are not available" },
+  notAvailable: { one: "{name} is not available. Kept on pending orders.", many: "{name} are not available. Kept on pending orders." },
 } as const;
 
 export const counted = (n: number, key: keyof typeof COUNTED): string =>

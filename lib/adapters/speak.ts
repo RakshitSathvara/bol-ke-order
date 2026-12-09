@@ -9,6 +9,8 @@
 export type SpeakInput = {
   /** Hindi in Devanagari, brand names in Latin script. Romanised Hindi sounds worse. */
   text: string;
+  /** The language it is written in; Hindi when left out. */
+  language?: "hi-IN" | "gu-IN" | "en-IN";
 };
 
 export type SpeakResult = {
@@ -64,7 +66,7 @@ export function sarvamSpeaker(options: {
   const { apiKey, model, speaker, temperature, sampleRate = 22050, fetchImpl = fetch, timeoutMs = 15_000 } = options;
 
   return {
-    async speak({ text }) {
+    async speak({ text, language = "hi-IN" }) {
       let response: Response;
       try {
         response = await fetchImpl(SARVAM_TTS_URL, {
@@ -75,7 +77,7 @@ export function sarvamSpeaker(options: {
           },
           body: JSON.stringify({
             text,
-            language_code: "hi-IN",
+            language_code: language,
             model,
             speaker,
             output_audio_codec: "mp3",

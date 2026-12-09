@@ -88,7 +88,7 @@ describe("statusSpeech", () => {
       "Sharma Traders ने आपका माल भेज दिया है।",
     );
     expect(statusSpeech({ id: "c", distributor: "Gupta Agency", status: "delivered", note: null })).toBe(
-      "Gupta Agency का order पहुँच गया।",
+      "Gupta Agency का order पहुँच गया। माल देख कर बताइये।",
     );
     expect(statusSpeech({ id: "d", distributor: "Sharma Traders", status: "declined", note: null })).toBe(
       "Sharma Traders ने आपका order मना कर दिया।",

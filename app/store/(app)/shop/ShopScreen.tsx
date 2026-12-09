@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { ChevronRightIcon, PulseIcon } from "@/components/icons";
 import { Button, Card, Field, LoadError, PageHeader, Pill, Skeleton, inputClass } from "@/components/ui";
 import { send, useResource } from "@/lib/client/api";
+import { REMINDER_TYPES, type ReminderType } from "@/lib/reminders/compute";
 import type { ShopInfo } from "@/lib/shop/types";
 import { SPOKEN_LANGUAGES, SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "@/lib/stt/language";
 import { useT } from "@/lib/i18n";
@@ -102,6 +103,60 @@ function LanguagesForm({ info, onSaved }: { info: ShopInfo; onSaved: (next: Shop
           </span>
         )}
       </div>
+    </Card>
+  );
+}
+
+const REMINDER_LABEL: Record<ReminderType, string> = {
+  late: "A delivery is late",
+  delivery: "A delivery is expected today",
+  back: "A pending item is back in stock",
+  low: "Shop stock is low",
+  month: "The monthly draft is ready",
+  season: "Goods for the season",
+};
+
+/** Each type of reminder on or off; saved at once. */
+function RemindersCard() {
+  const t = useT();
+  const reminders = useResource<{ off: string[] }>("/api/store/reminders");
+  const [failed, setFailed] = useState(false);
+  const data = reminders.data;
+  if (!data) return reminders.error ? <LoadError onRetry={reminders.reload} /> : <Skeleton className="h-72" />;
+
+  async function toggle(type: ReminderType) {
+    const before = data!;
+    const off = before.off.includes(type) ? before.off.filter((one) => one !== type) : [...before.off, type];
+    reminders.setData({ ...before, off });
+    const result = await send("PUT", "/api/store/reminders", { off });
+    setFailed(!result.ok);
+    if (!result.ok) reminders.setData(before);
+  }
+
+  return (
+    <Card className="p-5 lg:p-6">
+      <h2 className="text-lg font-bold">{t("Reminders")}</h2>
+      <p className="text-sm text-ink-2">{t("Shown and spoken once each, while the app is open.")}</p>
+      <ul className="mt-3">
+        {REMINDER_TYPES.map((type) => (
+          <li key={type}>
+            <label className="flex min-h-11 cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 accent-brand"
+                checked={!data.off.includes(type)}
+                onChange={() => void toggle(type)}
+              />
+              <span className="font-medium">{t(REMINDER_LABEL[type])}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {failed && (
+        <p role="status" className="text-sm font-semibold text-danger">
+          {t("Save नहीं हुआ, फिर कोशिश कीजिये")}
+        </p>
+      )}
     </Card>
   );
 }
@@ -211,6 +266,7 @@ export function ShopScreen() {
           </Card>
 
           <div className="space-y-6">
+            <RemindersCard />
             <Card className="overflow-hidden">
               <h2 className="border-b border-line px-5 py-4 text-lg font-bold lg:px-6">{t("App की हालत")}</h2>
               <ul>

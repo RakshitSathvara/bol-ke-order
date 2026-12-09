@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { PLACED_STATUSES, ensureDraft, getOrder } from "@/lib/orders/store";
 import type { SpokenLanguage } from "@/lib/stt/language";
+import { ORDER_STEP_COLUMNS, orderSteps, placedTotal, type OrderStepRow } from "@/lib/orders/steps";
+import { ShopError, fail } from "./errors";
 import { speedStats } from "./stats";
 import type {
   ActivityRow,
@@ -29,17 +31,7 @@ export type StoreScope = {
 
 const distributorIdsOf = (scope: StoreScope) => scope.distributors.map((distributor) => distributor.id);
 
-export class ShopError extends Error {
-  constructor(readonly code: "not_found" | "conflict" | "server") {
-    super(code);
-    this.name = "ShopError";
-  }
-}
-
-export const fail = (label: string, code?: string): never => {
-  console.error(`store: ${label} failed`, code ?? "");
-  throw new ShopError("server");
-};
+export { FieldError, ShopError, fail } from "./errors";
 
 export async function getShop(scope: StoreScope): Promise<ShopInfo> {
   const [shop, distributors] = await Promise.all([
@@ -81,15 +73,19 @@ export async function updateShop(scope: StoreScope, patch: ShopPatch): Promise<S
   return getShop(scope);
 }
 
-type OrderRow = {
+type OrderRow = OrderStepRow & {
   id: string;
   status: OrderSummary["status"];
   created_at: string;
   sent_at: string | null;
   updated_at: string;
-  estimated_total: number | string | null;
   distributor_note: string | null;
-  order_lines: { needs_clarification: boolean; distributor_id: string | null }[];
+  order_lines: {
+    needs_clarification: boolean;
+    distributor_id: string | null;
+    quantity: number | string | null;
+    accepted_quantity: number | string | null;
+  }[];
   distributors: { name: string } | null;
 };
 
@@ -107,7 +103,11 @@ const toSummary = (row: OrderRow): OrderSummary => ({
   created_at: row.created_at,
   sent_at: row.sent_at,
   updated_at: row.updated_at,
-  estimated_total: row.estimated_total === null ? null : Number(row.estimated_total),
+  estimated_total: placedTotal(row),
+  ...orderSteps(row),
+  partly: row.order_lines.some(
+    (line) => line.accepted_quantity !== null && Number(line.accepted_quantity) < Number(line.quantity),
+  ),
   line_count: row.order_lines.length,
   open_questions: row.order_lines.filter((line) => line.needs_clarification).length,
   // The draft spans distributors, so it has none of its own.
@@ -121,7 +121,7 @@ export async function listOrders(scope: StoreScope, limit = 100): Promise<OrderS
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, status, created_at, sent_at, updated_at, estimated_total, distributor_note, order_lines(needs_clarification, distributor_id), distributors(name)",
+      `id, status, created_at, sent_at, updated_at, distributor_note, ${ORDER_STEP_COLUMNS}, order_lines(needs_clarification, distributor_id, quantity, accepted_quantity), distributors(name)`,
     )
     .eq("shop_id", scope.shopId)
     .neq("status", "cancelled")
@@ -134,7 +134,7 @@ export async function listOrders(scope: StoreScope, limit = 100): Promise<OrderS
 }
 
 const ITEM_COLUMNS =
-  "id, distributor_id, distributor_item_code, brand, name, variant, pack_size, unit, mrp, case_size, in_stock, catalogue_aliases(id, alias, shop_id)";
+  "id, distributor_id, distributor_item_code, brand, name, variant, pack_size, unit, mrp, case_size, box_size, in_stock, catalogue_aliases(id, alias, shop_id)";
 
 type ItemRow = {
   id: string;
@@ -147,6 +147,7 @@ type ItemRow = {
   unit: string;
   mrp: number | string | null;
   case_size: number | null;
+  box_size: number | null;
   in_stock: boolean;
   catalogue_aliases: { id: string; alias: string; shop_id: string | null }[];
 };
@@ -168,6 +169,7 @@ export function toCatalogueRow(row: ItemRow, shopId: string | null): CatalogueRo
     unit: row.unit as Unit,
     mrp: row.mrp === null ? null : Number(row.mrp),
     case_size: row.case_size,
+    box_size: row.box_size,
     in_stock: row.in_stock,
     aliases,
   };

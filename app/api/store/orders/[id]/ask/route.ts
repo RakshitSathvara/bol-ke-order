@@ -8,7 +8,7 @@ import { answerQuestion } from "@/lib/orders/store";
 export const maxDuration = 10;
 
 /**
- * POST /api/store/orders/:id/ask { utterance_id } -> { answer_hi, speech_text }
+ * POST /api/store/orders/:id/ask { utterance_id, understood? } -> { answer_hi, speech_text }
  * Answers a spoken question from the catalogue:
  *   price      "1 carton के कितने रुपये हैं?"
  *   pack size  "1 carton में कितने Surf Excel आते हैं?"
@@ -25,7 +25,7 @@ export async function POST(
   if (!UUID.test(id)) {
     return NextResponse.json({ error: "invalid_order_id" }, { status: 400 });
   }
-  let body: { utterance_id?: unknown };
+  let body: { utterance_id?: unknown; understood?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -47,7 +47,8 @@ export async function POST(
     return NextResponse.json({ error: "utterance_not_found" }, { status: 404 });
   }
   const transcript = utterance.data.transcript ?? "";
-  const kind = questionKind(transcript);
+  // Understood by meaning as a question about a rate, in words the list below does not know.
+  const kind = questionKind(transcript) ?? (body.understood === true ? "price" : null);
   if (!kind) {
     return NextResponse.json({ error: "not_a_question" }, { status: 422 });
   }

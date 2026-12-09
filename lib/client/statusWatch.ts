@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { OrderStatus } from "@/domain/schema";
-import { statusChanges, untold, type StatusChange } from "@/lib/orders/statusAlerts";
+import { stateOf, statusChanges, untold, type StatusChange } from "@/lib/orders/statusAlerts";
 import type { OrderSummary } from "@/lib/shop/types";
+import type { SpokenLanguage } from "@/lib/stt/language";
 
 /**
  * Watches the shop's orders while a store screen is open: every 15 seconds,
@@ -25,17 +25,28 @@ export const ORDERS_CHANGED = "bko-orders-changed";
  * speaking; on any other screen the store frame says them.
  */
 export const STATUS_SPEECH = "bko-status-speech";
+export type StatusSpeech = { text: string[]; language?: SpokenLanguage };
 
-function readSeen(): Map<string, OrderStatus> | null {
+/** Fired when this device changed the pending orders, so the count in the frame is right at once. */
+const PENDING_CHANGED = "bko-pending-changed";
+export const pendingChanged = () => window.dispatchEvent(new Event(PENDING_CHANGED));
+export function useOnPendingChanged(reload: () => void): void {
+  useEffect(() => {
+    window.addEventListener(PENDING_CHANGED, reload);
+    return () => window.removeEventListener(PENDING_CHANGED, reload);
+  }, [reload]);
+}
+
+function readSeen(): Map<string, string> | null {
   try {
     const stored = window.localStorage.getItem(SEEN_KEY);
-    return stored ? new Map(Object.entries(JSON.parse(stored) as Record<string, OrderStatus>)) : null;
+    return stored ? new Map(Object.entries(JSON.parse(stored) as Record<string, string>)) : null;
   } catch {
     return null; // nothing kept, or storage blocked: start from what is there now
   }
 }
 
-function writeSeen(seen: Map<string, OrderStatus>): void {
+function writeSeen(seen: Map<string, string>): void {
   try {
     window.localStorage.setItem(SEEN_KEY, JSON.stringify(Object.fromEntries(seen)));
   } catch {
@@ -85,7 +96,7 @@ export function useOrderStatusWatch(onChanges: (changes: StatusChange[]) => void
           window.dispatchEvent(new Event(ORDERS_CHANGED));
         }
       }
-      seen = new Map(orders.map((order) => [order.id, order.status]));
+      seen = new Map(orders.map((order) => [order.id, stateOf(order)]));
       writeSeen(seen);
     }
 

@@ -27,7 +27,8 @@ const labelOf = (item: CatalogueRow) =>
 const FIELD_ERRORS: Record<string, string> = {
   name: "Enter the item's name.",
   unit: "Choose how it is sold.",
-  mrp: "MRP must be more than 0.",
+  mrp: "The rate must be more than 0.",
+  box_size: "Pieces per box must be a whole number, like 16.",
   case_size: "Case size must be a whole number, like 24.",
   distributor_item_code: "The code is too long.",
   brand: "The brand is too long.",
@@ -55,6 +56,7 @@ function ItemForm({
     unit: item?.unit ?? "piece",
     mrp: item?.mrp === null || item?.mrp === undefined ? "" : String(item.mrp),
     caseSize: item?.case_size === null || item?.case_size === undefined ? "" : String(item.case_size),
+    boxSize: item?.box_size === null || item?.box_size === undefined ? "" : String(item.box_size),
   });
   const [inStock, setInStock] = useState(item?.in_stock ?? true);
   const [busy, setBusy] = useState(false);
@@ -77,6 +79,7 @@ function ItemForm({
       unit: form.unit,
       mrp: Number(form.mrp),
       case_size: form.caseSize === "" ? null : Number(form.caseSize),
+      box_size: form.boxSize === "" ? null : Number(form.boxSize),
       in_stock: inStock,
     };
     const result = item
@@ -141,7 +144,7 @@ function ItemForm({
               ))}
             </select>
           </Field>
-          <Field label={t("MRP (₹ per {unit})", { unit: form.unit })} error={error("mrp")}>
+          <Field label={t("Agency rate (₹ per {unit})", { unit: form.unit })} error={error("mrp")}>
             <input
               className={inputClass}
               inputMode="decimal"
@@ -156,6 +159,18 @@ function ItemForm({
               inputMode="numeric"
               value={form.caseSize}
               onChange={(e) => set("caseSize")(e.target.value.replace(/\D/g, ""))}
+            />
+          </Field>
+          <Field
+            label={t("Pieces per box")}
+            hint={t("Left empty, the price of a box is not known")}
+            error={error("box_size")}
+          >
+            <input
+              className={inputClass}
+              inputMode="numeric"
+              value={form.boxSize}
+              onChange={(e) => set("boxSize")(e.target.value.replace(/\D/g, ""))}
             />
           </Field>
         </div>
@@ -305,7 +320,7 @@ export function CatalogueAdmin() {
                   <span>{t("Code")}</span>
                   <span>{t("Item")}</span>
                   <span>{t("Sold by")}</span>
-                  <span className="text-right">{t("MRP")}</span>
+                  <span className="text-right">{t("Rate")}</span>
                   <span className="text-right">{t("Case")}</span>
                 </div>
                 <ul>

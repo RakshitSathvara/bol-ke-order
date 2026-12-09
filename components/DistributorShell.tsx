@@ -5,13 +5,14 @@ import { DISTRIBUTOR_COOKIE } from "@/domain/demo";
 import { useResource } from "@/lib/client/api";
 import type { DistributorProfile } from "@/lib/distributor/types";
 import { useT } from "@/lib/i18n";
-import { BoxIcon, GearIcon, HomeIcon, InboxIcon, StoreIcon } from "./icons";
+import { BoxIcon, GearIcon, HomeIcon, InboxIcon, RupeeIcon, StoreIcon } from "./icons";
 import { PortalShell, type NavItem } from "./PortalShell";
 
 const NAV: NavItem[] = [
   { href: "/distributor", label: "Dashboard", icon: HomeIcon },
   { href: "/distributor/orders", label: "Orders", icon: InboxIcon },
   { href: "/distributor/catalogue", label: "Catalogue", icon: BoxIcon },
+  { href: "/distributor/payments", label: "Payments", icon: RupeeIcon },
   { href: "/distributor/shops", label: "Shops", icon: StoreIcon },
   { href: "/distributor/settings", label: "Settings", icon: GearIcon },
 ];
@@ -61,7 +62,8 @@ export function DistributorShell({ children }: { children: ReactNode }) {
     <PortalShell
       role="distributor"
       nav={NAV}
-      tabs={NAV}
+      // Settings leaves the phone's tab bar, which has room for five: the dashboard links to it.
+      tabs={NAV.filter((item) => item.href !== "/distributor/settings")}
       title={profile.data?.distributor.name}
       picker={profile.data ? <DistributorPicker profile={profile.data} /> : undefined}
     >

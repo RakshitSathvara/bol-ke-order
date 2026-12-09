@@ -1,3 +1,4 @@
+import type { SpokenLanguage } from "@/lib/stt/language";
 import { computePeaks } from "./peaks";
 
 /**
@@ -52,12 +53,12 @@ export class SpeechPlayer {
    * The mic stays paused from the first sentence to the end of the last:
    * onEnd fires once, when this request is over.
    */
-  async say(text: string | string[]): Promise<boolean> {
+  async say(text: string | string[], language?: SpokenLanguage): Promise<boolean> {
     const parts = (Array.isArray(text) ? text : [text]).filter((part) => part.trim() !== "");
     const mine = ++this.generation;
     this.halt();
     // Fetch every part now, so the next one is ready when the last one ends.
-    const fetched = parts.map((part) => this.fetchSpeech(part));
+    const fetched = parts.map((part) => this.fetchSpeech(part, language));
     try {
       for (const pending of fetched) {
         const blob = await pending;
@@ -77,12 +78,12 @@ export class SpeechPlayer {
   }
 
   /** One sentence as audio, or null if it could not be fetched. */
-  private async fetchSpeech(text: string): Promise<Blob | null> {
+  private async fetchSpeech(text: string, language?: SpokenLanguage): Promise<Blob | null> {
     try {
       const response = await this.fetchImpl("/api/store/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(language ? { text, language } : { text }),
       });
       return response.ok ? await response.blob() : null;
     } catch {

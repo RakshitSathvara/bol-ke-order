@@ -126,12 +126,13 @@ describe("catalogue", () => {
   const [header, ...rows] = fs
     .readFileSync("domain/catalogue.csv", "utf8")
     .trim()
-    .split("\n")
+    .split(/\r?\n/)
     .map((line) => line.split(","));
 
   it("has the expected columns and about 200 valid rows", () => {
     expect(header).toEqual([
-      "code", "brand", "name", "variant", "pack_size", "unit", "mrp", "case_size", "aliases", "distributors",
+      "code", "brand", "name", "variant", "pack_size", "unit", "mrp", "case_size", "box_size", "gupta_mrp",
+      "aliases", "distributors",
     ]);
     expect(rows.length).toBeGreaterThanOrEqual(200);
     expect(new Set(rows.map((row) => row[0])).size).toBe(rows.length);
@@ -141,15 +142,15 @@ describe("catalogue", () => {
       expect(row[2]).not.toBe("");
       expect(UNITS).toContain(row[5]);
       expect(Number(row[6])).toBeGreaterThan(0);
-      expect(row[8]).not.toBe("");
-      expect(row[9]).toMatch(/^(sharma|gupta|sharma\|gupta)$/);
+      expect(row[10]).not.toBe("");
+      expect(row[11]).toMatch(/^(sharma|gupta|sharma\|gupta)$/);
     }
   });
 
-  it("gives each distributor 120 products, 30 of them stocked by both (Activity 2)", () => {
-    const stockists = rows.map((row) => row[9].split("|"));
-    expect(stockists.filter((who) => who.includes("sharma"))).toHaveLength(120);
-    expect(stockists.filter((who) => who.includes("gupta"))).toHaveLength(120);
+  it("gives each distributor about 120 products, 30 of them stocked by both (Activity 2)", () => {
+    const stockists = rows.map((row) => row[11].split("|"));
+    expect(stockists.filter((who) => who.includes("sharma"))).toHaveLength(123);
+    expect(stockists.filter((who) => who.includes("gupta"))).toHaveLength(121);
     expect(stockists.filter((who) => who.length === 2)).toHaveLength(30);
   });
 

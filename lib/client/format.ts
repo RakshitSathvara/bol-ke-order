@@ -91,3 +91,41 @@ export const DISTRIBUTOR_STATUS_LABEL = {
   declined: "Declined",
   cancelled: "Cancelled",
 } as const;
+
+/** A rate or an amount where paise matter: "₹13.50", and "₹13" when there are none. */
+export function exactRupees(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) return "—";
+  const whole = Number.isInteger(Math.round(amount * 100) / 100);
+  return `${amount < 0 ? "−" : ""}₹${Math.abs(amount).toLocaleString("en-IN", {
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  })}`;
+}
+
+const DAY_WORDS: Record<Lang, Record<string, string>> = {
+  hinglish: { "0": "Aaj", "1": "Aane wale kal" },
+  en: { "-1": "Yesterday", "0": "Today", "1": "Tomorrow" },
+  gu: { "-1": "ગઈકાલે", "0": "આજે", "1": "આવતીકાલે" },
+};
+
+/** A day written yyyy-mm-dd, as it is read: "Today", "Tomorrow", "Fri, 11 Dec". */
+export function dayText(day: string, lang: Lang = "en", now = new Date()): string {
+  const date = new Date(`${day}T00:00:00`);
+  return (
+    DAY_WORDS[lang][String(daysBetween(date, now))] ??
+    new Intl.DateTimeFormat(LOCALE[lang], { weekday: "short", day: "numeric", month: "short" }).format(date)
+  );
+}
+
+/** "December" */
+export const monthText = (day: string, lang: Lang = "en"): string =>
+  new Intl.DateTimeFormat(LOCALE[lang], { month: "long" }).format(new Date(`${day}T00:00:00`));
+
+/** Today's date as this device counts it, moved by whole days: yyyy-mm-dd. */
+export function localDay(move = 0, now = new Date()): string {
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + move);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** A quantity without needless zeros: "2.5", "33". */
+export const amountText = (value: number): string => value.toLocaleString("en-IN", { maximumFractionDigits: 3 });

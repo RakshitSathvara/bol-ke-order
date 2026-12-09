@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { MinusIcon, PlusIcon, QuestionIcon, XIcon } from "@/components/icons";
 import { Button, DeltaPill, IconButton, Pill, inputClass } from "@/components/ui";
-import type { SavedLine } from "@/domain/schema";
-import { rupees, spellGrams } from "@/lib/client/format";
+import type { Distributor, SavedLine } from "@/domain/schema";
+import { exactRupees, rupees, spellGrams } from "@/lib/client/format";
 import { useT } from "@/lib/i18n";
 import { toLatin } from "@/lib/i18n/latin";
 
@@ -39,6 +39,8 @@ export function LineRow({
   busy,
   onQuantity,
   onRemove,
+  agencies,
+  onAgency,
 }: {
   line: SavedLine;
   index: number;
@@ -49,9 +51,13 @@ export function LineRow({
   busy: boolean;
   onQuantity: (quantity: number) => void;
   onRemove: () => void;
+  /** On the review: every agency that has it now, with its rate side by side. */
+  agencies?: Distributor[];
+  onAgency?: (distributorId: string) => void;
 }) {
   const t = useT();
   const name = lineName(line);
+  const offers = agencies ? (line.rates ?? []).filter((rate) => rate.in_stock) : [];
   return (
     // One row when the list is wide enough, two when it is not: a container
     // query, so it follows the list's width and not the screen's.
@@ -109,17 +115,47 @@ export function LineRow({
             </button>
           </div>
           <span className="w-20 text-right text-[15px] font-semibold tabular-nums">
-            {line.line_total === null ? <span className="text-ink-3">—</span> : rupees(line.line_total)}
+            {line.line_total === null ? (
+              <span className="block text-xs font-medium text-ink-3">{t("price not known")}</span>
+            ) : (
+              rupees(line.line_total)
+            )}
           </span>
         </div>
       </div>
+      {offers.length > 1 && (
+        <div role="group" aria-label={t("Agency for {name}", { name })} className="mt-3 flex flex-wrap gap-2 pl-10">
+          {offers.map((rate) => {
+            const chosen = rate.distributor_id === line.distributor_id;
+            return (
+              <button
+                key={rate.distributor_id}
+                type="button"
+                aria-pressed={chosen}
+                disabled={busy || chosen}
+                onClick={() => onAgency?.(rate.distributor_id)}
+                className={`rounded-xl border px-3 py-1.5 text-left text-sm transition-colors ${
+                  chosen ? "border-brand bg-brand-soft text-brand-strong" : "border-line-strong bg-surface hover:border-brand"
+                }`}
+              >
+                <span className="block font-semibold">
+                  {agencies?.find((one) => one.id === rate.distributor_id)?.name}
+                </span>
+                <span className="block tabular-nums">
+                  {rate.rate === null ? t("Rate not given") : `${exactRupees(rate.rate)} / ${line.unit}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </li>
   );
 }
 
 /**
  * The open question, large and at the top: it is spoken aloud as well, and
- * answered by voice or by one of up to three buttons.
+ * answered by voice or by one of up to four buttons.
  */
 export function QuestionCard({
   line,
@@ -150,8 +186,8 @@ export function QuestionCard({
         {spellGrams(toLatin(question.question_hi))}
       </p>
       {question.options.length > 0 ? (
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {question.options.slice(0, 3).map((option, optionIndex) => (
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {question.options.slice(0, 4).map((option, optionIndex) => (
             <button
               key={option}
               type="button"
