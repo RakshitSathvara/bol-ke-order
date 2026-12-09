@@ -8,19 +8,37 @@ export type ShopInfo = {
     id: string;
     name: string;
     owner_phone: string | null;
+    /** Free text, shown to a distributor once their link is active. */
+    address: string | null;
     /** The starting language: a doubtful clip is heard in it before any has passed. */
     language_code: SpokenLanguage;
     /** The languages its clips may be heard in. */
     languages: SpokenLanguage[];
   };
-  /** The distributors this shop buys from, in the shop's order. Only each distributor can change its own. */
-  distributors: { id: string; name: string; whatsapp_number: string }[];
+  /**
+   * The distributors this shop buys from: active links only, in the shop's
+   * order. Only each distributor can change its own details.
+   */
+  distributors: { id: string; name: string; whatsapp_number: string; address: string | null }[];
+  /** Distributors this shop asked that have not answered yet. */
+  waiting: { id: string; name: string }[];
+  /** Distributors that asked this shop, for it to answer on the Shop screen. */
+  invited: { id: string; name: string }[];
+  /**
+   * Distributors that said yes in the last 30 seconds, whose items this
+   * server does not show yet (lib/auth/guard.ts): "abhi aa raha hai".
+   */
+  arriving: { id: string; name: string }[];
   services: {
     /** Speech in and out (Sarvam). Off when the server has no speech key. */
     speech: boolean;
     /** Order understanding (Claude). */
     parsing: boolean;
   };
+  /** The shared demo shop: anyone with no session sees and changes it. */
+  demo: boolean;
+  /** Sign-in is on on this server, so the demo bar offers it. */
+  sign_in: boolean;
 };
 
 export type OrderSummary = {
@@ -58,6 +76,10 @@ export type CatalogueRow = {
   case_size: number | null;
   /** False while the distributor has it marked out of stock. */
   in_stock: boolean;
+  /** The picker's shelf (domain/categories.ts); null on a row typed without one. */
+  category: string | null;
+  /** The shared list's product this row stocks; null on a row typed by hand. */
+  product_key: string | null;
   aliases: CatalogueAlias[];
 };
 

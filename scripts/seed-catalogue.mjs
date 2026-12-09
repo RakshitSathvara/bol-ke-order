@@ -36,6 +36,8 @@ const items = entries.map(({ row, stock }) => ({
   unit: row.unit,
   mrp: row.mrp === "" ? null : Number(row.mrp),
   case_size: row.case_size === "" ? null : Number(row.case_size),
+  // For the two pickers (Plan 04, steps 8 and 9); needs migration 20261209140000.
+  category: blank(row.category ?? ""),
 }));
 
 const aliases = entries.flatMap(({ row, stock }) =>

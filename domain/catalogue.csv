@@ -1,211 +1,211 @@
-code,brand,name,variant,pack_size,unit,mrp,case_size,aliases,distributors
-BKO-0001,Parle,Parle-G,,65 g,packet,5,144,parle-g छोटा|parle-g small|parle g chhota|parle g|पारले जी|parle-g biscuit,sharma|gupta
-BKO-0002,Parle,Parle-G,,250 g,packet,25,48,parle g|पारले जी|parle-g biscuit,sharma|gupta
-BKO-0004,Parle,Parle Monaco,,75 g,packet,10,96,monaco|मोनाको,sharma
-BKO-0005,Parle,Parle Monaco,,200 g,packet,30,36,monaco|मोनाको,sharma
-BKO-0009,Britannia,Britannia Good Day,Butter,75 g,packet,10,96,good day|good day biscuit|गुड डे,sharma|gupta
-BKO-0010,Britannia,Britannia Good Day,Butter,250 g,packet,40,36,good day|good day biscuit|गुड डे,sharma
-BKO-0013,Britannia,Britannia Marie Gold,,120 g,packet,10,72,marie gold|marie|मैरी गोल्ड,sharma|gupta
-BKO-0014,Britannia,Britannia Marie Gold,,250 g,packet,35,36,marie gold|marie|मैरी गोल्ड,sharma
-BKO-0015,Britannia,Britannia Bourbon,,100 g,packet,25,60,bourbon|बॉर्बन,sharma
-BKO-0017,Britannia,Britannia Bread,White,400 g,packet,45,20,britannia bread|bread|ब्रेड|double roti,sharma
-BKO-0018,Sunfeast,Sunfeast Dark Fantasy,,75 g,packet,40,48,dark fantasy,sharma
-BKO-0020,Nestle,Maggi 2-Minute Noodles,Masala,70 g,packet,14,96,maggi छोटा|maggi small|maggi|maggi noodles|मैगी|maggi masala,sharma|gupta
-BKO-0021,Nestle,Maggi 2-Minute Noodles,Masala,280 g,packet,56,24,maggi family pack|maggi बड़ा|maggi large|maggi|maggi noodles|मैगी|maggi masala,sharma|gupta
-BKO-0023,Nestle,Maggi Tomato Ketchup,,200 g,piece,70,24,maggi ketchup|maggi sauce,sharma
-BKO-0024,Nestle,Maggi Tomato Ketchup,,500 g,piece,140,12,maggi ketchup|maggi sauce,sharma
-BKO-0025,Kissan,Kissan Tomato Ketchup,,200 g,piece,65,24,kissan ketchup|kissan sauce|टमाटर सॉस,sharma
-BKO-0026,Kissan,Kissan Tomato Ketchup,,500 g,piece,130,12,kissan ketchup|kissan sauce|टमाटर सॉस,sharma
-BKO-0027,Kissan,Kissan Mixed Fruit Jam,,200 g,piece,75,24,kissan jam|jam|जैम,sharma
-BKO-0028,Kissan,Kissan Mixed Fruit Jam,,500 g,piece,165,12,kissan jam|jam|जैम,sharma
-BKO-0029,PepsiCo,Kurkure,Masala Munch,40 g,packet,10,120,kurkure|कुरकुरे,sharma
-BKO-0030,PepsiCo,Kurkure,Masala Munch,90 g,packet,20,60,kurkure|कुरकुरे,sharma
-BKO-0031,PepsiCo,Lay's,Classic Salted,26 g,packet,10,120,lays|lays salted|लेज़,sharma|gupta
-BKO-0032,PepsiCo,Lay's,Classic Salted,52 g,packet,20,60,lays|lays salted|लेज़,sharma
-BKO-0035,Haldiram,Haldiram's Bhujia Sev,,200 g,packet,55,40,haldiram bhujia|haldiram भुजिया|bhujia|भुजिया,sharma
-BKO-0036,Haldiram,Haldiram's Bhujia Sev,,400 g,packet,105,20,haldiram bhujia|haldiram भुजिया|bhujia|भुजिया,sharma
-BKO-0037,Haldiram,Haldiram's Bhujia Sev,,1 kg,packet,250,10,haldiram bhujia|haldiram भुजिया|bhujia|भुजिया,sharma
-BKO-0038,Haldiram,Haldiram's Aloo Bhujia,,200 g,packet,55,40,aloo bhujia|haldiram aloo bhujia|आलू भुजिया,sharma
-BKO-0040,Haldiram,Haldiram's Moong Dal,,200 g,packet,60,40,haldiram moong dal|moong dal namkeen,sharma
-BKO-0041,Bikaji,Bikaji Bhujia,,200 g,packet,52,40,bikaji|bikaji भुजिया,sharma
-BKO-0043,Coca-Cola,Thums Up,,250 ml,piece,20,24,thums up|thumsup|थम्स अप,sharma
-BKO-0044,Coca-Cola,Thums Up,,750 ml,piece,40,24,thums up|thumsup|थम्स अप,sharma|gupta
-BKO-0045,Coca-Cola,Thums Up,,2 litre,piece,95,9,thums up|thumsup|थम्स अप,sharma
-BKO-0046,Coca-Cola,Coca-Cola,,250 ml,piece,20,24,coke|coca cola|कोक,sharma
-BKO-0047,Coca-Cola,Coca-Cola,,750 ml,piece,40,24,coke|coca cola|कोक,sharma|gupta
-BKO-0048,Coca-Cola,Coca-Cola,,2 litre,piece,95,9,coke|coca cola|कोक,sharma
-BKO-0049,Coca-Cola,Sprite,,250 ml,piece,20,24,sprite|स्प्राइट,sharma
-BKO-0051,Coca-Cola,Sprite,,2 litre,piece,95,9,sprite|स्प्राइट,sharma
-BKO-0052,Coca-Cola,Maaza,,250 ml,piece,20,24,maaza|माज़ा,sharma
-BKO-0055,PepsiCo,Pepsi,,250 ml,piece,20,24,pepsi|पेप्सी,gupta
-BKO-0056,PepsiCo,Pepsi,,750 ml,piece,40,24,pepsi|पेप्सी,gupta
-BKO-0057,PepsiCo,Pepsi,,2 litre,piece,95,9,pepsi|पेप्सी,gupta
-BKO-0058,Parle Agro,Frooti,,150 ml,piece,10,40,frooti छोटा|frooti small|frooti|फ्रूटी,sharma
-BKO-0059,Parle Agro,Frooti,,600 ml,piece,40,24,frooti|फ्रूटी,sharma
-BKO-0060,Parle Agro,Frooti,,1.2 litre,piece,75,12,frooti बड़ा|frooti large|frooti|फ्रूटी,sharma
-BKO-0061,Bisleri,Bisleri Water,,1 litre,piece,20,12,bisleri|pani ki bottle|पानी,gupta
-BKO-0062,Bisleri,Bisleri Water,,2 litre,piece,30,9,bisleri|pani ki bottle|पानी,gupta
-BKO-0063,Brooke Bond,Red Label Tea,,100 g,packet,60,48,red label|red label चाय|रेड लेबल|brooke bond red label,sharma
-BKO-0064,Brooke Bond,Red Label Tea,,250 g,packet,150,24,red label|red label चाय|रेड लेबल|brooke bond red label,sharma|gupta
-BKO-0065,Brooke Bond,Red Label Tea,,500 g,packet,290,12,red label|red label चाय|रेड लेबल|brooke bond red label,sharma
-BKO-0066,Brooke Bond,Red Label Tea,,1 kg,packet,560,6,red label|red label चाय|रेड लेबल|brooke bond red label,sharma
-BKO-0067,Brooke Bond,Taj Mahal Tea,,100 g,packet,80,48,taj mahal|taj mahal चाय|ताज महल,sharma
-BKO-0068,Brooke Bond,Taj Mahal Tea,,250 g,packet,200,24,taj mahal|taj mahal चाय|ताज महल,sharma
-BKO-0070,Tata,Tata Tea Gold,,100 g,packet,65,48,tata tea gold|tata gold|tata चाय gold,sharma
-BKO-0071,Tata,Tata Tea Gold,,250 g,packet,160,24,tata tea gold|tata gold|tata चाय gold,sharma
-BKO-0073,Tata,Tata Tea Premium,,100 g,packet,55,48,tata tea|tata chai|tata चाय,sharma
-BKO-0074,Tata,Tata Tea Premium,,250 g,packet,135,24,tata tea|tata chai|tata चाय,sharma|gupta
-BKO-0075,Tata,Tata Tea Premium,,1 kg,packet,520,6,tata tea|tata chai|tata चाय,sharma
-BKO-0076,Wagh Bakri,Wagh Bakri Tea,,250 g,packet,155,24,wagh bakri|वाघ बकरी,sharma
-BKO-0078,Nestle,Nescafe Classic Coffee,,25 g,piece,75,48,nescafe|coffee|नेस्कैफे|कॉफी,sharma
-BKO-0079,Nestle,Nescafe Classic Coffee,,50 g,piece,170,24,nescafe|coffee|नेस्कैफे|कॉफी,sharma
-BKO-0081,Bru,Bru Instant Coffee,,50 g,piece,120,24,bru|bru coffee|ब्रू,gupta
-BKO-0082,Bru,Bru Instant Coffee,,100 g,piece,230,12,bru|bru coffee|ब्रू,gupta
-BKO-0083,Cadbury,Bournvita,,200 g,piece,115,24,bournvita|बोर्नविटा|cadbury bournvita,sharma
-BKO-0084,Cadbury,Bournvita,,500 g,piece,235,12,bournvita|बोर्नविटा|cadbury bournvita,sharma
-BKO-0085,Cadbury,Bournvita,,1 kg,piece,440,6,bournvita|बोर्नविटा|cadbury bournvita,sharma
-BKO-0086,Horlicks,Horlicks,Classic Malt,200 g,piece,125,24,horlicks|हॉर्लिक्स,sharma
-BKO-0087,Horlicks,Horlicks,Classic Malt,500 g,piece,260,12,horlicks|हॉर्लिक्स,sharma
-BKO-0088,Horlicks,Horlicks,Classic Malt,1 kg,piece,480,6,horlicks|हॉर्लिक्स,sharma
-BKO-0089,Amul,Amul Butter,,100 g,piece,58,60,amul butter|अमूल बटर|butter|मक्खन|amul makhan,sharma|gupta
-BKO-0090,Amul,Amul Butter,,500 g,piece,285,20,amul butter|अमूल बटर|butter|मक्खन|amul makhan,sharma
-BKO-0091,Amul,Amul Cheese Slices,,200 g,piece,145,24,amul cheese|cheese slice|अमूल चीज़,sharma
-BKO-0093,Amul,Amul Ghee,,500 ml,piece,330,20,amul ghee|amul घी|अमूल घी|ghee|घी,sharma
-BKO-0094,Amul,Amul Ghee,,1 litre,piece,650,12,amul ghee|amul घी|अमूल घी|ghee|घी,sharma
-BKO-0095,Amul,Amul Taaza Milk,Toned,500 ml,packet,28,24,amul milk|amul दूध|amul taaza|दूध|milk,sharma
-BKO-0096,Amul,Amul Taaza Milk,Toned,1 litre,packet,56,12,amul milk|amul दूध|amul taaza|दूध|milk,sharma
-BKO-0097,Amul,Amul Gold Milk,Full Cream,500 ml,packet,34,24,amul gold|amul gold दूध,sharma
-BKO-0098,Amul,Amul Gold Milk,Full Cream,1 litre,packet,68,12,amul gold|amul gold दूध,sharma
-BKO-0099,Amul,Amul Masti Dahi,,400 g,piece,35,24,amul dahi|amul दही|dahi|दही,sharma
-BKO-0100,Mother Dairy,Mother Dairy Milk,Toned,500 ml,packet,28,24,mother dairy|mother dairy दूध,sharma
-BKO-0102,Nestle,Milkmaid,,400 g,piece,145,24,milkmaid|मिल्कमेड,sharma
-BKO-0103,Tata,Tata Salt,,1 kg,packet,28,50,tata salt|tata नमक|टाटा नमक|namak|नमक|salt,sharma|gupta
-BKO-0104,Aashirvaad,Aashirvaad Salt,,1 kg,packet,25,50,aashirvaad नमक|aashirvaad salt,sharma
-BKO-0105,Aashirvaad,Aashirvaad Atta,Whole Wheat,1 kg,packet,58,20,aashirvaad atta|aashirvaad आटा|आशीर्वाद आटा|aashirvaad,sharma
-BKO-0106,Aashirvaad,Aashirvaad Atta,Whole Wheat,5 kg,packet,270,5,aashirvaad atta|aashirvaad आटा|आशीर्वाद आटा|aashirvaad,sharma|gupta
-BKO-0107,Aashirvaad,Aashirvaad Atta,Whole Wheat,10 kg,packet,520,2,aashirvaad atta|aashirvaad आटा|आशीर्वाद आटा|aashirvaad,sharma|gupta
-BKO-0108,Pillsbury,Pillsbury Chakki Atta,,5 kg,packet,260,5,pillsbury atta|pillsbury आटा,sharma
-BKO-0110,Fortune,Fortune Chakki Atta,,5 kg,packet,250,5,fortune atta|fortune आटा,sharma
-BKO-0111,Fortune,Fortune Chakki Atta,,10 kg,packet,485,2,fortune atta|fortune आटा,sharma
-BKO-0112,Fortune,Fortune Oil,Soyabean,1 litre,piece,145,12,fortune soyabean|fortune soya oil|fortune तेल|fortune oil|soyabean oil,sharma|gupta
-BKO-0113,Fortune,Fortune Oil,Soyabean,5 litre,piece,710,4,fortune soyabean|fortune soya oil|fortune तेल|fortune oil|soyabean oil,sharma
-BKO-0114,Fortune,Fortune Oil,Sunflower,1 litre,piece,160,12,fortune sunflower|fortune sunlite|fortune तेल|fortune oil|sunflower oil,sharma
-BKO-0115,Fortune,Fortune Oil,Sunflower,5 litre,piece,780,4,fortune sunflower|fortune sunlite|fortune तेल|fortune oil|sunflower oil,sharma
-BKO-0116,Fortune,Fortune Oil,Kachi Ghani Mustard,1 litre,piece,175,12,fortune mustard|fortune sarson|fortune सरसों तेल|fortune तेल|fortune oil,sharma|gupta
-BKO-0117,Saffola,Saffola Gold Oil,,1 litre,piece,195,12,saffola|saffola oil|saffola तेल,sharma
-BKO-0118,Saffola,Saffola Gold Oil,,5 litre,piece,950,4,saffola|saffola oil|saffola तेल,sharma
-BKO-0119,Dhara,Dhara Mustard Oil,,1 litre,piece,170,12,dhara|dhara sarson|सरसों का तेल|mustard oil,sharma
-BKO-0120,Loose,Sugar,,,kg,46,,चीनी|cheeni|chini|shakkar|शक्कर|sugar,sharma|gupta
-BKO-0121,Loose,Rice,Basmati,,kg,95,,basmati|basmati चावल|बासमती चावल,sharma
-BKO-0122,Loose,Rice,Sona Masoori,,kg,55,,चावल|chawal|rice|sona masoori,sharma
-BKO-0123,Loose,Toor Dal,,,kg,150,,अरहर दाल|arhar dal|toor dal|तूर दाल|arhar,sharma|gupta
-BKO-0124,Loose,Moong Dal,,,kg,120,,मूंग दाल|moong dal,sharma
-BKO-0125,Loose,Chana Dal,,,kg,85,,चना दाल|chana dal,sharma
-BKO-0126,Loose,Masoor Dal,,,kg,95,,मसूर दाल|masoor dal,sharma
-BKO-0127,India Gate,India Gate Basmati Rice,Classic,1 kg,packet,180,20,india gate|india gate चावल|india gate rice,sharma
-BKO-0128,India Gate,India Gate Basmati Rice,Classic,5 kg,packet,850,4,india gate|india gate चावल|india gate rice,sharma
-BKO-0129,Daawat,Daawat Basmati Rice,Rozana,1 kg,packet,110,20,daawat|daawat चावल,sharma
-BKO-0130,Daawat,Daawat Basmati Rice,Rozana,5 kg,packet,520,4,daawat|daawat चावल,sharma
-BKO-0131,Tata,Tata Sampann Toor Dal,,1 kg,packet,185,20,tata dal|tata sampann|tata दाल,sharma
-BKO-0132,MDH,MDH Garam Masala,,100 g,piece,85,60,mdh garam masala|garam masala|गरम मसाला,sharma
-BKO-0133,MDH,MDH Chana Masala,,100 g,piece,75,60,mdh chana masala|chana masala,sharma
-BKO-0134,Everest,Everest Turmeric Powder,,100 g,piece,38,60,everest haldi|haldi|हल्दी|everest हल्दी,sharma
-BKO-0135,Everest,Everest Turmeric Powder,,200 g,piece,72,40,everest haldi|haldi|हल्दी|everest हल्दी,sharma
-BKO-0136,Everest,Everest Red Chilli Powder,,100 g,piece,48,60,everest mirch|lal mirch|लाल मिर्च|everest मिर्च,sharma
-BKO-0137,Everest,Everest Red Chilli Powder,,200 g,piece,92,40,everest mirch|lal mirch|लाल मिर्च|everest मिर्च,sharma
-BKO-0138,Everest,Everest Coriander Powder,,100 g,piece,40,60,everest dhaniya|dhaniya powder|धनिया,sharma
-BKO-0139,Catch,Catch Jeera,,100 g,piece,90,60,jeera|जीरा|catch jeera,sharma
-BKO-0140,Surf Excel,Surf Excel Easy Wash,Detergent Powder,500 g,piece,70,40,surf excel|surf|सर्फ|सर्फ एक्सेल|surf excel easy wash|surf excel normal,gupta
-BKO-0141,Surf Excel,Surf Excel Easy Wash,Detergent Powder,1 kg,piece,135,20,surf excel|surf|सर्फ|सर्फ एक्सेल|surf excel easy wash|surf excel normal,sharma|gupta
-BKO-0142,Surf Excel,Surf Excel Easy Wash,Detergent Powder,4 kg,piece,520,5,surf excel|surf|सर्फ|सर्फ एक्सेल|surf excel easy wash|surf excel normal,gupta
-BKO-0143,Surf Excel,Surf Excel Matic,Top Load,500 g,piece,120,40,surf excel|surf|सर्फ|surf excel matic|surf matic,gupta
-BKO-0144,Surf Excel,Surf Excel Matic,Top Load,1 kg,piece,230,20,surf excel|surf|सर्फ|surf excel matic|surf matic,gupta
-BKO-0145,Surf Excel,Surf Excel Matic,Top Load,2 kg,piece,450,10,surf excel|surf|सर्फ|surf excel matic|surf matic,gupta
-BKO-0146,Surf Excel,Surf Excel Bar,,150 g,piece,20,80,surf excel bar|surf sabun|surf excel साबुन,sharma|gupta
-BKO-0147,Ariel,Ariel Matic,Top Load,500 g,piece,125,40,ariel|ariel matic|एरियल,gupta
-BKO-0148,Ariel,Ariel Matic,Top Load,1 kg,piece,240,20,ariel|ariel matic|एरियल,gupta
-BKO-0149,Tide,Tide Plus,Detergent Powder,500 g,piece,62,40,tide|tide powder|टाइड,gupta
-BKO-0150,Tide,Tide Plus,Detergent Powder,1 kg,piece,120,20,tide|tide powder|टाइड,gupta
-BKO-0151,Tide,Tide Plus,Detergent Powder,2 kg,piece,235,10,tide|tide powder|टाइड,gupta
-BKO-0152,Rin,Rin Detergent Bar,,140 g,piece,10,100,rin|rin साबुन|rin bar|रिन,sharma|gupta
-BKO-0153,Rin,Rin Detergent Bar,,250 g,piece,20,60,rin|rin साबुन|rin bar|रिन,gupta
-BKO-0154,Rin,Rin Detergent Powder,,500 g,piece,45,40,rin powder|rin पाउडर,gupta
-BKO-0155,Rin,Rin Detergent Powder,,1 kg,piece,88,20,rin powder|rin पाउडर,gupta
-BKO-0156,Wheel,Wheel Detergent Powder,,500 g,packet,35,40,wheel|wheel powder|व्हील,gupta
-BKO-0157,Wheel,Wheel Detergent Powder,,1 kg,packet,68,20,wheel|wheel powder|व्हील,gupta
-BKO-0158,Nirma,Nirma Washing Powder,,500 g,packet,32,40,nirma|निरमा|nirma powder,gupta
-BKO-0159,Nirma,Nirma Washing Powder,,1 kg,packet,62,20,nirma|निरमा|nirma powder,gupta
-BKO-0160,Ghadi,Ghadi Detergent Powder,,500 g,packet,34,40,ghadi|घड़ी|ghadi powder,gupta
-BKO-0161,Ghadi,Ghadi Detergent Powder,,1 kg,packet,66,20,ghadi|घड़ी|ghadi powder,gupta
-BKO-0162,Vim,Vim Dishwash Bar,,145 g,piece,10,96,vim|vim bar|विम|vim साबुन,sharma|gupta
-BKO-0163,Vim,Vim Dishwash Bar,,300 g,piece,25,48,vim|vim bar|विम|vim साबुन,gupta
-BKO-0164,Vim,Vim Dishwash Gel,,250 ml,piece,60,36,vim gel|vim liquid,gupta
-BKO-0165,Vim,Vim Dishwash Gel,,500 ml,piece,115,24,vim gel|vim liquid,gupta
-BKO-0166,Harpic,Harpic Toilet Cleaner,,200 ml,piece,45,48,harpic|हार्पिक,gupta
-BKO-0167,Harpic,Harpic Toilet Cleaner,,500 ml,piece,99,24,harpic|हार्पिक,gupta
-BKO-0168,Harpic,Harpic Toilet Cleaner,,1 litre,piece,185,12,harpic|हार्पिक,gupta
-BKO-0169,Lizol,Lizol Floor Cleaner,Citrus,500 ml,piece,109,24,lizol|लाइज़ोल|phenyl,gupta
-BKO-0170,Lizol,Lizol Floor Cleaner,Citrus,975 ml,piece,199,12,lizol|लाइज़ोल|phenyl,gupta
-BKO-0171,Good Knight,Good Knight Refill,,45 ml,piece,85,60,good knight|गुड नाइट|good night refill,sharma|gupta
-BKO-0172,All Out,All Out Refill,,45 ml,piece,82,60,all out|ऑल आउट,gupta
-BKO-0173,Lux,Lux Soap,Rose,100 g,piece,35,72,lux|lux साबुन|लक्स,gupta
-BKO-0174,Lux,Lux Soap,Rose,150 g,piece,52,48,lux|lux साबुन|लक्स,gupta
-BKO-0175,Lifebuoy,Lifebuoy Soap,Total,100 g,piece,32,72,lifebuoy|lifebuoy साबुन|लाइफबॉय,sharma|gupta
-BKO-0176,Lifebuoy,Lifebuoy Soap,Total,125 g,piece,38,60,lifebuoy|lifebuoy साबुन|लाइफबॉय,gupta
-BKO-0177,Dettol,Dettol Soap,Original,75 g,piece,38,96,dettol छोटा|dettol साबुन छोटा|dettol small|dettol|dettol साबुन|डेटॉल,sharma|gupta
-BKO-0178,Dettol,Dettol Soap,Original,125 g,piece,60,72,dettol बड़ा|dettol साबुन बड़ा|dettol large|dettol|dettol साबुन|डेटॉल,gupta
-BKO-0179,Dettol,Dettol Antiseptic Liquid,,125 ml,piece,82,48,dettol liquid,gupta
-BKO-0180,Dettol,Dettol Antiseptic Liquid,,250 ml,piece,150,24,dettol liquid,gupta
-BKO-0181,Dove,Dove Soap,Cream Beauty,100 g,piece,60,48,dove|dove साबुन|डव,gupta
-BKO-0182,Dove,Dove Soap,Cream Beauty,125 g,piece,75,48,dove|dove साबुन|डव,gupta
-BKO-0183,Santoor,Santoor Soap,Sandal,100 g,piece,34,72,santoor|संतूर,gupta
-BKO-0184,Santoor,Santoor Soap,Sandal,125 g,piece,42,60,santoor|संतूर,gupta
-BKO-0185,Pears,Pears Soap,,75 g,piece,50,72,pears|पियर्स,gupta
-BKO-0186,Pears,Pears Soap,,125 g,piece,80,48,pears|पियर्स,gupta
-BKO-0187,Colgate,Colgate Strong Teeth,,100 g,piece,62,72,colgate|कोलगेट|colgate paste|toothpaste,sharma|gupta
-BKO-0188,Colgate,Colgate Strong Teeth,,200 g,piece,118,36,colgate|कोलगेट|colgate paste|toothpaste,gupta
-BKO-0189,Colgate,Colgate MaxFresh,,80 g,piece,70,72,colgate maxfresh|colgate max fresh,gupta
-BKO-0190,Colgate,Colgate MaxFresh,,150 g,piece,125,36,colgate maxfresh|colgate max fresh,gupta
-BKO-0191,Close Up,Close Up Toothpaste,Red Hot,80 g,piece,60,72,close up|closeup|क्लोज़ अप,gupta
-BKO-0192,Close Up,Close Up Toothpaste,Red Hot,150 g,piece,105,36,close up|closeup|क्लोज़ अप,gupta
-BKO-0193,Pepsodent,Pepsodent Germicheck,,100 g,piece,58,72,pepsodent|पेप्सोडेंट,gupta
-BKO-0194,Pepsodent,Pepsodent Germicheck,,200 g,piece,110,36,pepsodent|पेप्सोडेंट,gupta
-BKO-0195,Dabur,Dabur Red Paste,,100 g,piece,65,72,dabur red|dabur lal|dabur paste,gupta
-BKO-0196,Dabur,Dabur Red Paste,,200 g,piece,120,36,dabur red|dabur lal|dabur paste,gupta
-BKO-0197,Clinic Plus,Clinic Plus Shampoo,,6 ml,box,16,60,clinic plus sachet|clinic plus shampoo sachet|clinic plus पाउच|clinic plus|क्लिनिक प्लस,sharma|gupta
-BKO-0198,Clinic Plus,Clinic Plus Shampoo,,175 ml,piece,125,24,clinic plus|क्लिनिक प्लस,gupta
-BKO-0199,Clinic Plus,Clinic Plus Shampoo,,340 ml,piece,230,12,clinic plus|क्लिनिक प्लस,gupta
-BKO-0200,Sunsilk,Sunsilk Shampoo,Black Shine,6 ml,box,16,60,sunsilk sachet|sunsilk|सनसिल्क,gupta
-BKO-0201,Sunsilk,Sunsilk Shampoo,Black Shine,180 ml,piece,140,24,sunsilk|सनसिल्क,gupta
-BKO-0202,Head & Shoulders,Head & Shoulders Shampoo,,5 ml,box,32,60,head and shoulders sachet|head and shoulders|head & shoulders,gupta
-BKO-0203,Head & Shoulders,Head & Shoulders Shampoo,,180 ml,piece,200,24,head and shoulders|head & shoulders,gupta
-BKO-0204,Parachute,Parachute Coconut Oil,,100 ml,piece,45,72,parachute|parachute तेल|nariyal tel|नारियल तेल,sharma|gupta
-BKO-0205,Parachute,Parachute Coconut Oil,,250 ml,piece,110,36,parachute|parachute तेल|nariyal tel|नारियल तेल,gupta
-BKO-0206,Parachute,Parachute Coconut Oil,,500 ml,piece,215,24,parachute|parachute तेल|nariyal tel|नारियल तेल,gupta
-BKO-0207,Dabur,Dabur Amla Hair Oil,,90 ml,piece,55,72,dabur amla|amla tel|आंवला तेल,gupta
-BKO-0208,Dabur,Dabur Amla Hair Oil,,180 ml,piece,105,36,dabur amla|amla tel|आंवला तेल,gupta
-BKO-0209,Vaseline,Vaseline Body Lotion,,100 ml,piece,115,48,vaseline|वैसलीन,gupta
-BKO-0210,Vaseline,Vaseline Body Lotion,,200 ml,piece,215,24,vaseline|वैसलीन,gupta
-BKO-0211,Fair & Lovely,Glow & Lovely Cream,,25 g,piece,65,72,glow and lovely|fair and lovely|फेयर एंड लवली,gupta
-BKO-0212,Fair & Lovely,Glow & Lovely Cream,,50 g,piece,125,48,glow and lovely|fair and lovely|फेयर एंड लवली,gupta
-BKO-0213,Ponds,Pond's Talc,,100 g,piece,105,48,ponds powder|ponds|पॉन्ड्स,gupta
-BKO-0214,Gillette,Gillette Guard Razor,,1 piece,piece,25,120,gillette|razor|gillette guard,gupta
-BKO-0215,Whisper,Whisper Choice,,7 pads,packet,40,48,whisper|व्हिस्पर,gupta
-BKO-0216,Stayfree,Stayfree Secure,,7 pads,packet,38,48,stayfree|स्टेफ्री,gupta
-BKO-0217,Cadbury,Cadbury Dairy Milk,,13 g,box,10,56,dairy milk छोटा|dairy milk 10 rupee|dairy milk|डेयरी मिल्क|cadbury,gupta
-BKO-0218,Cadbury,Cadbury Dairy Milk,,50 g,piece,45,60,dairy milk|डेयरी मिल्क|cadbury,gupta
-BKO-0219,Cadbury,Cadbury 5 Star,,19 g,box,10,56,5 star|five star,gupta
-BKO-0220,Nestle,KitKat,,18 g,box,10,56,kitkat|kit kat|किटकैट,gupta
-BKO-0221,Parle,Parle Melody,,391 g,packet,100,24,melody|melody toffee,gupta
-BKO-0222,Perfetti,Alpenliebe,,380 g,packet,100,24,alpenliebe,gupta
-BKO-0223,Dabur,Dabur Honey,,250 g,piece,120,36,dabur honey|honey|शहद|dabur शहद,gupta
-BKO-0224,Dabur,Dabur Honey,,500 g,piece,225,24,dabur honey|honey|शहद|dabur शहद,gupta
-BKO-0225,Dabur,Dabur Chyawanprash,,500 g,piece,215,24,chyawanprash|च्यवनप्राश,gupta
-BKO-0226,Dabur,Dabur Chyawanprash,,1 kg,piece,395,12,chyawanprash|च्यवनप्राश,gupta
-BKO-0227,Patanjali,Patanjali Dant Kanti,,100 g,piece,50,72,dant kanti|patanjali paste|दंत कांति,gupta
-BKO-0228,Patanjali,Patanjali Dant Kanti,,200 g,piece,95,36,dant kanti|patanjali paste|दंत कांति,gupta
-BKO-0229,Patanjali,Patanjali Cow Ghee,,500 ml,piece,330,20,patanjali ghee|patanjali घी,gupta
-BKO-0230,Patanjali,Patanjali Cow Ghee,,1 litre,piece,640,12,patanjali ghee|patanjali घी,gupta
-BKO-0231,Eveready,Eveready Battery,AA,10 pieces,box,150,20,eveready|battery|cell|सेल,gupta
-BKO-0232,Ship,Ship Matchbox,,10 boxes,packet,10,100,matchbox|machis|माचिस,sharma|gupta
-BKO-0233,Cycle,Cycle Agarbatti,,100 sticks,packet,55,60,agarbatti|अगरबत्ती|cycle agarbatti,gupta
+code,brand,name,variant,pack_size,unit,mrp,case_size,aliases,distributors,category
+BKO-0001,Parle,Parle-G,,65 g,packet,5,144,parle-g छोटा|parle-g small|parle g chhota|parle g|पारले जी|parle-g biscuit,sharma|gupta,Biscuits & bread
+BKO-0002,Parle,Parle-G,,250 g,packet,25,48,parle g|पारले जी|parle-g biscuit,sharma|gupta,Biscuits & bread
+BKO-0004,Parle,Parle Monaco,,75 g,packet,10,96,monaco|मोनाको,sharma,Biscuits & bread
+BKO-0005,Parle,Parle Monaco,,200 g,packet,30,36,monaco|मोनाको,sharma,Biscuits & bread
+BKO-0009,Britannia,Britannia Good Day,Butter,75 g,packet,10,96,good day|good day biscuit|गुड डे,sharma|gupta,Biscuits & bread
+BKO-0010,Britannia,Britannia Good Day,Butter,250 g,packet,40,36,good day|good day biscuit|गुड डे,sharma,Biscuits & bread
+BKO-0013,Britannia,Britannia Marie Gold,,120 g,packet,10,72,marie gold|marie|मैरी गोल्ड,sharma|gupta,Biscuits & bread
+BKO-0014,Britannia,Britannia Marie Gold,,250 g,packet,35,36,marie gold|marie|मैरी गोल्ड,sharma,Biscuits & bread
+BKO-0015,Britannia,Britannia Bourbon,,100 g,packet,25,60,bourbon|बॉर्बन,sharma,Biscuits & bread
+BKO-0017,Britannia,Britannia Bread,White,400 g,packet,45,20,britannia bread|bread|ब्रेड|double roti,sharma,Biscuits & bread
+BKO-0018,Sunfeast,Sunfeast Dark Fantasy,,75 g,packet,40,48,dark fantasy,sharma,Biscuits & bread
+BKO-0020,Nestle,Maggi 2-Minute Noodles,Masala,70 g,packet,14,96,maggi छोटा|maggi small|maggi|maggi noodles|मैगी|maggi masala,sharma|gupta,Noodles & sauces
+BKO-0021,Nestle,Maggi 2-Minute Noodles,Masala,280 g,packet,56,24,maggi family pack|maggi बड़ा|maggi large|maggi|maggi noodles|मैगी|maggi masala,sharma|gupta,Noodles & sauces
+BKO-0023,Nestle,Maggi Tomato Ketchup,,200 g,piece,70,24,maggi ketchup|maggi sauce,sharma,Noodles & sauces
+BKO-0024,Nestle,Maggi Tomato Ketchup,,500 g,piece,140,12,maggi ketchup|maggi sauce,sharma,Noodles & sauces
+BKO-0025,Kissan,Kissan Tomato Ketchup,,200 g,piece,65,24,kissan ketchup|kissan sauce|टमाटर सॉस,sharma,Noodles & sauces
+BKO-0026,Kissan,Kissan Tomato Ketchup,,500 g,piece,130,12,kissan ketchup|kissan sauce|टमाटर सॉस,sharma,Noodles & sauces
+BKO-0027,Kissan,Kissan Mixed Fruit Jam,,200 g,piece,75,24,kissan jam|jam|जैम,sharma,Noodles & sauces
+BKO-0028,Kissan,Kissan Mixed Fruit Jam,,500 g,piece,165,12,kissan jam|jam|जैम,sharma,Noodles & sauces
+BKO-0029,PepsiCo,Kurkure,Masala Munch,40 g,packet,10,120,kurkure|कुरकुरे,sharma,Snacks & namkeen
+BKO-0030,PepsiCo,Kurkure,Masala Munch,90 g,packet,20,60,kurkure|कुरकुरे,sharma,Snacks & namkeen
+BKO-0031,PepsiCo,Lay's,Classic Salted,26 g,packet,10,120,lays|lays salted|लेज़,sharma|gupta,Snacks & namkeen
+BKO-0032,PepsiCo,Lay's,Classic Salted,52 g,packet,20,60,lays|lays salted|लेज़,sharma,Snacks & namkeen
+BKO-0035,Haldiram,Haldiram's Bhujia Sev,,200 g,packet,55,40,haldiram bhujia|haldiram भुजिया|bhujia|भुजिया,sharma,Snacks & namkeen
+BKO-0036,Haldiram,Haldiram's Bhujia Sev,,400 g,packet,105,20,haldiram bhujia|haldiram भुजिया|bhujia|भुजिया,sharma,Snacks & namkeen
+BKO-0037,Haldiram,Haldiram's Bhujia Sev,,1 kg,packet,250,10,haldiram bhujia|haldiram भुजिया|bhujia|भुजिया,sharma,Snacks & namkeen
+BKO-0038,Haldiram,Haldiram's Aloo Bhujia,,200 g,packet,55,40,aloo bhujia|haldiram aloo bhujia|आलू भुजिया,sharma,Snacks & namkeen
+BKO-0040,Haldiram,Haldiram's Moong Dal,,200 g,packet,60,40,haldiram moong dal|moong dal namkeen,sharma,Snacks & namkeen
+BKO-0041,Bikaji,Bikaji Bhujia,,200 g,packet,52,40,bikaji|bikaji भुजिया,sharma,Snacks & namkeen
+BKO-0043,Coca-Cola,Thums Up,,250 ml,piece,20,24,thums up|thumsup|थम्स अप,sharma,Cold drinks & water
+BKO-0044,Coca-Cola,Thums Up,,750 ml,piece,40,24,thums up|thumsup|थम्स अप,sharma|gupta,Cold drinks & water
+BKO-0045,Coca-Cola,Thums Up,,2 litre,piece,95,9,thums up|thumsup|थम्स अप,sharma,Cold drinks & water
+BKO-0046,Coca-Cola,Coca-Cola,,250 ml,piece,20,24,coke|coca cola|कोक,sharma,Cold drinks & water
+BKO-0047,Coca-Cola,Coca-Cola,,750 ml,piece,40,24,coke|coca cola|कोक,sharma|gupta,Cold drinks & water
+BKO-0048,Coca-Cola,Coca-Cola,,2 litre,piece,95,9,coke|coca cola|कोक,sharma,Cold drinks & water
+BKO-0049,Coca-Cola,Sprite,,250 ml,piece,20,24,sprite|स्प्राइट,sharma,Cold drinks & water
+BKO-0051,Coca-Cola,Sprite,,2 litre,piece,95,9,sprite|स्प्राइट,sharma,Cold drinks & water
+BKO-0052,Coca-Cola,Maaza,,250 ml,piece,20,24,maaza|माज़ा,sharma,Cold drinks & water
+BKO-0055,PepsiCo,Pepsi,,250 ml,piece,20,24,pepsi|पेप्सी,gupta,Cold drinks & water
+BKO-0056,PepsiCo,Pepsi,,750 ml,piece,40,24,pepsi|पेप्सी,gupta,Cold drinks & water
+BKO-0057,PepsiCo,Pepsi,,2 litre,piece,95,9,pepsi|पेप्सी,gupta,Cold drinks & water
+BKO-0058,Parle Agro,Frooti,,150 ml,piece,10,40,frooti छोटा|frooti small|frooti|फ्रूटी,sharma,Cold drinks & water
+BKO-0059,Parle Agro,Frooti,,600 ml,piece,40,24,frooti|फ्रूटी,sharma,Cold drinks & water
+BKO-0060,Parle Agro,Frooti,,1.2 litre,piece,75,12,frooti बड़ा|frooti large|frooti|फ्रूटी,sharma,Cold drinks & water
+BKO-0061,Bisleri,Bisleri Water,,1 litre,piece,20,12,bisleri|pani ki bottle|पानी,gupta,Cold drinks & water
+BKO-0062,Bisleri,Bisleri Water,,2 litre,piece,30,9,bisleri|pani ki bottle|पानी,gupta,Cold drinks & water
+BKO-0063,Brooke Bond,Red Label Tea,,100 g,packet,60,48,red label|red label चाय|रेड लेबल|brooke bond red label,sharma,Tea & coffee
+BKO-0064,Brooke Bond,Red Label Tea,,250 g,packet,150,24,red label|red label चाय|रेड लेबल|brooke bond red label,sharma|gupta,Tea & coffee
+BKO-0065,Brooke Bond,Red Label Tea,,500 g,packet,290,12,red label|red label चाय|रेड लेबल|brooke bond red label,sharma,Tea & coffee
+BKO-0066,Brooke Bond,Red Label Tea,,1 kg,packet,560,6,red label|red label चाय|रेड लेबल|brooke bond red label,sharma,Tea & coffee
+BKO-0067,Brooke Bond,Taj Mahal Tea,,100 g,packet,80,48,taj mahal|taj mahal चाय|ताज महल,sharma,Tea & coffee
+BKO-0068,Brooke Bond,Taj Mahal Tea,,250 g,packet,200,24,taj mahal|taj mahal चाय|ताज महल,sharma,Tea & coffee
+BKO-0070,Tata,Tata Tea Gold,,100 g,packet,65,48,tata tea gold|tata gold|tata चाय gold,sharma,Tea & coffee
+BKO-0071,Tata,Tata Tea Gold,,250 g,packet,160,24,tata tea gold|tata gold|tata चाय gold,sharma,Tea & coffee
+BKO-0073,Tata,Tata Tea Premium,,100 g,packet,55,48,tata tea|tata chai|tata चाय,sharma,Tea & coffee
+BKO-0074,Tata,Tata Tea Premium,,250 g,packet,135,24,tata tea|tata chai|tata चाय,sharma|gupta,Tea & coffee
+BKO-0075,Tata,Tata Tea Premium,,1 kg,packet,520,6,tata tea|tata chai|tata चाय,sharma,Tea & coffee
+BKO-0076,Wagh Bakri,Wagh Bakri Tea,,250 g,packet,155,24,wagh bakri|वाघ बकरी,sharma,Tea & coffee
+BKO-0078,Nestle,Nescafe Classic Coffee,,25 g,piece,75,48,nescafe|coffee|नेस्कैफे|कॉफी,sharma,Tea & coffee
+BKO-0079,Nestle,Nescafe Classic Coffee,,50 g,piece,170,24,nescafe|coffee|नेस्कैफे|कॉफी,sharma,Tea & coffee
+BKO-0081,Bru,Bru Instant Coffee,,50 g,piece,120,24,bru|bru coffee|ब्रू,gupta,Tea & coffee
+BKO-0082,Bru,Bru Instant Coffee,,100 g,piece,230,12,bru|bru coffee|ब्रू,gupta,Tea & coffee
+BKO-0083,Cadbury,Bournvita,,200 g,piece,115,24,bournvita|बोर्नविटा|cadbury bournvita,sharma,Tea & coffee
+BKO-0084,Cadbury,Bournvita,,500 g,piece,235,12,bournvita|बोर्नविटा|cadbury bournvita,sharma,Tea & coffee
+BKO-0085,Cadbury,Bournvita,,1 kg,piece,440,6,bournvita|बोर्नविटा|cadbury bournvita,sharma,Tea & coffee
+BKO-0086,Horlicks,Horlicks,Classic Malt,200 g,piece,125,24,horlicks|हॉर्लिक्स,sharma,Tea & coffee
+BKO-0087,Horlicks,Horlicks,Classic Malt,500 g,piece,260,12,horlicks|हॉर्लिक्स,sharma,Tea & coffee
+BKO-0088,Horlicks,Horlicks,Classic Malt,1 kg,piece,480,6,horlicks|हॉर्लिक्स,sharma,Tea & coffee
+BKO-0089,Amul,Amul Butter,,100 g,piece,58,60,amul butter|अमूल बटर|butter|मक्खन|amul makhan,sharma|gupta,Dairy
+BKO-0090,Amul,Amul Butter,,500 g,piece,285,20,amul butter|अमूल बटर|butter|मक्खन|amul makhan,sharma,Dairy
+BKO-0091,Amul,Amul Cheese Slices,,200 g,piece,145,24,amul cheese|cheese slice|अमूल चीज़,sharma,Dairy
+BKO-0093,Amul,Amul Ghee,,500 ml,piece,330,20,amul ghee|amul घी|अमूल घी|ghee|घी,sharma,Oil & ghee
+BKO-0094,Amul,Amul Ghee,,1 litre,piece,650,12,amul ghee|amul घी|अमूल घी|ghee|घी,sharma,Oil & ghee
+BKO-0095,Amul,Amul Taaza Milk,Toned,500 ml,packet,28,24,amul milk|amul दूध|amul taaza|दूध|milk,sharma,Dairy
+BKO-0096,Amul,Amul Taaza Milk,Toned,1 litre,packet,56,12,amul milk|amul दूध|amul taaza|दूध|milk,sharma,Dairy
+BKO-0097,Amul,Amul Gold Milk,Full Cream,500 ml,packet,34,24,amul gold|amul gold दूध,sharma,Dairy
+BKO-0098,Amul,Amul Gold Milk,Full Cream,1 litre,packet,68,12,amul gold|amul gold दूध,sharma,Dairy
+BKO-0099,Amul,Amul Masti Dahi,,400 g,piece,35,24,amul dahi|amul दही|dahi|दही,sharma,Dairy
+BKO-0100,Mother Dairy,Mother Dairy Milk,Toned,500 ml,packet,28,24,mother dairy|mother dairy दूध,sharma,Dairy
+BKO-0102,Nestle,Milkmaid,,400 g,piece,145,24,milkmaid|मिल्कमेड,sharma,Dairy
+BKO-0103,Tata,Tata Salt,,1 kg,packet,28,50,tata salt|tata नमक|टाटा नमक|namak|नमक|salt,sharma|gupta,Salt & spices
+BKO-0104,Aashirvaad,Aashirvaad Salt,,1 kg,packet,25,50,aashirvaad नमक|aashirvaad salt,sharma,Salt & spices
+BKO-0105,Aashirvaad,Aashirvaad Atta,Whole Wheat,1 kg,packet,58,20,aashirvaad atta|aashirvaad आटा|आशीर्वाद आटा|aashirvaad,sharma,Atta & dal
+BKO-0106,Aashirvaad,Aashirvaad Atta,Whole Wheat,5 kg,packet,270,5,aashirvaad atta|aashirvaad आटा|आशीर्वाद आटा|aashirvaad,sharma|gupta,Atta & dal
+BKO-0107,Aashirvaad,Aashirvaad Atta,Whole Wheat,10 kg,packet,520,2,aashirvaad atta|aashirvaad आटा|आशीर्वाद आटा|aashirvaad,sharma|gupta,Atta & dal
+BKO-0108,Pillsbury,Pillsbury Chakki Atta,,5 kg,packet,260,5,pillsbury atta|pillsbury आटा,sharma,Atta & dal
+BKO-0110,Fortune,Fortune Chakki Atta,,5 kg,packet,250,5,fortune atta|fortune आटा,sharma,Atta & dal
+BKO-0111,Fortune,Fortune Chakki Atta,,10 kg,packet,485,2,fortune atta|fortune आटा,sharma,Atta & dal
+BKO-0112,Fortune,Fortune Oil,Soyabean,1 litre,piece,145,12,fortune soyabean|fortune soya oil|fortune तेल|fortune oil|soyabean oil,sharma|gupta,Oil & ghee
+BKO-0113,Fortune,Fortune Oil,Soyabean,5 litre,piece,710,4,fortune soyabean|fortune soya oil|fortune तेल|fortune oil|soyabean oil,sharma,Oil & ghee
+BKO-0114,Fortune,Fortune Oil,Sunflower,1 litre,piece,160,12,fortune sunflower|fortune sunlite|fortune तेल|fortune oil|sunflower oil,sharma,Oil & ghee
+BKO-0115,Fortune,Fortune Oil,Sunflower,5 litre,piece,780,4,fortune sunflower|fortune sunlite|fortune तेल|fortune oil|sunflower oil,sharma,Oil & ghee
+BKO-0116,Fortune,Fortune Oil,Kachi Ghani Mustard,1 litre,piece,175,12,fortune mustard|fortune sarson|fortune सरसों तेल|fortune तेल|fortune oil,sharma|gupta,Oil & ghee
+BKO-0117,Saffola,Saffola Gold Oil,,1 litre,piece,195,12,saffola|saffola oil|saffola तेल,sharma,Oil & ghee
+BKO-0118,Saffola,Saffola Gold Oil,,5 litre,piece,950,4,saffola|saffola oil|saffola तेल,sharma,Oil & ghee
+BKO-0119,Dhara,Dhara Mustard Oil,,1 litre,piece,170,12,dhara|dhara sarson|सरसों का तेल|mustard oil,sharma,Oil & ghee
+BKO-0120,Loose,Sugar,,,kg,46,,चीनी|cheeni|chini|shakkar|शक्कर|sugar,sharma|gupta,Atta & dal
+BKO-0121,Loose,Rice,Basmati,,kg,95,,basmati|basmati चावल|बासमती चावल,sharma,Atta & dal
+BKO-0122,Loose,Rice,Sona Masoori,,kg,55,,चावल|chawal|rice|sona masoori,sharma,Atta & dal
+BKO-0123,Loose,Toor Dal,,,kg,150,,अरहर दाल|arhar dal|toor dal|तूर दाल|arhar,sharma|gupta,Atta & dal
+BKO-0124,Loose,Moong Dal,,,kg,120,,मूंग दाल|moong dal,sharma,Atta & dal
+BKO-0125,Loose,Chana Dal,,,kg,85,,चना दाल|chana dal,sharma,Atta & dal
+BKO-0126,Loose,Masoor Dal,,,kg,95,,मसूर दाल|masoor dal,sharma,Atta & dal
+BKO-0127,India Gate,India Gate Basmati Rice,Classic,1 kg,packet,180,20,india gate|india gate चावल|india gate rice,sharma,Atta & dal
+BKO-0128,India Gate,India Gate Basmati Rice,Classic,5 kg,packet,850,4,india gate|india gate चावल|india gate rice,sharma,Atta & dal
+BKO-0129,Daawat,Daawat Basmati Rice,Rozana,1 kg,packet,110,20,daawat|daawat चावल,sharma,Atta & dal
+BKO-0130,Daawat,Daawat Basmati Rice,Rozana,5 kg,packet,520,4,daawat|daawat चावल,sharma,Atta & dal
+BKO-0131,Tata,Tata Sampann Toor Dal,,1 kg,packet,185,20,tata dal|tata sampann|tata दाल,sharma,Atta & dal
+BKO-0132,MDH,MDH Garam Masala,,100 g,piece,85,60,mdh garam masala|garam masala|गरम मसाला,sharma,Salt & spices
+BKO-0133,MDH,MDH Chana Masala,,100 g,piece,75,60,mdh chana masala|chana masala,sharma,Salt & spices
+BKO-0134,Everest,Everest Turmeric Powder,,100 g,piece,38,60,everest haldi|haldi|हल्दी|everest हल्दी,sharma,Salt & spices
+BKO-0135,Everest,Everest Turmeric Powder,,200 g,piece,72,40,everest haldi|haldi|हल्दी|everest हल्दी,sharma,Salt & spices
+BKO-0136,Everest,Everest Red Chilli Powder,,100 g,piece,48,60,everest mirch|lal mirch|लाल मिर्च|everest मिर्च,sharma,Salt & spices
+BKO-0137,Everest,Everest Red Chilli Powder,,200 g,piece,92,40,everest mirch|lal mirch|लाल मिर्च|everest मिर्च,sharma,Salt & spices
+BKO-0138,Everest,Everest Coriander Powder,,100 g,piece,40,60,everest dhaniya|dhaniya powder|धनिया,sharma,Salt & spices
+BKO-0139,Catch,Catch Jeera,,100 g,piece,90,60,jeera|जीरा|catch jeera,sharma,Salt & spices
+BKO-0140,Surf Excel,Surf Excel Easy Wash,Detergent Powder,500 g,piece,70,40,surf excel|surf|सर्फ|सर्फ एक्सेल|surf excel easy wash|surf excel normal,gupta,Detergent & cleaning
+BKO-0141,Surf Excel,Surf Excel Easy Wash,Detergent Powder,1 kg,piece,135,20,surf excel|surf|सर्फ|सर्फ एक्सेल|surf excel easy wash|surf excel normal,sharma|gupta,Detergent & cleaning
+BKO-0142,Surf Excel,Surf Excel Easy Wash,Detergent Powder,4 kg,piece,520,5,surf excel|surf|सर्फ|सर्फ एक्सेल|surf excel easy wash|surf excel normal,gupta,Detergent & cleaning
+BKO-0143,Surf Excel,Surf Excel Matic,Top Load,500 g,piece,120,40,surf excel|surf|सर्फ|surf excel matic|surf matic,gupta,Detergent & cleaning
+BKO-0144,Surf Excel,Surf Excel Matic,Top Load,1 kg,piece,230,20,surf excel|surf|सर्फ|surf excel matic|surf matic,gupta,Detergent & cleaning
+BKO-0145,Surf Excel,Surf Excel Matic,Top Load,2 kg,piece,450,10,surf excel|surf|सर्फ|surf excel matic|surf matic,gupta,Detergent & cleaning
+BKO-0146,Surf Excel,Surf Excel Bar,,150 g,piece,20,80,surf excel bar|surf sabun|surf excel साबुन,sharma|gupta,Detergent & cleaning
+BKO-0147,Ariel,Ariel Matic,Top Load,500 g,piece,125,40,ariel|ariel matic|एरियल,gupta,Detergent & cleaning
+BKO-0148,Ariel,Ariel Matic,Top Load,1 kg,piece,240,20,ariel|ariel matic|एरियल,gupta,Detergent & cleaning
+BKO-0149,Tide,Tide Plus,Detergent Powder,500 g,piece,62,40,tide|tide powder|टाइड,gupta,Detergent & cleaning
+BKO-0150,Tide,Tide Plus,Detergent Powder,1 kg,piece,120,20,tide|tide powder|टाइड,gupta,Detergent & cleaning
+BKO-0151,Tide,Tide Plus,Detergent Powder,2 kg,piece,235,10,tide|tide powder|टाइड,gupta,Detergent & cleaning
+BKO-0152,Rin,Rin Detergent Bar,,140 g,piece,10,100,rin|rin साबुन|rin bar|रिन,sharma|gupta,Detergent & cleaning
+BKO-0153,Rin,Rin Detergent Bar,,250 g,piece,20,60,rin|rin साबुन|rin bar|रिन,gupta,Detergent & cleaning
+BKO-0154,Rin,Rin Detergent Powder,,500 g,piece,45,40,rin powder|rin पाउडर,gupta,Detergent & cleaning
+BKO-0155,Rin,Rin Detergent Powder,,1 kg,piece,88,20,rin powder|rin पाउडर,gupta,Detergent & cleaning
+BKO-0156,Wheel,Wheel Detergent Powder,,500 g,packet,35,40,wheel|wheel powder|व्हील,gupta,Detergent & cleaning
+BKO-0157,Wheel,Wheel Detergent Powder,,1 kg,packet,68,20,wheel|wheel powder|व्हील,gupta,Detergent & cleaning
+BKO-0158,Nirma,Nirma Washing Powder,,500 g,packet,32,40,nirma|निरमा|nirma powder,gupta,Detergent & cleaning
+BKO-0159,Nirma,Nirma Washing Powder,,1 kg,packet,62,20,nirma|निरमा|nirma powder,gupta,Detergent & cleaning
+BKO-0160,Ghadi,Ghadi Detergent Powder,,500 g,packet,34,40,ghadi|घड़ी|ghadi powder,gupta,Detergent & cleaning
+BKO-0161,Ghadi,Ghadi Detergent Powder,,1 kg,packet,66,20,ghadi|घड़ी|ghadi powder,gupta,Detergent & cleaning
+BKO-0162,Vim,Vim Dishwash Bar,,145 g,piece,10,96,vim|vim bar|विम|vim साबुन,sharma|gupta,Detergent & cleaning
+BKO-0163,Vim,Vim Dishwash Bar,,300 g,piece,25,48,vim|vim bar|विम|vim साबुन,gupta,Detergent & cleaning
+BKO-0164,Vim,Vim Dishwash Gel,,250 ml,piece,60,36,vim gel|vim liquid,gupta,Detergent & cleaning
+BKO-0165,Vim,Vim Dishwash Gel,,500 ml,piece,115,24,vim gel|vim liquid,gupta,Detergent & cleaning
+BKO-0166,Harpic,Harpic Toilet Cleaner,,200 ml,piece,45,48,harpic|हार्पिक,gupta,Detergent & cleaning
+BKO-0167,Harpic,Harpic Toilet Cleaner,,500 ml,piece,99,24,harpic|हार्पिक,gupta,Detergent & cleaning
+BKO-0168,Harpic,Harpic Toilet Cleaner,,1 litre,piece,185,12,harpic|हार्पिक,gupta,Detergent & cleaning
+BKO-0169,Lizol,Lizol Floor Cleaner,Citrus,500 ml,piece,109,24,lizol|लाइज़ोल|phenyl,gupta,Detergent & cleaning
+BKO-0170,Lizol,Lizol Floor Cleaner,Citrus,975 ml,piece,199,12,lizol|लाइज़ोल|phenyl,gupta,Detergent & cleaning
+BKO-0171,Good Knight,Good Knight Refill,,45 ml,piece,85,60,good knight|गुड नाइट|good night refill,sharma|gupta,Detergent & cleaning
+BKO-0172,All Out,All Out Refill,,45 ml,piece,82,60,all out|ऑल आउट,gupta,Detergent & cleaning
+BKO-0173,Lux,Lux Soap,Rose,100 g,piece,35,72,lux|lux साबुन|लक्स,gupta,Soap & personal care
+BKO-0174,Lux,Lux Soap,Rose,150 g,piece,52,48,lux|lux साबुन|लक्स,gupta,Soap & personal care
+BKO-0175,Lifebuoy,Lifebuoy Soap,Total,100 g,piece,32,72,lifebuoy|lifebuoy साबुन|लाइफबॉय,sharma|gupta,Soap & personal care
+BKO-0176,Lifebuoy,Lifebuoy Soap,Total,125 g,piece,38,60,lifebuoy|lifebuoy साबुन|लाइफबॉय,gupta,Soap & personal care
+BKO-0177,Dettol,Dettol Soap,Original,75 g,piece,38,96,dettol छोटा|dettol साबुन छोटा|dettol small|dettol|dettol साबुन|डेटॉल,sharma|gupta,Soap & personal care
+BKO-0178,Dettol,Dettol Soap,Original,125 g,piece,60,72,dettol बड़ा|dettol साबुन बड़ा|dettol large|dettol|dettol साबुन|डेटॉल,gupta,Soap & personal care
+BKO-0179,Dettol,Dettol Antiseptic Liquid,,125 ml,piece,82,48,dettol liquid,gupta,Soap & personal care
+BKO-0180,Dettol,Dettol Antiseptic Liquid,,250 ml,piece,150,24,dettol liquid,gupta,Soap & personal care
+BKO-0181,Dove,Dove Soap,Cream Beauty,100 g,piece,60,48,dove|dove साबुन|डव,gupta,Soap & personal care
+BKO-0182,Dove,Dove Soap,Cream Beauty,125 g,piece,75,48,dove|dove साबुन|डव,gupta,Soap & personal care
+BKO-0183,Santoor,Santoor Soap,Sandal,100 g,piece,34,72,santoor|संतूर,gupta,Soap & personal care
+BKO-0184,Santoor,Santoor Soap,Sandal,125 g,piece,42,60,santoor|संतूर,gupta,Soap & personal care
+BKO-0185,Pears,Pears Soap,,75 g,piece,50,72,pears|पियर्स,gupta,Soap & personal care
+BKO-0186,Pears,Pears Soap,,125 g,piece,80,48,pears|पियर्स,gupta,Soap & personal care
+BKO-0187,Colgate,Colgate Strong Teeth,,100 g,piece,62,72,colgate|कोलगेट|colgate paste|toothpaste,sharma|gupta,Soap & personal care
+BKO-0188,Colgate,Colgate Strong Teeth,,200 g,piece,118,36,colgate|कोलगेट|colgate paste|toothpaste,gupta,Soap & personal care
+BKO-0189,Colgate,Colgate MaxFresh,,80 g,piece,70,72,colgate maxfresh|colgate max fresh,gupta,Soap & personal care
+BKO-0190,Colgate,Colgate MaxFresh,,150 g,piece,125,36,colgate maxfresh|colgate max fresh,gupta,Soap & personal care
+BKO-0191,Close Up,Close Up Toothpaste,Red Hot,80 g,piece,60,72,close up|closeup|क्लोज़ अप,gupta,Soap & personal care
+BKO-0192,Close Up,Close Up Toothpaste,Red Hot,150 g,piece,105,36,close up|closeup|क्लोज़ अप,gupta,Soap & personal care
+BKO-0193,Pepsodent,Pepsodent Germicheck,,100 g,piece,58,72,pepsodent|पेप्सोडेंट,gupta,Soap & personal care
+BKO-0194,Pepsodent,Pepsodent Germicheck,,200 g,piece,110,36,pepsodent|पेप्सोडेंट,gupta,Soap & personal care
+BKO-0195,Dabur,Dabur Red Paste,,100 g,piece,65,72,dabur red|dabur lal|dabur paste,gupta,Soap & personal care
+BKO-0196,Dabur,Dabur Red Paste,,200 g,piece,120,36,dabur red|dabur lal|dabur paste,gupta,Soap & personal care
+BKO-0197,Clinic Plus,Clinic Plus Shampoo,,6 ml,box,16,60,clinic plus sachet|clinic plus shampoo sachet|clinic plus पाउच|clinic plus|क्लिनिक प्लस,sharma|gupta,Soap & personal care
+BKO-0198,Clinic Plus,Clinic Plus Shampoo,,175 ml,piece,125,24,clinic plus|क्लिनिक प्लस,gupta,Soap & personal care
+BKO-0199,Clinic Plus,Clinic Plus Shampoo,,340 ml,piece,230,12,clinic plus|क्लिनिक प्लस,gupta,Soap & personal care
+BKO-0200,Sunsilk,Sunsilk Shampoo,Black Shine,6 ml,box,16,60,sunsilk sachet|sunsilk|सनसिल्क,gupta,Soap & personal care
+BKO-0201,Sunsilk,Sunsilk Shampoo,Black Shine,180 ml,piece,140,24,sunsilk|सनसिल्क,gupta,Soap & personal care
+BKO-0202,Head & Shoulders,Head & Shoulders Shampoo,,5 ml,box,32,60,head and shoulders sachet|head and shoulders|head & shoulders,gupta,Soap & personal care
+BKO-0203,Head & Shoulders,Head & Shoulders Shampoo,,180 ml,piece,200,24,head and shoulders|head & shoulders,gupta,Soap & personal care
+BKO-0204,Parachute,Parachute Coconut Oil,,100 ml,piece,45,72,parachute|parachute तेल|nariyal tel|नारियल तेल,sharma|gupta,Soap & personal care
+BKO-0205,Parachute,Parachute Coconut Oil,,250 ml,piece,110,36,parachute|parachute तेल|nariyal tel|नारियल तेल,gupta,Soap & personal care
+BKO-0206,Parachute,Parachute Coconut Oil,,500 ml,piece,215,24,parachute|parachute तेल|nariyal tel|नारियल तेल,gupta,Soap & personal care
+BKO-0207,Dabur,Dabur Amla Hair Oil,,90 ml,piece,55,72,dabur amla|amla tel|आंवला तेल,gupta,Soap & personal care
+BKO-0208,Dabur,Dabur Amla Hair Oil,,180 ml,piece,105,36,dabur amla|amla tel|आंवला तेल,gupta,Soap & personal care
+BKO-0209,Vaseline,Vaseline Body Lotion,,100 ml,piece,115,48,vaseline|वैसलीन,gupta,Soap & personal care
+BKO-0210,Vaseline,Vaseline Body Lotion,,200 ml,piece,215,24,vaseline|वैसलीन,gupta,Soap & personal care
+BKO-0211,Fair & Lovely,Glow & Lovely Cream,,25 g,piece,65,72,glow and lovely|fair and lovely|फेयर एंड लवली,gupta,Soap & personal care
+BKO-0212,Fair & Lovely,Glow & Lovely Cream,,50 g,piece,125,48,glow and lovely|fair and lovely|फेयर एंड लवली,gupta,Soap & personal care
+BKO-0213,Ponds,Pond's Talc,,100 g,piece,105,48,ponds powder|ponds|पॉन्ड्स,gupta,Soap & personal care
+BKO-0214,Gillette,Gillette Guard Razor,,1 piece,piece,25,120,gillette|razor|gillette guard,gupta,Soap & personal care
+BKO-0215,Whisper,Whisper Choice,,7 pads,packet,40,48,whisper|व्हिस्पर,gupta,Soap & personal care
+BKO-0216,Stayfree,Stayfree Secure,,7 pads,packet,38,48,stayfree|स्टेफ्री,gupta,Soap & personal care
+BKO-0217,Cadbury,Cadbury Dairy Milk,,13 g,box,10,56,dairy milk छोटा|dairy milk 10 rupee|dairy milk|डेयरी मिल्क|cadbury,gupta,Chocolates & sweets
+BKO-0218,Cadbury,Cadbury Dairy Milk,,50 g,piece,45,60,dairy milk|डेयरी मिल्क|cadbury,gupta,Chocolates & sweets
+BKO-0219,Cadbury,Cadbury 5 Star,,19 g,box,10,56,5 star|five star,gupta,Chocolates & sweets
+BKO-0220,Nestle,KitKat,,18 g,box,10,56,kitkat|kit kat|किटकैट,gupta,Chocolates & sweets
+BKO-0221,Parle,Parle Melody,,391 g,packet,100,24,melody|melody toffee,gupta,Chocolates & sweets
+BKO-0222,Perfetti,Alpenliebe,,380 g,packet,100,24,alpenliebe,gupta,Chocolates & sweets
+BKO-0223,Dabur,Dabur Honey,,250 g,piece,120,36,dabur honey|honey|शहद|dabur शहद,gupta,Honey & chyawanprash
+BKO-0224,Dabur,Dabur Honey,,500 g,piece,225,24,dabur honey|honey|शहद|dabur शहद,gupta,Honey & chyawanprash
+BKO-0225,Dabur,Dabur Chyawanprash,,500 g,piece,215,24,chyawanprash|च्यवनप्राश,gupta,Honey & chyawanprash
+BKO-0226,Dabur,Dabur Chyawanprash,,1 kg,piece,395,12,chyawanprash|च्यवनप्राश,gupta,Honey & chyawanprash
+BKO-0227,Patanjali,Patanjali Dant Kanti,,100 g,piece,50,72,dant kanti|patanjali paste|दंत कांति,gupta,Soap & personal care
+BKO-0228,Patanjali,Patanjali Dant Kanti,,200 g,piece,95,36,dant kanti|patanjali paste|दंत कांति,gupta,Soap & personal care
+BKO-0229,Patanjali,Patanjali Cow Ghee,,500 ml,piece,330,20,patanjali ghee|patanjali घी,gupta,Oil & ghee
+BKO-0230,Patanjali,Patanjali Cow Ghee,,1 litre,piece,640,12,patanjali ghee|patanjali घी,gupta,Oil & ghee
+BKO-0231,Eveready,Eveready Battery,AA,10 pieces,box,150,20,eveready|battery|cell|सेल,gupta,Household & pooja
+BKO-0232,Ship,Ship Matchbox,,10 boxes,packet,10,100,matchbox|machis|माचिस,sharma|gupta,Household & pooja
+BKO-0233,Cycle,Cycle Agarbatti,,100 sticks,packet,55,60,agarbatti|अगरबत्ती|cycle agarbatti,gupta,Household & pooja

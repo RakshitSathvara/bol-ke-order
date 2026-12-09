@@ -12,6 +12,8 @@ import {
   Skeleton,
   inputClass,
 } from "@/components/ui";
+import { ShopItemsPicker } from "@/components/ShopItemsPicker";
+import { productLabel, type ShopProduct } from "@/lib/catalogue/types";
 import { send, useResource } from "@/lib/client/api";
 import { rupees } from "@/lib/client/format";
 import type { CatalogueRow, ShopInfo } from "@/lib/shop/types";
@@ -195,6 +197,15 @@ export function CatalogueScreen() {
   const [brand, setBrand] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [selected, setSelected] = useState<string | null>(null);
+  // The groceries the shop picked (Plan 04, step 9): a "my items" filter, and the picker itself.
+  const picks = useResource<{ products: ShopProduct[] }>("/api/store/items");
+  const picked = useMemo(
+    () => new Set((picks.data?.products ?? []).filter((product) => product.picked).map((product) => product.product_key)),
+    [picks.data],
+  );
+  const missing = (picks.data?.products ?? []).filter((product) => product.picked && !product.available);
+  const [mine, setMine] = useState(false);
+  const [choosing, setChoosing] = useState(false);
 
   const items = useMemo(() => catalogue.data?.items ?? [], [catalogue.data]);
   const brands = useMemo(
@@ -205,13 +216,14 @@ export function CatalogueScreen() {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return items.filter((item) => {
       if (brand && item.brand !== brand) return false;
+      if (mine && !(item.product_key && picked.has(item.product_key))) return false;
       if (words.length === 0) return true;
       const haystack = `${item.brand ?? ""} ${labelOf(item)} ${item.aliases
         .map((alias) => alias.alias)
         .join(" ")}`.toLowerCase();
       return words.every((word) => haystack.includes(word));
     });
-  }, [items, query, brand]);
+  }, [items, query, brand, mine, picked]);
   const current = items.find((item) => item.id === selected) ?? null;
 
   function replaceItem(next: CatalogueRow) {
@@ -228,6 +240,19 @@ export function CatalogueScreen() {
           catalogue.data
             ? t("{n} items। दाम देखिये और अपने बोलने के शब्द सिखाइये।", { n: items.length })
             : t("Distributor का पूरा माल।")
+        }
+        actions={
+          shop.data && !shop.data.demo ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setChoosing(true);
+                setSelected(null);
+              }}
+            >
+              {t("Choose my items")}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -267,7 +292,29 @@ export function CatalogueScreen() {
             ))}
           </select>
         </label>
+        {picked.size > 0 && (
+          <button
+            type="button"
+            aria-pressed={mine}
+            onClick={() => {
+              setMine((current) => !current);
+              setLimit(PAGE);
+            }}
+            className={`min-h-11 rounded-xl border px-4 text-[15px] font-semibold transition-colors ${
+              mine ? "border-brand bg-brand-soft text-brand-strong" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2"
+            }`}
+          >
+            {t("My items ({n})", { n: picked.size })}
+          </button>
+        )}
       </div>
+      {missing.length > 0 && (
+        <p className="-mt-1 mb-4 rounded-xl border border-warn-line bg-warn-soft px-3.5 py-2.5 text-sm font-medium text-warn">
+          {t("You picked these, but none of your distributors stocks them: {names}", {
+            names: missing.map((product) => productLabel(product)).join(", "),
+          })}
+        </p>
+      )}
 
       {catalogue.error && !catalogue.data ? (
         <LoadError onRetry={catalogue.reload} />
@@ -355,7 +402,38 @@ export function CatalogueScreen() {
             )}
           </Card>
 
-          {current ? (
+          {choosing ? (
+            <div className="fixed inset-0 z-40 overflow-y-auto bg-bg p-4 lg:sticky lg:inset-auto lg:top-9 lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
+              <Card className="overflow-hidden">
+                <div className="flex items-start gap-2 border-b border-line px-4 py-4 lg:px-5">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-xl font-bold leading-snug">{t("Choose my items")}</h2>
+                    <p className="text-sm text-ink-2">
+                      {t("Tick what you usually stock. The app listens for these names first. You can still order anything else.")}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setChoosing(false)}
+                    aria-label={t("बंद कीजिये")}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink-3 hover:bg-line/60"
+                  >
+                    <XIcon size={18} />
+                  </button>
+                </div>
+                <div className="px-4 py-5 lg:px-5">
+                  <ShopItemsPicker
+                    showStock
+                    saveLabel={t("Save कीजिये")}
+                    onSaved={(products) => {
+                      picks.setData({ products });
+                      setChoosing(false);
+                    }}
+                  />
+                </div>
+              </Card>
+            </div>
+          ) : current ? (
             <div className="fixed inset-0 z-40 overflow-y-auto bg-bg p-4 lg:sticky lg:inset-auto lg:top-9 lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
               <ItemPanel
                 key={current.id}

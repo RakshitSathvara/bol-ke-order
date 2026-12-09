@@ -1,4 +1,5 @@
 import type { OrderStatus, Unit } from "@/domain/schema";
+import type { LinkStatus, ShopInvite, Side } from "@/lib/links/types";
 
 /** Shapes the distributor's screens read. Shared by routes and the browser. */
 
@@ -6,9 +7,18 @@ import type { OrderStatus, Unit } from "@/domain/schema";
 export type InboxStatus = Exclude<OrderStatus, "draft" | "cancelled">;
 
 export type DistributorProfile = {
-  distributor: { id: string; name: string; whatsapp_number: string };
-  /** Every distributor, for the site's picker: there is no sign-in to tell them apart. */
+  distributor: { id: string; name: string; whatsapp_number: string; address: string | null };
+  /**
+   * The demo's picker: Sharma Traders and Gupta Agency. Empty for a
+   * signed-in distributor, which has no picker.
+   */
   distributors: { id: string; name: string }[];
+  /** One of the shared demo distributors: anyone with no session sees and changes it. */
+  demo: boolean;
+  /** Sign-in is on on this server, so the demo bar offers it. */
+  sign_in: boolean;
+  /** Shops asking to be linked, for the menu. */
+  asking: number;
 };
 
 export type InboxOrder = {
@@ -46,11 +56,22 @@ export type InboxOrderDetail = InboxOrder & {
 export type ShopRow = {
   id: string;
   name: string;
+  /** The shop's number and address: shown once linked, or when the shop asked. */
   owner_phone: string | null;
+  address: string | null;
+  /**
+   * active: yours. pending: the shop is asking (requested_by "shop"), or you
+   * asked it (requested_by "distributor"). declined: the side asked said no.
+   */
+  status: LinkStatus;
+  requested_by: Side | null;
   orders: number;
   value: number;
   last_order_at: string | null;
 };
+
+/** The Shops screen: linked and asking shops, and shops named that are not with us yet. */
+export type ShopList = { shops: ShopRow[]; invites: ShopInvite[] };
 
 export type DemandRow = {
   catalogue_item_id: string;

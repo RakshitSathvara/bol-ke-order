@@ -11,8 +11,9 @@ import { buttonClass } from "./ui";
 
 /**
  * The front page: one line on what the app does, the picture of it, and a way
- * into each site. There is no sign-in, so each button opens its site at once,
- * in that site's own colour.
+ * into each site. Each button opens that site's shared demo at once, with no
+ * sign-in, in the site's own colour; under them, each site's sign-in opens
+ * your own shop or business (Plan 04, decision 2).
  */
 export function Landing() {
   const t = useT();
@@ -49,6 +50,16 @@ export function Landing() {
             </span>
           </div>
           <p className="mt-4 text-sm text-ink-3">{t("No sign-in: try both sides.")}</p>
+          <p className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px] font-semibold">
+            <Link href="/store/login" className="text-brand underline underline-offset-4">
+              {t("Sign in for your shop")}
+            </Link>
+            <span className="portal-distributor contents">
+              <Link href="/distributor/login" className="text-brand underline underline-offset-4">
+                {t("Distributor sign in")}
+              </Link>
+            </span>
+          </p>
         </div>
 
         {/* On a phone the picture comes first; on a laptop it sits to the right. */}

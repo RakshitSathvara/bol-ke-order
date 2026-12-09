@@ -49,6 +49,8 @@ export const NOTICE = {
   speechNoCredit: "The speech key (SARVAM_API_KEY) has no credit left. Voice is off.",
   parsingKeyRejected: "The Claude key (ANTHROPIC_API_KEY) was not accepted. Spoken orders can't be understood.",
   parsingNoCredit: "The Claude key (ANTHROPIC_API_KEY) has no credit left. Spoken orders can't be understood.",
+  // A 401: the session ran out or was signed out elsewhere. Saying it again would not help (Plan 04, step 4).
+  signInAgain: "Your sign-in has ended. Sign in again.",
 } as const;
 
 export const RECORDER_NOTICE: Record<RecorderError, string> = {
@@ -63,7 +65,7 @@ export const SPEECH_NOTICE: Record<SendFailure, string> = {
   key_rejected: NOTICE.speechKeyRejected,
   no_credit: NOTICE.speechNoCredit,
   offline: NOTICE.offline,
-  unauthorized: NOTICE.sayAgain,
+  unauthorized: NOTICE.signInAgain,
   failed: NOTICE.sayAgain,
 };
 
@@ -73,7 +75,7 @@ export const PARSE_NOTICE: Record<ParseFailure, string> = {
   key_rejected: NOTICE.parsingKeyRejected,
   no_credit: NOTICE.parsingNoCredit,
   offline: NOTICE.offline,
-  unauthorized: NOTICE.notUnderstood,
+  unauthorized: NOTICE.signInAgain,
   failed: NOTICE.notUnderstood,
 };
 

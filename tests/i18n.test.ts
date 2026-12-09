@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COUNTED, EXAMPLES, NOTICE, STATUS } from "@/app/store/(app)/desk/text";
+import { SIGN_IN_TEXT } from "@/components/SignIn";
+import { CATEGORIES } from "@/domain/categories";
 import { STATUS_ALERT_TEXT } from "@/components/StatusAlerts";
 import { STORE_NAV } from "@/components/StoreShell";
 import { DELTA } from "@/components/ui";
@@ -107,7 +109,7 @@ describe("dictionary", () => {
     expect(loose).toEqual([]);
   });
 
-  it("has Hinglish and Gujarati for everything on the front page, the order page and the store's frame", () => {
+  it("has Hinglish and Gujarati for everything on the front page, the order page, the store's frame, sign-in and setup", () => {
     const files = [
       "components/Landing.tsx",
       "app/store/(app)/OrderDesk.tsx",
@@ -117,6 +119,15 @@ describe("dictionary", () => {
       "components/PortalShell.tsx",
       "components/StatusAlerts.tsx",
       "components/OfflineBanner.tsx",
+      // Sign-in and the store's setup (Plan 04, step 10), with what they show.
+      "components/SignIn.tsx",
+      "components/DemoBar.tsx",
+      "components/SetupFrame.tsx",
+      "app/store/setup/StoreSetup.tsx",
+      "components/LanguagesPicker.tsx",
+      "components/StoreLinks.tsx",
+      "components/ProductPicker.tsx",
+      "components/ShopItemsPicker.tsx",
     ];
     const texts = new Set<string>([
       ...EXAMPLES.map((example) => example.does),
@@ -131,6 +142,20 @@ describe("dictionary", () => {
       "Distributor",
       "Shop dashboard",
       "Shop",
+      // Chosen in code rather than written inside t(), on the sign-in and setup screens.
+      ...SIGN_IN_TEXT,
+      ...CATEGORIES,
+      "Joined: request sent",
+      "Noted",
+      "Linked",
+      "Waiting for an answer",
+      "Declined",
+      "Enter the name.",
+      "The address is too long.",
+      "This number is a shop's, not a distributor's.",
+      "Enter the shop's name.",
+      "Enter the address.",
+      "Choose at least one language.",
     ]);
     for (const path of files) {
       for (const match of readFileSync(path, "utf8").matchAll(/\bt\(\s*"((?:[^"\\\n]|\\.)*)"/g)) texts.add(match[1]);

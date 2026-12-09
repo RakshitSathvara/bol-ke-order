@@ -4,16 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useResource } from "@/lib/client/api";
+import { useLinkAnswers } from "@/lib/client/linkWatch";
+import { signOut } from "@/lib/client/session";
 import { SpeechPlayer } from "@/lib/client/speech";
 import { STATUS_SPEECH, useOrderStatusWatch } from "@/lib/client/statusWatch";
+import type { LinkAnswer } from "@/lib/links/answers";
 import { statusSpeech, type StatusChange } from "@/lib/orders/statusAlerts";
 import type { ShopInfo } from "@/lib/shop/types";
 import { useT } from "@/lib/i18n";
-import { BoxIcon, HomeIcon, MenuIcon, MicIcon, PulseIcon, ReceiptIcon, StoreIcon, XIcon } from "./icons";
+import { DemoBar } from "./DemoBar";
+import { AlertIcon, BoxIcon, CheckIcon, HomeIcon, MenuIcon, MicIcon, PulseIcon, ReceiptIcon, StoreIcon, XIcon } from "./icons";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { OfflineBanner } from "./OfflineBanner";
 import { Logo, SiteSwitch, type NavItem } from "./PortalShell";
 import { StatusAlerts, type Alert } from "./StatusAlerts";
+import { IconButton } from "./ui";
 
 /** How long a distributor's reply stays at the top of the screen. */
 const ALERT_MS = 20_000;
@@ -102,8 +107,50 @@ function StoreMenu({ shop }: { shop: ShopInfo | null }) {
               {t("Distributors: {names}", { names: shop.distributors.map((one) => one.name).join(", ") })}
             </p>
           )}
+          {shop && !shop.demo && (
+            <button
+              type="button"
+              onClick={() => void signOut("store")}
+              className="mt-1 flex min-h-11 w-full items-center rounded-xl px-3 text-[15px] font-medium text-ink-2 hover:bg-line/50 hover:text-ink"
+            >
+              {t("Sign out")}
+            </button>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** A distributor's answer to the shop's request, at the top of the screen (Plan 04, step 7). */
+function LinkAlerts({ answers, onClose }: { answers: (LinkAnswer & { key: number })[]; onClose: (key: number) => void }) {
+  const t = useT();
+  if (answers.length === 0) return null;
+  return (
+    <div role="status" aria-live="polite" className="no-print fixed inset-x-0 top-16 z-40 mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 lg:top-20">
+      {answers.map((answer) => (
+        <div
+          key={answer.key}
+          className={`rise flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-pop ${
+            answer.yes ? "border-brand/30 bg-brand-soft text-brand-strong" : "border-danger/30 bg-danger-soft text-danger"
+          }`}
+        >
+          {answer.yes ? <CheckIcon size={22} className="mt-0.5 shrink-0" /> : <AlertIcon size={22} className="mt-0.5 shrink-0" />}
+          <div className="min-w-0 flex-1">
+            <p className="text-[16px] font-semibold leading-snug">
+              {answer.yes
+                ? t("{name} said yes: you can order from them now.", { name: answer.name })
+                : t("{name} said no.", { name: answer.name })}
+            </p>
+            <Link href={answer.yes ? "/store" : "/store/shop"} className="mt-1 inline-block text-sm font-semibold underline underline-offset-2">
+              {answer.yes ? t("Speak an order") : t("Open the Shop screen")}
+            </Link>
+          </div>
+          <IconButton label={t("बंद कीजिये")} onClick={() => onClose(answer.key)} className="-mr-2 -mt-1 text-current">
+            <XIcon size={18} />
+          </IconButton>
+        </div>
+      ))}
     </div>
   );
 }
@@ -111,6 +158,7 @@ function StoreMenu({ shop }: { shop: ShopInfo | null }) {
 export function StoreShell({ children }: { children: ReactNode }) {
   const shop = useResource<ShopInfo>("/api/store/shop");
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [answers, setAnswers] = useState<(LinkAnswer & { key: number })[]>([]);
   const keyRef = useRef(1);
   const speakerRef = useRef<SpeechPlayer | null>(null);
 
@@ -131,6 +179,22 @@ export function StoreShell({ children }: { children: ReactNode }) {
   }, []);
   useOrderStatusWatch(onChanges);
 
+  // A distributor said yes or no to the shop's request: show it, and load the shop again.
+  const reloadShop = shop.reload;
+  const onAnswers = useCallback(
+    (news: LinkAnswer[]) => {
+      const added = news.map((answer) => ({ ...answer, key: keyRef.current++ }));
+      setAnswers((current) => [...added, ...current].slice(0, 3));
+      for (const answer of added) {
+        setTimeout(() => setAnswers((current) => current.filter((one) => one.key !== answer.key)), ALERT_MS);
+      }
+      reloadShop();
+    },
+    [reloadShop],
+  );
+  useLinkAnswers(shop.data?.waiting, onAnswers);
+  const demo = shop.data?.demo === true;
+
   return (
     <div className="portal-store min-h-dvh">
       <header className="no-print sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
@@ -142,18 +206,25 @@ export function StoreShell({ children }: { children: ReactNode }) {
             <div className="hidden lg:block">
               <LanguageSwitch compact />
             </div>
-            <div className="lg:hidden">
-              <SiteSwitch role="store" compact />
-            </div>
-            <div className="hidden lg:block">
-              <SiteSwitch role="store" />
-            </div>
+            {/* Only the demo leads to the other site: a signed-in shop has no distributor site of its own. */}
+            {demo && (
+              <>
+                <div className="lg:hidden">
+                  <SiteSwitch role="store" compact />
+                </div>
+                <div className="hidden lg:block">
+                  <SiteSwitch role="store" />
+                </div>
+              </>
+            )}
             <StoreMenu shop={shop.data} />
           </div>
         </div>
         <OfflineBanner />
       </header>
+      {demo && <DemoBar site="store" signIn={shop.data?.sign_in ?? false} />}
       <StatusAlerts alerts={alerts} onClose={(key) => setAlerts((current) => current.filter((one) => one.key !== key))} />
+      <LinkAlerts answers={answers} onClose={(key) => setAnswers((current) => current.filter((one) => one.key !== key))} />
       <main className="px-4 pb-16 pt-5 lg:px-10 lg:pt-8">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>

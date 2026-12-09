@@ -3,11 +3,14 @@ import { relativeDay, rupees, seconds, spellGrams, whenText } from "@/lib/client
 import { SLOW_MS, speedStats } from "@/lib/shop/stats";
 import {
   checkAlias,
+  checkBusinessSetup,
   checkDistributorPatch,
   checkItem,
+  checkNamedDistributor,
   checkNewShop,
   checkNote,
   checkShopPatch,
+  checkShopSetup,
 } from "@/lib/shop/validate";
 
 describe("checkShopPatch", () => {
@@ -119,15 +122,12 @@ describe("checkItem", () => {
 });
 
 describe("checkNewShop and checkNote", () => {
-  it("accepts a shop with or without a phone", () => {
-    expect(checkNewShop({ shop_name: "Sharma General Store", owner_phone: "9876543210" })).toEqual({
+  it("needs a shop's name and its owner's mobile number, in international form", () => {
+    expect(checkNewShop({ shop_name: "Sharma General Store", owner_phone: "98765 43210" })).toEqual({
       ok: true,
-      value: { name: "Sharma General Store", owner_phone: "9876543210" },
+      value: { name: "Sharma General Store", phone: "+919876543210" },
     });
-    expect(checkNewShop({ shop_name: "Sharma General Store" })).toEqual({
-      ok: true,
-      value: { name: "Sharma General Store", owner_phone: null },
-    });
+    expect(checkNewShop({ shop_name: "Sharma General Store" })).toEqual({ ok: false, field: "owner_phone" });
     expect(checkNewShop({ shop_name: "" })).toEqual({ ok: false, field: "shop_name" });
     expect(checkNewShop({ shop_name: "S", owner_phone: "abc" })).toEqual({ ok: false, field: "owner_phone" });
   });
@@ -221,5 +221,47 @@ describe("spellGrams", () => {
     expect(spellGrams("70 g या 280g?")).toBe("70 gram या 280 gram?");
     expect(spellGrams("Surf Excel Matic 1 kg")).toBe("Surf Excel Matic 1 kg");
     expect(spellGrams("Frooti 150 ml")).toBe("Frooti 150 ml");
+  });
+});
+
+describe("the setup screens' checks (Plan 04)", () => {
+  it("takes a free-text address on either side, and lets it be cleared", () => {
+    expect(checkShopPatch({ address: "  Station Road, Anand " })).toEqual({ ok: true, value: { address: "Station Road, Anand" } });
+    expect(checkShopPatch({ address: "" })).toEqual({ ok: true, value: { address: null } });
+    expect(checkShopPatch({ address: "x".repeat(301) })).toEqual({ ok: false, field: "address" });
+    expect(checkDistributorPatch({ address: "GIDC, Vithal Udyognagar" })).toEqual({
+      ok: true,
+      value: { address: "GIDC, Vithal Udyognagar" },
+    });
+  });
+
+  it("needs a shop's name, address and languages on its first screen", () => {
+    const shop = { shop_name: "Patel Kirana", address: "Station Road, Anand", languages: ["gu-IN", "hi-IN"], language_code: "gu-IN" };
+    expect(checkShopSetup(shop)).toEqual({
+      ok: true,
+      value: { name: "Patel Kirana", address: "Station Road, Anand", languages: ["hi-IN", "gu-IN"], language_code: "gu-IN" },
+    });
+    expect(checkShopSetup({ ...shop, shop_name: undefined })).toEqual({ ok: false, field: "shop_name" });
+    expect(checkShopSetup({ ...shop, address: "" })).toEqual({ ok: false, field: "address" });
+    expect(checkShopSetup({ shop_name: "Patel Kirana", address: "Anand" })).toEqual({ ok: false, field: "languages" });
+  });
+
+  it("needs a business's name, address and WhatsApp number on its first screen", () => {
+    const business = { name: "Patel Agencies", address: "GIDC, Anand", whatsapp_number: "+91 98250 00000" };
+    expect(checkBusinessSetup(business)).toEqual({
+      ok: true,
+      value: { name: "Patel Agencies", address: "GIDC, Anand", whatsapp_number: "+919825000000" },
+    });
+    expect(checkBusinessSetup({ ...business, address: " " })).toEqual({ ok: false, field: "address" });
+    expect(checkBusinessSetup({ ...business, whatsapp_number: undefined })).toEqual({ ok: false, field: "whatsapp_number" });
+  });
+
+  it("takes a missing distributor's name, address if known, and mobile number", () => {
+    expect(checkNamedDistributor({ name: "Shah Traders", address: "", phone: "098250 11111" })).toEqual({
+      ok: true,
+      value: { name: "Shah Traders", address: null, phone: "+919825011111" },
+    });
+    expect(checkNamedDistributor({ name: "Shah Traders", phone: "12345" })).toEqual({ ok: false, field: "phone" });
+    expect(checkNamedDistributor({ phone: "9825011111" })).toEqual({ ok: false, field: "name" });
   });
 });

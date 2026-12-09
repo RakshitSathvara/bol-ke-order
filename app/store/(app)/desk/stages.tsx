@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { CheckIcon, MicIcon, PlusIcon } from "@/components/icons";
-import { Button, Card } from "@/components/ui";
+import { CheckIcon, ClockIcon, MicIcon, PlusIcon } from "@/components/icons";
+import { Button, Card, buttonClass } from "@/components/ui";
 import type { OrderView } from "@/domain/schema";
 import { rupees } from "@/lib/client/format";
+import { signOut } from "@/lib/client/session";
+import type { ShopInfo } from "@/lib/shop/types";
 import { useT } from "@/lib/i18n";
 import { toLatin } from "@/lib/i18n/latin";
 import { DistributorDot, LineRow } from "./LineRow";
-import { EXAMPLES, counted } from "./text";
+import { EXAMPLES, NOTICE, counted } from "./text";
 
 /**
  * The order page's states (Plan 03, step 6): home, listening, review and
@@ -36,6 +38,63 @@ export function ServiceWarning({ speechOff, parsingOff }: MissingKeys) {
         </Link>
       </p>
     </div>
+  );
+}
+
+/**
+ * The link that goes with NOTICE.signInAgain. It signs out first: a cookie
+ * the server no longer accepts would otherwise send the sign-in page straight
+ * back here.
+ */
+export function SignInAgain({ notice }: { notice: string | null }) {
+  const t = useT();
+  if (notice !== NOTICE.signInAgain) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => void signOut("store")}
+      className="ml-1.5 whitespace-nowrap underline underline-offset-2"
+    >
+      {t("Sign in")}
+    </button>
+  );
+}
+
+/**
+ * No distributor has said yes yet (Plan 04, step 7): no mic, since no spoken
+ * line could go anywhere. It names who was asked, and who asked the shop.
+ */
+export function WaitingStage({ info }: { info: ShopInfo }) {
+  const t = useT();
+  const nobody = info.waiting.length === 0 && info.invited.length === 0 && info.arriving.length === 0;
+  return (
+    <section className="mx-auto flex min-h-[calc(100dvh-10rem)] max-w-xl flex-col items-center justify-center py-6 text-center">
+      <span className="grid h-16 w-16 place-items-center rounded-2xl bg-brand-soft text-brand">
+        <ClockIcon size={30} />
+      </span>
+      <h1 className="mt-5 text-[26px] font-bold leading-tight tracking-tight">{t("No distributor has said yes yet")}</h1>
+      <p className="mt-2 max-w-md text-[17px] text-ink-2">{t("The mic opens once a distributor says yes.")}</p>
+      <ul className="mt-6 w-full space-y-2 text-left">
+        {info.arriving.map((distributor) => (
+          <li key={distributor.id} className="rounded-2xl border border-brand/30 bg-brand-soft px-4 py-3 text-[16px] font-semibold text-brand-strong">
+            {t("{name} said yes. Their items are coming now.", { name: distributor.name })}
+          </li>
+        ))}
+        {info.waiting.map((distributor) => (
+          <li key={distributor.id} className="rounded-2xl border border-line bg-surface px-4 py-3 text-[16px] font-medium">
+            {t("Waiting for {name} to answer", { name: distributor.name })}
+          </li>
+        ))}
+        {info.invited.map((distributor) => (
+          <li key={distributor.id} className="rounded-2xl border border-info/30 bg-info-soft px-4 py-3 text-[16px] font-medium text-info">
+            {t("{name} wants to link with you.", { name: distributor.name })}
+          </li>
+        ))}
+      </ul>
+      <Link href="/store/shop" className={`${buttonClass(nobody ? "primary" : "secondary", "lg")} mt-6`}>
+        {nobody ? t("Add a distributor") : t("Open the Shop screen")}
+      </Link>
+    </section>
   );
 }
 
@@ -70,6 +129,7 @@ export function HomeStage({
       {notice && (
         <p role="alert" className="mt-5 text-[17px] font-semibold text-danger">
           {t(notice)}
+          <SignInAgain notice={notice} />
         </p>
       )}
       {warning && (
@@ -155,6 +215,8 @@ export function ReviewStage({
 
       {groups.map(({ distributor, tag, lines }) => {
         const value = lines.reduce((sum, { line }) => sum + (line.line_total ?? 0), 0);
+        // A distributor that filled its catalogue from the shared list may not have priced every item yet.
+        const unpriced = lines.some(({ line }) => line.catalogue_item_id && line.line_total === null);
         return (
           <Card as="section" key={distributor.id} className="overflow-hidden">
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-2 px-4 py-3">
@@ -173,6 +235,11 @@ export function ReviewStage({
                 </Button>
               )}
             </header>
+            {unpriced && (
+              <p className="border-b border-line bg-warn-soft px-4 py-2 text-sm font-medium text-warn">
+                {t("Some items have no price yet: the total leaves them out.")}
+              </p>
+            )}
             <ol>
               {lines.map(({ line, index }) => (
                 <LineRow

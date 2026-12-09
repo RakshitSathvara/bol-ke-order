@@ -43,3 +43,26 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, SUPABASE_URL: "not a url" })).toThrow(/SUPABASE_URL/);
   });
 });
+
+describe("the sign-in settings", () => {
+  // Placeholders only: never the real code or secret.
+  const secret = "test-secret-that-is-at-least-32-characters";
+
+  it("leaves both optional, so sign-in is off and Docker needs no keys", () => {
+    const parsed = parseEnv({ ...valid, SESSION_SECRET: "", DEMO_PASSCODE: "" });
+    expect(parsed.SESSION_SECRET).toBeUndefined();
+    expect(parsed.DEMO_PASSCODE).toBeUndefined();
+  });
+
+  it("needs SESSION_SECRET when DEMO_PASSCODE is set", () => {
+    expect(() => parseEnv({ ...valid, DEMO_PASSCODE: "000000" })).toThrow(/SESSION_SECRET/);
+    expect(parseEnv({ ...valid, DEMO_PASSCODE: "000000", SESSION_SECRET: secret }).DEMO_PASSCODE).toBe("000000");
+  });
+
+  it("refuses a short secret or a code that is not 4 to 8 digits, without printing either", () => {
+    expect(() => parseEnv({ ...valid, SESSION_SECRET: "too-short" })).toThrow(/SESSION_SECRET/);
+    expect(() => parseEnv({ ...valid, SESSION_SECRET: "too-short" })).not.toThrow(/too-short/);
+    expect(() => parseEnv({ ...valid, SESSION_SECRET: secret, DEMO_PASSCODE: "12ab" })).toThrow(/DEMO_PASSCODE/);
+    expect(() => parseEnv({ ...valid, SESSION_SECRET: secret, DEMO_PASSCODE: "123" })).toThrow(/DEMO_PASSCODE/);
+  });
+});

@@ -75,6 +75,10 @@ services:
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_WORKSPACE_ID: ${ANTHROPIC_WORKSPACE_ID:-}
+      # Optional. Left out, sign-in is off and everyone gets the demo. With
+      # DEMO_PASSCODE alone, docker/start.mjs makes a SESSION_SECRET for the run.
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      DEMO_PASSCODE: ${DEMO_PASSCODE:-}
     depends_on:
       seed:
         condition: service_completed_successfully

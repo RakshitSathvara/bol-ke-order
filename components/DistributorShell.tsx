@@ -2,9 +2,11 @@
 
 import { useState, type ReactNode } from "react";
 import { DISTRIBUTOR_COOKIE } from "@/domain/demo";
-import { useResource } from "@/lib/client/api";
+import { useAutoReload, useResource } from "@/lib/client/api";
+import { signOut } from "@/lib/client/session";
 import type { DistributorProfile } from "@/lib/distributor/types";
 import { useT } from "@/lib/i18n";
+import { DemoBar } from "./DemoBar";
 import { BoxIcon, GearIcon, HomeIcon, InboxIcon, StoreIcon } from "./icons";
 import { PortalShell, type NavItem } from "./PortalShell";
 
@@ -19,9 +21,9 @@ const NAV: NavItem[] = [
 const A_YEAR = 60 * 60 * 24 * 365;
 
 /**
- * Whose site this is: Sharma Traders or Gupta Agency. There is no sign-in, so
- * the choice is kept on this device, and the page reloads so that every
- * screen loads again as that distributor.
+ * In the demo, whose site this is: Sharma Traders or Gupta Agency. The choice
+ * is kept on this device, and the page reloads so that every screen loads
+ * again as that distributor. A signed-in distributor has no picker.
  */
 function DistributorPicker({ profile }: { profile: DistributorProfile }) {
   const t = useT();
@@ -54,16 +56,25 @@ function DistributorPicker({ profile }: { profile: DistributorProfile }) {
   );
 }
 
+/** How often the frame looks again for shops asking to be linked. */
+const PROFILE_EVERY_MS = 30_000;
+
 /** The distributor site's frame. */
 export function DistributorShell({ children }: { children: ReactNode }) {
   const profile = useResource<DistributorProfile>("/api/distributor/profile");
+  useAutoReload(profile.reload, PROFILE_EVERY_MS);
+  const data = profile.data;
+  // The menu shows how many shops are asking (Plan 04, step 7).
+  const nav = NAV.map((item) => (item.href === "/distributor/shops" ? { ...item, badge: data?.asking } : item));
   return (
     <PortalShell
       role="distributor"
-      nav={NAV}
-      tabs={NAV}
-      title={profile.data?.distributor.name}
-      picker={profile.data ? <DistributorPicker profile={profile.data} /> : undefined}
+      nav={nav}
+      tabs={nav}
+      title={data?.distributor.name}
+      picker={data?.demo ? <DistributorPicker profile={data} /> : undefined}
+      banner={data?.demo ? <DemoBar site="distributor" signIn={data.sign_in} /> : undefined}
+      onSignOut={data && !data.demo ? () => void signOut("distributor") : undefined}
     >
       {children}
     </PortalShell>

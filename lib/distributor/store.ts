@@ -1,6 +1,11 @@
 import "server-only";
+import { DEMO_DISTRIBUTOR_IDS } from "@/domain/demo";
 import type { Unit } from "@/domain/schema";
+import { signInSettings } from "@/lib/auth/passcode";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { distributorAdds, distributorAnswers } from "@/lib/links/store";
+import type { LinkStatus, ShopInvite, Side } from "@/lib/links/types";
 import { unitsPerOrderUnit } from "@/lib/orders/compute";
 import {
   ShopError,
@@ -20,6 +25,7 @@ import type {
   InboxOrder,
   InboxOrderDetail,
   InboxStatus,
+  ShopList,
   ShopRow,
 } from "./types";
 
@@ -28,21 +34,44 @@ import type {
  * asking (lib/auth/guard.ts); another distributor's shops, orders and catalogue
  * are never returned.
  */
-export type DistributorScope = { distributorId: string };
+export type DistributorScope = {
+  distributorId: string;
+  /** One of the two shared demo distributors, open to anyone with no session. */
+  demo: boolean;
+};
 
 const INBOX: InboxStatus[] = ["sent", "accepted", "dispatched", "delivered", "declined"];
 
 export async function getProfile(scope: DistributorScope): Promise<DistributorProfile> {
-  const { data, error } = await db()
-    .from("distributors")
-    .select("id, name, whatsapp_number")
-    .eq("id", scope.distributorId)
-    .maybeSingle();
-  if (error) fail("distributor lookup", error.code);
-  if (!data) throw new ShopError("not_found");
-  const all = await db().from("distributors").select("id, name").order("name");
-  if (all.error) fail("distributor list", all.error.code);
-  return { distributor: data, distributors: all.data! };
+  const [own, picker, asking] = await Promise.all([
+    db()
+      .from("distributors")
+      .select("id, name, whatsapp_number, address")
+      .eq("id", scope.distributorId)
+      .maybeSingle(),
+    // The demo's picker opens only the two demo distributors (Plan 04, step 3).
+    scope.demo
+      ? db().from("distributors").select("id, name").in("id", [...DEMO_DISTRIBUTOR_IDS]).order("name")
+      : Promise.resolve({ data: [], error: null }),
+    countRows(
+      db()
+        .from("shop_distributors")
+        .select("shop_id", { count: "exact", head: true })
+        .eq("distributor_id", scope.distributorId)
+        .eq("status", "pending")
+        .eq("requested_by", "shop"),
+    ),
+  ]);
+  if (own.error) fail("distributor lookup", own.error.code);
+  if (!own.data) throw new ShopError("not_found");
+  if (picker.error) fail("distributor list", picker.error.code);
+  return {
+    distributor: own.data,
+    distributors: (picker.data ?? []) as { id: string; name: string }[],
+    demo: scope.demo,
+    sign_in: signInSettings(env()) !== null,
+    asking,
+  };
 }
 
 export async function updateProfile(
@@ -218,46 +247,73 @@ export async function addItem(scope: DistributorScope, item: ItemInput): Promise
 
 // --- Shops -----------------------------------------------------------------
 
-export async function listShops(scope: DistributorScope): Promise<ShopRow[]> {
-  const [shops, orders] = await Promise.all([
+type LinkedShop = {
+  status: LinkStatus;
+  requested_by: Side | null;
+  created_at: string;
+  shops: { id: string; name: string; owner_phone: string | null; address: string | null };
+};
+
+/**
+ * The Shops screen (Plan 04, step 6): every shop linked to this distributor,
+ * asking it, or asked by it, with what each has ordered; and the shops it
+ * named that have not signed up. A shop's number and address show once
+ * linked, or when the shop itself asked. The demo keeps no invitations: what
+ * it is given, everyone sees.
+ */
+export async function listShops(scope: DistributorScope): Promise<ShopList> {
+  const [links, orders, invites] = await Promise.all([
     db()
       .from("shop_distributors")
-      .select("shops!inner(id, name, owner_phone)")
+      .select("status, requested_by, created_at, shops!inner(id, name, owner_phone, address)")
       .eq("distributor_id", scope.distributorId),
     listOrders(scope, 2000),
+    scope.demo
+      ? Promise.resolve({ data: [], error: null })
+      : db()
+          .from("shop_invites")
+          .select("id, shop_name, phone, status, created_at")
+          .eq("distributor_id", scope.distributorId)
+          .eq("status", "waiting")
+          .order("created_at", { ascending: false }),
   ]);
-  if (shops.error) fail("shop list", shops.error.code);
+  if (links.error) fail("shop list", links.error.code);
+  if (invites.error) fail("invite list", invites.error.code);
 
-  const linked = shops.data!
-    .map((row) => row.shops as unknown as { id: string; name: string; owner_phone: string | null })
-    .sort((a, b) => a.name.localeCompare(b.name));
-  return linked.map((shop) => {
-    const placed = orders.filter((order) => order.shop_id === shop.id && order.status !== "declined");
-    return {
-      id: shop.id,
-      name: shop.name,
-      owner_phone: shop.owner_phone,
-      orders: placed.length,
-      value: placed.reduce((sum, order) => sum + (order.estimated_total ?? 0), 0),
-      last_order_at: placed[0]?.sent_at ?? null,
-    };
-  });
+  const shops = (links.data as unknown as LinkedShop[])
+    .sort((a, b) => a.shops.name.localeCompare(b.shops.name))
+    .map((link): ShopRow => {
+      const shop = link.shops;
+      const shared = link.status === "active" || (link.status === "pending" && link.requested_by === "shop");
+      const placed = orders.filter((order) => order.shop_id === shop.id && order.status !== "declined");
+      return {
+        id: shop.id,
+        name: shop.name,
+        owner_phone: shared ? shop.owner_phone : null,
+        address: shared ? shop.address : null,
+        status: link.status,
+        requested_by: link.requested_by,
+        orders: placed.length,
+        value: placed.reduce((sum, order) => sum + (order.estimated_total ?? 0), 0),
+        last_order_at: placed[0]?.sent_at ?? null,
+      };
+    });
+  return { shops, invites: (invites.data ?? []) as ShopInvite[] };
 }
 
-/** Adds a shop to this distributor's list. */
-export async function addShop(scope: DistributorScope, shop: NewShop): Promise<ShopRow> {
-  const created = await db()
-    .from("shops")
-    .insert({ ...shop, distributor_id: scope.distributorId })
-    .select("id")
-    .single();
-  if (created.error) fail("shop insert", created.error.code);
-  const shopId = created.data!.id as string;
-  const linked = await db()
-    .from("shop_distributors")
-    .insert({ shop_id: shopId, distributor_id: scope.distributorId });
-  if (linked.error) fail("shop link insert", linked.error.code);
-  return (await listShops(scope)).find((row) => row.id === shopId)!;
+/**
+ * "Add a shop" by name and mobile number: a request to a shop that is with
+ * us, or an invitation kept until that number signs up.
+ */
+export async function addShop(scope: DistributorScope, shop: NewShop): Promise<ShopList> {
+  await distributorAdds(scope.distributorId, shop);
+  return listShops(scope);
+}
+
+/** Accepts or declines a shop that asked this distributor. */
+export async function answerShop(scope: DistributorScope, shopId: string, yes: boolean): Promise<ShopList> {
+  await distributorAnswers(scope.distributorId, shopId, yes);
+  return listShops(scope);
 }
 
 // --- Dashboard -------------------------------------------------------------
@@ -332,7 +388,8 @@ export async function getOverview(scope: DistributorScope): Promise<DistributorO
       db()
         .from("shop_distributors")
         .select("shop_id", { count: "exact", head: true })
-        .eq("distributor_id", scope.distributorId),
+        .eq("distributor_id", scope.distributorId)
+        .eq("status", "active"),
     ),
     countRows(
       db()

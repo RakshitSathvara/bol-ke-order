@@ -3,18 +3,12 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ChevronRightIcon, PulseIcon } from "@/components/icons";
+import { LanguagesPicker, type LanguageChoice } from "@/components/LanguagesPicker";
+import { StoreLinksPanel } from "@/components/StoreLinks";
 import { Button, Card, Field, LoadError, PageHeader, Pill, Skeleton, inputClass } from "@/components/ui";
 import { send, useResource } from "@/lib/client/api";
 import type { ShopInfo } from "@/lib/shop/types";
-import { SPOKEN_LANGUAGES, SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "@/lib/stt/language";
 import { useT } from "@/lib/i18n";
-
-/** What each choice covers, under its name. */
-const LANGUAGE_HINTS: Record<SpokenLanguage, string | null> = {
-  "hi-IN": "Hindi, or Hindi with English words",
-  "gu-IN": "Gujarati, or Gujarati with English words",
-  "en-IN": null,
-};
 
 /**
  * The languages the shop orders in (Plan 03, step 5). The order page hears
@@ -22,26 +16,18 @@ const LANGUAGE_HINTS: Record<SpokenLanguage, string | null> = {
  */
 function LanguagesForm({ info, onSaved }: { info: ShopInfo; onSaved: (next: ShopInfo) => void }) {
   const t = useT();
-  const [languages, setLanguages] = useState<SpokenLanguage[]>(info.shop.languages);
-  const [start, setStart] = useState<SpokenLanguage>(info.shop.language_code);
+  const [choice, setChoice] = useState<LanguageChoice>({ languages: info.shop.languages, start: info.shop.language_code });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
-
-  function toggle(code: SpokenLanguage) {
-    const next = languages.includes(code)
-      ? languages.filter((one) => one !== code)
-      : SPOKEN_LANGUAGES.filter((one) => one === code || languages.includes(one));
-    if (next.length === 0) return; // one always stays
-    setLanguages(next);
-    if (!next.includes(start)) setStart(next[0]);
-    setNote(null);
-  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setNote(null);
-    const result = await send<ShopInfo>("PATCH", "/api/store/shop", { languages, language_code: start });
+    const result = await send<ShopInfo>("PATCH", "/api/store/shop", {
+      languages: choice.languages,
+      language_code: choice.start,
+    });
     setBusy(false);
     if (result.ok) {
       onSaved(result.data);
@@ -55,43 +41,13 @@ function LanguagesForm({ info, onSaved }: { info: ShopInfo; onSaved: (next: Shop
         <h2 className="text-lg font-bold">{t("Languages")}</h2>
         <p className="text-sm text-ink-2">{t("The order page hears each clip in whichever of these you speak.")}</p>
       </div>
-      <fieldset className="space-y-2">
-        <legend className="sr-only">{t("Languages you order in")}</legend>
-        {SPOKEN_LANGUAGES.map((code) => {
-          const only = languages.length === 1 && languages[0] === code;
-          const hint = LANGUAGE_HINTS[code];
-          return (
-            <label
-              key={code}
-              className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-3.5 py-2 transition-colors has-checked:border-brand has-checked:bg-brand-soft/60"
-            >
-              <input
-                type="checkbox"
-                className="h-5 w-5 shrink-0 accent-brand"
-                checked={languages.includes(code)}
-                disabled={only}
-                onChange={() => toggle(code)}
-              />
-              <span className="min-w-0">
-                <span className="block font-medium">{t(SPOKEN_LANGUAGE_NAMES[code])}</span>
-                {hint && <span className="block text-sm text-ink-3">{t(hint)}</span>}
-              </span>
-            </label>
-          );
-        })}
-      </fieldset>
-      <Field
-        label={t("Starting language")}
-        hint={t("When the app can't tell a clip's language, it uses the last one it was sure of, or this one.")}
-      >
-        <select className={inputClass} value={start} onChange={(event) => setStart(event.target.value as SpokenLanguage)}>
-          {languages.map((code) => (
-            <option key={code} value={code}>
-              {t(SPOKEN_LANGUAGE_NAMES[code])}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <LanguagesPicker
+        value={choice}
+        onChange={(next) => {
+          setChoice(next);
+          setNote(null);
+        }}
+      />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy}>
           {t("Save कीजिये")}
@@ -109,12 +65,14 @@ function LanguagesForm({ info, onSaved }: { info: ShopInfo; onSaved: (next: Shop
 const FIELD_ERRORS: Record<string, string> = {
   shop_name: "दुकान का नाम लिखिये",
   owner_phone: "Phone number में 8 से 15 अंक होने चाहिए",
+  address: "The address is too long.",
 };
 
 function ShopForm({ info, onSaved }: { info: ShopInfo; onSaved: (next: ShopInfo) => void }) {
   const t = useT();
   const [shopName, setShopName] = useState(info.shop.name);
   const [ownerPhone, setOwnerPhone] = useState(info.shop.owner_phone ?? "");
+  const [address, setAddress] = useState(info.shop.address ?? "");
   const [busy, setBusy] = useState(false);
   const [badField, setBadField] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -127,6 +85,7 @@ function ShopForm({ info, onSaved }: { info: ShopInfo; onSaved: (next: ShopInfo)
     const result = await send<ShopInfo>("PATCH", "/api/store/shop", {
       shop_name: shopName,
       owner_phone: ownerPhone,
+      address,
     });
     setBusy(false);
     if (result.ok) {
@@ -144,6 +103,9 @@ function ShopForm({ info, onSaved }: { info: ShopInfo; onSaved: (next: ShopInfo)
       </div>
       <Field label={t("दुकान का नाम")} error={badField === "shop_name" ? t(FIELD_ERRORS.shop_name) : null}>
         <input className={inputClass} value={shopName} onChange={(e) => setShopName(e.target.value)} maxLength={80} required />
+      </Field>
+      <Field label={t("Address")} hint={t("Shown to a distributor once you are linked.")} error={badField === "address" ? t(FIELD_ERRORS.address) : null}>
+        <textarea className={`${inputClass} min-h-20 py-2.5`} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} />
       </Field>
       <Field label={t("मालिक का phone")} hint={t("ज़रूरी नहीं")} error={badField === "owner_phone" ? t(FIELD_ERRORS.owner_phone) : null}>
         <input className={inputClass} type="tel" inputMode="tel" autoComplete="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} />
@@ -194,17 +156,9 @@ export function ShopScreen() {
 
           <Card className="p-5 lg:p-6">
             <h2 className="text-lg font-bold">{t("Distributors")}</h2>
-            <p className="text-sm text-ink-2">{t("आपके orders इन्हीं के पास जाते हैं।")}</p>
-            <ul className="mt-4 divide-y divide-line">
-              {info.distributors.map((distributor) => (
-                <li key={distributor.id} className="py-3 first:pt-0 last:pb-0">
-                  <p className="text-[17px] font-medium">{distributor.name}</p>
-                  <p className="text-sm tabular-nums text-ink-3">
-                    {t("WhatsApp")} {distributor.whatsapp_number}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <p className="mb-4 text-sm text-ink-2">{t("आपके orders इन्हीं के पास जाते हैं।")}</p>
+            {/* After an answer the guard's 30 seconds may still hold the old list: reload what reads it. */}
+            <StoreLinksPanel demo={info.demo} onChange={() => shop.reload()} />
             <p className="mt-4 text-sm text-ink-3">
               {t("यह जानकारी distributor अपनी site से बदलते हैं।")}
             </p>

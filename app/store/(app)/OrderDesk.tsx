@@ -17,6 +17,7 @@ import {
   type MoveCommand,
 } from "@/domain/speech";
 import { send, useResource } from "@/lib/client/api";
+import { useOnLinksChanged } from "@/lib/client/linkWatch";
 import { rupees, spellGrams } from "@/lib/client/format";
 import { isOffline, useOffline } from "@/lib/client/online";
 import {
@@ -40,7 +41,16 @@ import { unavailableSpeech } from "@/lib/orders/route";
 import { linesSpeech, removalSpeech, sentSpeech, spokenName } from "@/lib/orders/summary";
 import type { ShopInfo } from "@/lib/shop/types";
 import { LineRow, QuestionCard, lineName, type DistributorTag } from "./desk/LineRow";
-import { HomeStage, ReviewStage, SentStage, ServiceWarning, type MissingKeys, type SentOrder } from "./desk/stages";
+import {
+  HomeStage,
+  ReviewStage,
+  SentStage,
+  ServiceWarning,
+  SignInAgain,
+  WaitingStage,
+  type MissingKeys,
+  type SentOrder,
+} from "./desk/stages";
 import { NOTICE, PARSE_NOTICE, RECORDER_NOTICE, SPEECH_NOTICE, STATUS, counted } from "./desk/text";
 
 type Banner = { tone: "info" | "done" | "warn"; text: string };
@@ -79,8 +89,18 @@ export function OrderDesk() {
   const t = useT();
   const [order, setOrder] = useState<OrderView | null>(null);
   // Which keys this server has. Without them voice is off, and the page says
-  // so up front (the Docker setup runs with no keys at all).
-  const services = useResource<ShopInfo>("/api/store/shop").data?.services;
+  // so up front (the Docker setup runs with no keys at all). Also whether any
+  // distributor has said yes yet (Plan 04, step 7).
+  const shopInfo = useResource<ShopInfo>("/api/store/shop");
+  const services = shopInfo.data?.services;
+  useOnLinksChanged(shopInfo.reload);
+  // A distributor said yes, but this server shows its items only after its 30 seconds: look again.
+  const arriving = (shopInfo.data?.distributors.length ?? 1) === 0 && (shopInfo.data?.arriving.length ?? 0) > 0;
+  useEffect(() => {
+    if (!arriving) return;
+    const timer = setInterval(shopInfo.reload, 10_000);
+    return () => clearInterval(timer);
+  }, [arriving, shopInfo.reload]);
   const speechOff = services?.speech === false;
   const parsingOff = services?.parsing === false;
   const offline = useOffline();
@@ -180,7 +200,11 @@ export function OrderDesk() {
 
   /** Shows the failure notice when a call fails; returns the value only on success. */
   function unwrap<T>(result: T | "unauthorized" | null, whenFailed: string): T | null {
-    if (result === null || result === "unauthorized") {
+    if (result === "unauthorized") {
+      setNotice(NOTICE.signInAgain);
+      return null;
+    }
+    if (result === null) {
       setNotice(failure(whenFailed));
       return null;
     }
@@ -216,7 +240,10 @@ export function OrderDesk() {
       if (result.ok) {
         orderRef.current = result.data.order;
         setOrder(result.data.order);
-      } else setLoadFailed(true);
+      } else {
+        if (result.status === 401) setNotice(NOTICE.signInAgain);
+        setLoadFailed(true);
+      }
     });
     return () => {
       cancelled = true;
@@ -736,9 +763,15 @@ export function OrderDesk() {
   if (loadFailed) {
     return (
       <p className="py-16 text-center text-[17px] font-medium text-danger">
-        {t("The order did not open. Check the network and reload the page.")}
+        {notice === NOTICE.signInAgain
+          ? t(NOTICE.signInAgain)
+          : t("The order did not open. Check the network and reload the page.")}
+        <SignInAgain notice={notice} />
       </p>
     );
+  }
+  if (shopInfo.data && shopInfo.data.distributors.length === 0) {
+    return <WaitingStage info={shopInfo.data} />;
   }
   if (!order) {
     return (
@@ -880,7 +913,10 @@ export function OrderDesk() {
                       </span>
                     )}
                     {/* A notice may run to two lines, so a long item name is not cut off. */}
-                    <span className={shownNotice ? "line-clamp-2" : "truncate"}>{t(status.text)}</span>
+                    <span className={shownNotice ? "line-clamp-2" : "truncate"}>
+                      {t(status.text)}
+                      <SignInAgain notice={shownNotice} />
+                    </span>
                   </p>
                   <p className="truncate text-[15px] text-ink-2">
                     {heard ? `“${toLatin(heard)}”` : t("What you say appears here")}

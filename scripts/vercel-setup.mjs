@@ -31,6 +31,9 @@ const FROM_LOCAL = [
   { name: "ANTHROPIC_WORKSPACE_ID", secret: false, required: false },
   { name: "WHATSAPP_TOKEN", secret: true, required: false },
   { name: "WHATSAPP_PHONE_NUMBER_ID", secret: false, required: false },
+  // Sign-in (Plan 04). Both or neither: without them sign-in is off.
+  { name: "SESSION_SECRET", secret: true, required: false },
+  { name: "DEMO_PASSCODE", secret: true, required: false },
 ];
 
 function vercel(args, { input, show = false } = {}) {

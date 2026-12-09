@@ -15,8 +15,8 @@ describe("the Docker setup", () => {
     expect(compose).toMatch(/ports:\s*\n\s*- "3000:3000"/);
   });
 
-  it("asks for no key: every vendor key is optional and empty by default", () => {
-    for (const key of ["SARVAM_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_WORKSPACE_ID"]) {
+  it("asks for no key: every vendor key and sign-in setting is optional and empty by default", () => {
+    for (const key of ["SARVAM_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_WORKSPACE_ID", "SESSION_SECRET", "DEMO_PASSCODE"]) {
       expect(compose).toContain(`${key}: \${${key}:-}`);
     }
     // Compose reads .env by itself when it exists; nothing may require one.
@@ -38,8 +38,13 @@ describe("the Docker setup", () => {
 
   it("lists every setting in .env.example, with no values", () => {
     const example = read(".env.example");
-    for (const key of ["SARVAM_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "ANTHROPIC_API_KEY"]) {
+    for (const key of ["SARVAM_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "ANTHROPIC_API_KEY", "SESSION_SECRET", "DEMO_PASSCODE"]) {
       expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
     }
+  });
+
+  it("makes a session secret for the run when only the code is given", () => {
+    const start = read("docker/start.mjs");
+    expect(start).toContain("process.env.DEMO_PASSCODE && !process.env.SESSION_SECRET");
   });
 });

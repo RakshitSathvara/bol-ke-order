@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowLeftIcon, BoxIcon, PlusIcon, SearchIcon, XIcon } from "@/components/icons";
+import { SharedCataloguePicker } from "@/components/SharedCataloguePicker";
 import {
   Button,
   Card,
@@ -14,6 +15,7 @@ import {
   detailPanelClass,
   inputClass,
 } from "@/components/ui";
+import { CATEGORIES } from "@/domain/categories";
 import { UNITS } from "@/domain/schema";
 import { send, useResource } from "@/lib/client/api";
 import { rupees } from "@/lib/client/format";
@@ -55,6 +57,7 @@ function ItemForm({
     unit: item?.unit ?? "piece",
     mrp: item?.mrp === null || item?.mrp === undefined ? "" : String(item.mrp),
     caseSize: item?.case_size === null || item?.case_size === undefined ? "" : String(item.case_size),
+    category: item?.category ?? "",
   });
   const [inStock, setInStock] = useState(item?.in_stock ?? true);
   const [busy, setBusy] = useState(false);
@@ -78,6 +81,7 @@ function ItemForm({
       mrp: Number(form.mrp),
       case_size: form.caseSize === "" ? null : Number(form.caseSize),
       in_stock: inStock,
+      category: form.category,
     };
     const result = item
       ? await send<{ item: CatalogueRow }>("PATCH", `/api/distributor/catalogue/${item.id}`, body)
@@ -159,6 +163,16 @@ function ItemForm({
             />
           </Field>
         </div>
+        <Field label={t("Category")} hint={t("Optional")}>
+          <select className={inputClass} value={form.category} onChange={(e) => set("category")(e.target.value)}>
+            <option value="">—</option>
+            {CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {t(category)}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label={t("Your item code")} hint={t("As it appears in your billing software")} error={error("distributor_item_code")}>
           <input className={inputClass} value={form.code} onChange={(e) => set("code")(e.target.value)} maxLength={40} />
         </Field>
@@ -198,8 +212,9 @@ export function CatalogueAdmin() {
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  // An item id, "new" for the add form, or null for nothing open.
+  // An item id, "new" for the add form, "shared" for the shared list, or null for nothing open.
   const [open, setOpen] = useState<string | null>(null);
+  const [added, setAdded] = useState<number | null>(null);
 
   const items = useMemo(() => catalogue.data?.items ?? [], [catalogue.data]);
   const brands = useMemo(
@@ -240,12 +255,23 @@ export function CatalogueAdmin() {
             : t("Your items and prices.")
         }
         actions={
-          <Button onClick={() => setOpen("new")}>
-            <PlusIcon size={18} />
-            {t("Add item")}
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setOpen("shared")}>
+              <BoxIcon size={18} />
+              {t("Add from the shared list")}
+            </Button>
+            <Button onClick={() => setOpen("new")}>
+              <PlusIcon size={18} />
+              {t("Add item")}
+            </Button>
+          </>
         }
       />
+      {added !== null && (
+        <p role="status" className="-mt-3 mb-4 text-sm font-semibold text-brand">
+          {added === 0 ? t("Nothing new was added.") : t("{n} items added. Set a price on each one marked “Price not set”.", { n: added })}
+        </p>
+      )}
 
       <div className="mb-4 flex flex-wrap gap-3">
         <label className="relative min-w-0 flex-1 basis-64">
@@ -341,8 +367,14 @@ export function CatalogueAdmin() {
                           </span>
                           <span className="hidden text-sm text-ink-2 @2xl:block">{item.unit}</span>
                           <span className="text-right font-semibold tabular-nums">
-                            {rupees(item.mrp)}
-                            <span className="block text-xs font-normal text-ink-3 @2xl:hidden">/{item.unit}</span>
+                            {item.mrp === null ? (
+                              <Pill tone="warn">{t("Price not set")}</Pill>
+                            ) : (
+                              <>
+                                {rupees(item.mrp)}
+                                <span className="block text-xs font-normal text-ink-3 @2xl:hidden">/{item.unit}</span>
+                              </>
+                            )}
                           </span>
                           <span className="hidden text-right tabular-nums text-ink-2 @2xl:block">
                             {item.case_size ?? "—"}
@@ -363,7 +395,37 @@ export function CatalogueAdmin() {
             )}
           </Card>
 
-          {open === "new" || current ? (
+          {open === "shared" ? (
+            <div className={detailPanelClass}>
+              <Card className="overflow-hidden">
+                <div className="flex items-start gap-2 border-b border-line px-4 py-4 lg:px-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-ink-3">{t("Shared list")}</p>
+                    <h2 className="text-xl font-bold leading-snug">{t("Tick the products you stock")}</h2>
+                    <p className="text-sm text-ink-2">{t("Each one is added without a price: set yours before shops order it.")}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(null)}
+                    aria-label={t("Close")}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink-3 hover:bg-line/60"
+                  >
+                    <XIcon size={18} />
+                  </button>
+                </div>
+                <div className="px-4 py-5 lg:px-5">
+                  <SharedCataloguePicker
+                    saveLabel={t("Add to my catalogue")}
+                    onAdded={(count) => {
+                      setAdded(count);
+                      setOpen(null);
+                      catalogue.reload();
+                    }}
+                  />
+                </div>
+              </Card>
+            </div>
+          ) : open === "new" || current ? (
             <div className={detailPanelClass}>
               <ItemForm
                 key={open}

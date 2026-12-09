@@ -1,4 +1,5 @@
 import { UNITS, type Unit } from "@/domain/schema";
+import { normalizePhone } from "@/lib/auth/phone";
 import { SPOKEN_LANGUAGES, isSpokenLanguage, type SpokenLanguage } from "@/lib/stt/language";
 
 /** Checks on what the screens send. Pure, so they are unit-tested. */
@@ -28,11 +29,16 @@ export type Checked<T> = { ok: true; value: T } | { ok: false; field: string };
 export type ShopPatch = {
   name?: string;
   owner_phone?: string | null;
+  /** Free text, shown to a distributor once their link is active (Plan 04, decision 9). */
+  address?: string | null;
   /** The languages its clips may be heard in, in the app's order. */
   languages?: SpokenLanguage[];
   /** The starting language: always one of `languages`. */
   language_code?: SpokenLanguage;
 };
+
+/** One free-text address line: no map and no pincode yet (decision 9). */
+const ADDRESS_MAX = 300;
 
 export function checkShopPatch(input: unknown): Checked<ShopPatch> {
   if (typeof input !== "object" || input === null) return { ok: false, field: "body" };
@@ -52,6 +58,11 @@ export function checkShopPatch(input: unknown): Checked<ShopPatch> {
       patch.owner_phone = value;
     }
   }
+  if ("address" in raw) {
+    const value = optionalText(raw.address, ADDRESS_MAX);
+    if (value === undefined) return { ok: false, field: "address" };
+    patch.address = value;
+  }
   // The two change together, so the starting language is always one he speaks.
   if ("languages" in raw || "language_code" in raw) {
     const chosen = Array.isArray(raw.languages) ? raw.languages : [];
@@ -66,8 +77,26 @@ export function checkShopPatch(input: unknown): Checked<ShopPatch> {
   return { ok: true, value: patch };
 }
 
+/** The store setup's first screen: name, address and languages, all needed (Plan 04, step 5). */
+export type ShopSetup = {
+  name: string;
+  address: string;
+  languages: SpokenLanguage[];
+  language_code: SpokenLanguage;
+};
+
+export function checkShopSetup(input: unknown): Checked<ShopSetup> {
+  const checked = checkShopPatch(input);
+  if (!checked.ok) return checked;
+  const { name, address, languages, language_code } = checked.value;
+  if (!name) return { ok: false, field: "shop_name" };
+  if (!address) return { ok: false, field: "address" };
+  if (!languages || !language_code) return { ok: false, field: "languages" };
+  return { ok: true, value: { name, address, languages, language_code } };
+}
+
 /** What a distributor may change about itself. */
-export type DistributorPatch = { name?: string; whatsapp_number?: string };
+export type DistributorPatch = { name?: string; whatsapp_number?: string; address?: string | null };
 
 export function checkDistributorPatch(input: unknown): Checked<DistributorPatch> {
   if (typeof input !== "object" || input === null) return { ok: false, field: "body" };
@@ -85,8 +114,41 @@ export function checkDistributorPatch(input: unknown): Checked<DistributorPatch>
     if (!value) return { ok: false, field: "whatsapp_number" };
     patch.whatsapp_number = value;
   }
+  if ("address" in raw) {
+    const value = optionalText(raw.address, ADDRESS_MAX);
+    if (value === undefined) return { ok: false, field: "address" };
+    patch.address = value;
+  }
   if (Object.keys(patch).length === 0) return { ok: false, field: "body" };
   return { ok: true, value: patch };
+}
+
+/** The distributor setup's first screen: business name, address and WhatsApp number, all needed. */
+export type BusinessSetup = { name: string; address: string; whatsapp_number: string };
+
+export function checkBusinessSetup(input: unknown): Checked<BusinessSetup> {
+  const checked = checkDistributorPatch(input);
+  if (!checked.ok) return checked;
+  const { name, address, whatsapp_number } = checked.value;
+  if (!name) return { ok: false, field: "name" };
+  if (!address) return { ok: false, field: "address" };
+  if (!whatsapp_number) return { ok: false, field: "whatsapp_number" };
+  return { ok: true, value: { name, address, whatsapp_number } };
+}
+
+/** "Mera distributor yahan nahin hai": a name, an address if known, and a mobile number. */
+export type NamedDistributor = { name: string; address: string | null; phone: string };
+
+export function checkNamedDistributor(input: unknown): Checked<NamedDistributor> {
+  if (typeof input !== "object" || input === null) return { ok: false, field: "body" };
+  const raw = input as Record<string, unknown>;
+  const name = text(raw.name, 80);
+  if (!name) return { ok: false, field: "name" };
+  const address = optionalText(raw.address, ADDRESS_MAX);
+  if (address === undefined) return { ok: false, field: "address" };
+  const number = normalizePhone(raw.phone);
+  if (!number) return { ok: false, field: "phone" };
+  return { ok: true, value: { name, address, phone: number } };
 }
 
 export type ItemInput = {
@@ -99,6 +161,8 @@ export type ItemInput = {
   mrp?: number;
   case_size?: number | null;
   in_stock?: boolean;
+  /** The picker's shelf: optional. */
+  category?: string | null;
 };
 
 /**
@@ -115,6 +179,7 @@ export function checkItem(input: unknown, creating: boolean): Checked<ItemInput>
     ["brand", 60],
     ["variant", 60],
     ["pack_size", 30],
+    ["category", 40],
   ] as const) {
     if (!(key in raw)) continue;
     const value = optionalText(raw[key], max);
@@ -153,19 +218,20 @@ export function checkItem(input: unknown, creating: boolean): Checked<ItemInput>
   return { ok: true, value: item };
 }
 
-export type NewShop = { name: string; owner_phone: string | null };
+/**
+ * "Add a shop": a name and the owner's mobile number, now required (Plan 04,
+ * step 6). The number is how the shop is found when it signs up.
+ */
+export type NewShop = { name: string; phone: string };
 
 export function checkNewShop(input: unknown): Checked<NewShop> {
   if (typeof input !== "object" || input === null) return { ok: false, field: "body" };
   const raw = input as Record<string, unknown>;
   const name = text(raw.shop_name, 80);
   if (!name) return { ok: false, field: "shop_name" };
-  let ownerPhone: string | null = null;
-  if (raw.owner_phone !== undefined && raw.owner_phone !== null && raw.owner_phone !== "") {
-    ownerPhone = phone(raw.owner_phone, false);
-    if (!ownerPhone) return { ok: false, field: "owner_phone" };
-  }
-  return { ok: true, value: { name, owner_phone: ownerPhone } };
+  const number = normalizePhone(raw.owner_phone);
+  if (!number) return { ok: false, field: "owner_phone" };
+  return { ok: true, value: { name, phone: number } };
 }
 
 /** A spoken name for a product: lower-cased, 2 to 60 characters. */

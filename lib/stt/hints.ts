@@ -16,12 +16,20 @@ import {
  *
  * Every clip needs them and they change rarely, so they are kept in memory for
  * ten minutes per shop. A new catalogue item is heard within that time.
+ *
+ * A new shop has ordered nothing, so the groceries it picked at setup (Plan
+ * 04, step 9) each count as ordered once: their names come first.
  */
 export type HearingHints = { keyterms: string[] };
 
 const TTL_MS = 10 * 60 * 1000;
 const cache = new Map<string, { hints: HearingHints; expires: number }>();
 const NONE: HearingHints = { keyterms: [] };
+
+/** Forget a shop's hints after its picks change, so the next clip uses the new ones. */
+export function forgetHints(shopId: string): void {
+  cache.delete(shopId);
+}
 
 /** Never throws: a clip heard without hints is better than a clip not heard. */
 export async function hearingHintsFor(scope: {
@@ -34,10 +42,10 @@ export async function hearingHintsFor(scope: {
   if (kept && kept.expires > now) return kept.hints;
 
   try {
-    const [catalogue, ordered] = await Promise.all([
+    const [catalogue, ordered, picked] = await Promise.all([
       db()
         .from("catalogue_items")
-        .select("id, brand, name")
+        .select("id, brand, name, product_key")
         .in("distributor_id", scope.distributors.map((distributor) => distributor.id))
         .order("brand")
         .order("name"),
@@ -48,13 +56,21 @@ export async function hearingHintsFor(scope: {
         .eq("orders.shop_id", scope.shopId)
         .not("catalogue_item_id", "is", null)
         .limit(1000),
+      // What it picked at setup, counted as ordered once each.
+      db().from("shop_picks").select("product_key").eq("shop_id", scope.shopId),
     ]);
     if (catalogue.error) throw new Error(catalogue.error.code);
 
     const timesOrdered = new Map<string, number>();
-    // The order history only ranks the names; without it the hints still work.
+    // The order history and the picks only rank the names; without them the hints still work.
     for (const row of (ordered.data ?? []) as { catalogue_item_id: string }[]) {
       timesOrdered.set(row.catalogue_item_id, (timesOrdered.get(row.catalogue_item_id) ?? 0) + 1);
+    }
+    const picks = new Set(((picked.data ?? []) as { product_key: string }[]).map((row) => row.product_key));
+    for (const item of catalogue.data as { id: string; product_key: string | null }[]) {
+      if (item.product_key && picks.has(item.product_key)) {
+        timesOrdered.set(item.id, (timesOrdered.get(item.id) ?? 0) + 1);
+      }
     }
 
     const hints: HearingHints = { keyterms: buildKeyterms(catalogue.data as NamedItem[], timesOrdered) };

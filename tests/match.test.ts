@@ -131,7 +131,7 @@ describe("catalogue", () => {
 
   it("has the expected columns and about 200 valid rows", () => {
     expect(header).toEqual([
-      "code", "brand", "name", "variant", "pack_size", "unit", "mrp", "case_size", "aliases", "distributors",
+      "code", "brand", "name", "variant", "pack_size", "unit", "mrp", "case_size", "aliases", "distributors", "category",
     ]);
     expect(rows.length).toBeGreaterThanOrEqual(200);
     expect(new Set(rows.map((row) => row[0])).size).toBe(rows.length);
@@ -143,6 +143,8 @@ describe("catalogue", () => {
       expect(Number(row[6])).toBeGreaterThan(0);
       expect(row[8]).not.toBe("");
       expect(row[9]).toMatch(/^(sharma|gupta|sharma\|gupta)$/);
+      // For the two pickers (Plan 04, steps 8 and 9).
+      expect(row[10]).not.toBe("");
     }
   });
 
@@ -313,5 +315,13 @@ describe("askedButInNoCatalogue", () => {
       throw new Error("database down");
     };
     expect((await askedButInNoCatalogue(order([parsedLine("उड़द दाल")], [0]), failing)).size).toBe(0);
+  });
+});
+
+describe("categories", () => {
+  it("gives every product in the catalogue file one of the pickers' categories", async () => {
+    const { CATEGORIES } = await import("@/domain/categories");
+    const rows = fs.readFileSync("domain/catalogue.csv", "utf8").trim().split("\n").slice(1);
+    for (const row of rows) expect(CATEGORIES as readonly string[]).toContain(row.split(",").at(-1));
   });
 });

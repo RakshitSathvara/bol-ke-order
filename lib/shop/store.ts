@@ -1,5 +1,6 @@
 import "server-only";
 import type { Distributor, Unit } from "@/domain/schema";
+import { signInSettings } from "@/lib/auth/passcode";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { PLACED_STATUSES, ensureDraft, getOrder } from "@/lib/orders/store";
@@ -23,8 +24,10 @@ import type { ShopPatch } from "./validate";
  */
 export type StoreScope = {
   shopId: string;
-  /** The distributors the shop buys from, in the shop's order. */
+  /** The distributors the shop buys from (active links only), in the shop's order. */
   distributors: Distributor[];
+  /** The shared demo shop, open to anyone with no session. */
+  demo: boolean;
 };
 
 const distributorIdsOf = (scope: StoreScope) => scope.distributors.map((distributor) => distributor.id);
@@ -42,24 +45,38 @@ export const fail = (label: string, code?: string): never => {
 };
 
 export async function getShop(scope: StoreScope): Promise<ShopInfo> {
-  const [shop, distributors] = await Promise.all([
+  const [shop, distributors, pending] = await Promise.all([
     db()
       .from("shops")
-      .select("id, name, owner_phone, language_code, languages")
+      .select("id, name, owner_phone, address, language_code, languages")
       .eq("id", scope.shopId)
       .maybeSingle(),
-    db().from("distributors").select("id, name, whatsapp_number").in("id", distributorIdsOf(scope)),
+    db().from("distributors").select("id, name, whatsapp_number, address").in("id", distributorIdsOf(scope)),
+    // Read fresh, not from the guard's 30 seconds: the store's frame watches these for an answer.
+    db()
+      .from("shop_distributors")
+      .select("status, requested_by, created_at, distributors!inner(id, name)")
+      .eq("shop_id", scope.shopId)
+      .in("status", ["pending", "active"])
+      .order("created_at"),
   ]);
   if (shop.error) fail("shop lookup", shop.error.code);
   if (distributors.error) fail("distributor lookup", distributors.error.code);
+  if (pending.error) fail("pending links", pending.error.code);
   const data = shop.data;
   if (!data) throw new ShopError("not_found");
   const byId = new Map(distributors.data!.map((row) => [row.id as string, row]));
+  type Fresh = { status: string; requested_by: string | null; distributors: { id: string; name: string } };
+  const links = pending.data as unknown as Fresh[];
+  const named = (keep: (link: Fresh) => boolean) =>
+    links.filter(keep).map((link) => ({ id: link.distributors.id, name: link.distributors.name }));
+  const inScope = new Set(distributorIdsOf(scope));
   return {
     shop: {
       id: data.id,
       name: data.name,
       owner_phone: data.owner_phone,
+      address: data.address,
       // The database allows only these (migration 20261130120000).
       language_code: data.language_code as SpokenLanguage,
       languages: data.languages as SpokenLanguage[],
@@ -67,11 +84,16 @@ export async function getShop(scope: StoreScope): Promise<ShopInfo> {
     distributors: scope.distributors
       .map((distributor) => byId.get(distributor.id))
       .filter((row) => row !== undefined)
-      .map((row) => ({ id: row.id, name: row.name, whatsapp_number: row.whatsapp_number })),
+      .map((row) => ({ id: row.id, name: row.name, whatsapp_number: row.whatsapp_number, address: row.address })),
+    waiting: named((link) => link.status === "pending" && link.requested_by === "shop"),
+    invited: named((link) => link.status === "pending" && link.requested_by === "distributor"),
+    arriving: named((link) => link.status === "active" && !inScope.has(link.distributors.id)),
     services: {
       speech: Boolean(env().SARVAM_API_KEY),
       parsing: Boolean(env().ANTHROPIC_API_KEY),
     },
+    demo: scope.demo,
+    sign_in: signInSettings(env()) !== null,
   };
 }
 
@@ -134,7 +156,7 @@ export async function listOrders(scope: StoreScope, limit = 100): Promise<OrderS
 }
 
 const ITEM_COLUMNS =
-  "id, distributor_id, distributor_item_code, brand, name, variant, pack_size, unit, mrp, case_size, in_stock, catalogue_aliases(id, alias, shop_id)";
+  "id, distributor_id, distributor_item_code, brand, name, variant, pack_size, unit, mrp, case_size, in_stock, category, product_key, catalogue_aliases(id, alias, shop_id)";
 
 type ItemRow = {
   id: string;
@@ -148,6 +170,8 @@ type ItemRow = {
   mrp: number | string | null;
   case_size: number | null;
   in_stock: boolean;
+  category: string | null;
+  product_key: string | null;
   catalogue_aliases: { id: string; alias: string; shop_id: string | null }[];
 };
 
@@ -169,6 +193,8 @@ export function toCatalogueRow(row: ItemRow, shopId: string | null): CatalogueRo
     mrp: row.mrp === null ? null : Number(row.mrp),
     case_size: row.case_size,
     in_stock: row.in_stock,
+    category: row.category,
+    product_key: row.product_key,
     aliases,
   };
 }

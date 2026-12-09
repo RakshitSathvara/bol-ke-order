@@ -12,13 +12,28 @@ import { OfflineBanner } from "./OfflineBanner";
 
 /**
  * The frame both sites share: a sidebar on a laptop, a top bar and tab bar on
- * a phone. Each site passes its own navigation, accent and name. There is no
- * sign-in, so the top-right corner always links to the other site.
+ * a phone. Each site passes its own navigation, accent and name. In the demo
+ * the top-right corner links to the other site; signed in, it signs out.
  */
 
 export type Role = "store" | "distributor";
 
-export type NavItem = { href: string; label: string; icon: typeof HomeIcon };
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof HomeIcon;
+  /** A count beside the label, such as shops asking to be linked. */
+  badge?: number;
+};
+
+function Badge({ count }: { count?: number }) {
+  if (!count) return null;
+  return (
+    <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-warn px-1.5 text-[11px] font-bold leading-none text-white tabular-nums">
+      {count}
+    </span>
+  );
+}
 
 /** The other site, linked from the top-right corner. */
 const OTHER_SITE: Record<Role, { href: string; label: string; short: string; icon: typeof HomeIcon }> = {
@@ -81,6 +96,8 @@ export function PortalShell({
   title,
   subtitle,
   picker,
+  banner,
+  onSignOut,
   children,
 }: {
   role: Role;
@@ -95,6 +112,10 @@ export function PortalShell({
   subtitle?: string;
   /** Whose site this is, chosen in the top bar: beside the other site's link on a laptop, on a row of its own on a phone. */
   picker?: ReactNode;
+  /** A bar across the top, such as the demo's. */
+  banner?: ReactNode;
+  /** Signed in: the corner signs out instead of opening the other site. */
+  onSignOut?: () => void;
   children: ReactNode;
 }) {
   const t = useT();
@@ -125,7 +146,7 @@ export function PortalShell({
         )}
 
         <nav aria-label={t("Main")} className="mt-6 flex flex-col gap-1">
-          {nav.map(({ href, label, icon: Icon }) => {
+          {nav.map(({ href, label, icon: Icon, badge }) => {
             const active = isActive(href);
             return (
               <Link
@@ -140,6 +161,7 @@ export function PortalShell({
               >
                 <Icon size={20} />
                 {t(label)}
+                <Badge count={badge} />
               </Link>
             );
           })}
@@ -149,6 +171,15 @@ export function PortalShell({
           <p className="truncate text-sm font-semibold">{title ?? " "}</p>
           <p className="truncate text-xs text-ink-3">{subtitle ?? " "}</p>
           <LanguageSwitch className="mt-3 flex w-full" />
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="mt-2 min-h-9 w-full rounded-xl text-sm font-semibold text-ink-2 hover:bg-line/60 hover:text-ink"
+            >
+              {t("Sign out")}
+            </button>
+          )}
         </div>
       </aside>
 
@@ -160,10 +191,11 @@ export function PortalShell({
           }`}
         >
           {picker}
-          <SiteSwitch role={role} />
+          {!onSignOut && <SiteSwitch role={role} />}
         </header>
         <div className="hidden lg:block">
           <OfflineBanner />
+          {banner}
         </div>
 
         {/* Phone: top bar, and the picker on a row of its own */}
@@ -176,11 +208,22 @@ export function PortalShell({
               {/* A narrow phone has no room for the name; each page shows it as its heading. */}
               {!picker && <span className="hidden truncate text-sm font-medium text-ink-2 sm:block">{title}</span>}
               <LanguageSwitch compact />
-              <SiteSwitch role={role} compact />
+              {onSignOut ? (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="flex min-h-9 shrink-0 items-center rounded-xl border border-line bg-surface px-2.5 text-[13px] font-semibold text-ink-2"
+                >
+                  {t("Sign out")}
+                </button>
+              ) : (
+                <SiteSwitch role={role} compact />
+              )}
             </span>
           </div>
           {picker && <div className="border-t border-line px-4 py-2">{picker}</div>}
           <OfflineBanner />
+          {banner}
         </header>
 
         <main className="flex-1 px-4 pb-28 pt-5 lg:px-10 lg:pb-12 lg:pt-9">
@@ -217,18 +260,23 @@ export function PortalShell({
   );
 }
 
-function Tab({ href, label, icon: Icon, active }: NavItem & { active: boolean }) {
+function Tab({ href, label, icon: Icon, active, badge }: NavItem & { active: boolean }) {
   const t = useT();
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+      className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
         active ? "text-brand" : "text-ink-3"
       }`}
     >
       <Icon size={22} />
       {t(label)}
+      {badge ? (
+        <span className="absolute right-[calc(50%-1.4rem)] top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-warn px-1 text-[10px] font-bold leading-none text-white tabular-nums">
+          {badge}
+        </span>
+      ) : null}
     </Link>
   );
 }

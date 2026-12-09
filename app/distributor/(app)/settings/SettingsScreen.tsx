@@ -19,6 +19,7 @@ function ProfileForm({
   const t = useT();
   const [name, setName] = useState(profile.distributor.name);
   const [whatsapp, setWhatsapp] = useState(profile.distributor.whatsapp_number);
+  const [address, setAddress] = useState(profile.distributor.address ?? "");
   const [busy, setBusy] = useState(false);
   const [badField, setBadField] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -31,6 +32,7 @@ function ProfileForm({
     const result = await send<DistributorProfile>("PATCH", "/api/distributor/profile", {
       name,
       whatsapp_number: whatsapp,
+      address,
     });
     setBusy(false);
     if (result.ok) {
@@ -48,6 +50,13 @@ function ProfileForm({
       </div>
       <Field label={t("Business name")} error={badField === "name" ? "Enter your business name." : null}>
         <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
+      </Field>
+      <Field
+        label={t("Address")}
+        hint={t("Shops see it in the list to choose from, and once they are linked to you.")}
+        error={badField === "address" ? "The address is too long." : null}
+      >
+        <textarea className={`${inputClass} min-h-20 py-2.5`} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} />
       </Field>
       <Field
         label={t("WhatsApp number")}

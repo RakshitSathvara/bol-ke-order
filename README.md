@@ -6,12 +6,12 @@ To run it on your own machine with one command and no keys, see [Run with Docker
 
 ## What works today
 
-Two sites in one app, each with its own pages and its own look. There is no sign-in: the address opens a front page with a button into each site, and the button in the top-right corner of each site opens the other.
+Two sites in one app, each with its own pages and its own look. The address opens a front page with a button into each site's demo, which needs no sign-in, and under them each site's sign-in, by mobile number and a one-time code, which opens your own shop or business. See [Sign-in and the demo](#sign-in-and-the-demo).
 
 | | Store site `/store` | Distributor site `/distributor` |
 |---|---|---|
 | Who | The kirana owner | The wholesale distributor |
-| Opens at | `/store`, or its button on the front page `/` | `/distributor`, its button on the front page, or the top-right button on the store site |
+| Opens at | `/store`, or its button on the front page `/`; signed in, `/store/login` | `/distributor`, its button on the front page, or the top-right button on the store's demo; signed in, `/distributor/login` |
 | Language | Hinglish in Latin script first; English and Gujarati from the switch | The same switch; screens in English until translated |
 | Accent | Green | Blue |
 
@@ -21,34 +21,38 @@ Both sites open in Hinglish, written in Latin script, as Activity 2 asks. The `H
 
 The switch covers the screens only. What the shopkeeper says is heard in Hinglish, Gujarati or English, clip by clip, whichever was spoken (see "Hear" under [What happens when the shopkeeper speaks](#what-happens-when-the-shopkeeper-speaks)), from the languages ticked on the Shop screen. The app's spoken questions, order summary and price answers stay in Hindi for now. On screen that Hindi is written in Latin letters, the way a shop types it on WhatsApp (`lib/i18n/latin.ts`): "Maggi kisse mangayein: Sharma Traders ya Gupta Agency?".
 
-Both sites work on one demo shop and its two distributors, Sharma Traders and Gupta Agency. Anyone with the address can use both, so treat the live site as a demo: see [No sign-in](#no-sign-in) and [Before going live](#before-going-live).
+With no sign-in, both sites work on one demo shop and its two distributors, Sharma Traders and Gupta Agency, and anyone with the address can use them. Signed in, each shop and distributor sees only its own. Until codes go by SMS one fixed code works for every number, so treat every account as demo data: see [Sign-in and the demo](#sign-in-and-the-demo) and [Before going live](#before-going-live).
 
 ### Store site
 
-The order page is the store's home and has the whole screen. The other screens are in the menu (☰) in the top bar, and the top-right corner opens the distributor site.
+The order page is the store's home and has the whole screen. The other screens are in the menu (☰) in the top bar, with Sign out when signed in. In the demo a bar across the top says so, and the top-right corner opens the distributor site.
 
 | Screen | What it is for |
 |---|---|
 | **Order** `/store` | The store's home: one page in four states. **Home** is one large mic, "Bolna shuru karein". **Listening** starts at once, shows what was heard, and adds each line with a tag for its distributor and a tick; a question is spoken and shown large at the top with up to three buttons. **Review**, after "bas", groups the order by distributor with each one's count and value. **Sent** shows where each order went. A waveform shows your voice as you speak and the app's voice as it answers. "Maggi हटा दो" takes a line off; "Maggi Gupta से मंगाओ" moves it to the other distributor; "वापस" undoes the last change; "पूरा सुनाओ" reads every line; "बस" reads the summary, distributor by distributor, and asks "भेज दूं?"; "भेज दो" sends one order to each distributor at once and says what went to whom, and "सिर्फ Sharma को भेज दो" sends only that one |
 | **Dashboard** `/store/dashboard` | Today's order at a glance, this month's orders, recent orders, most-ordered items |
 | **Orders** `/store/orders` | Every order, the distributor it went to and where it stands there, with any message they wrote. Repeat a past order (it replaces that distributor's lines on the open order), or take back one the distributor has not acted on |
-| **Catalogue** `/store/catalogue` | Both distributors' items and prices (read only), each marked with its distributor and whether it is out of stock, and the words this shop uses for each item |
+| **Catalogue** `/store/catalogue` | Its distributors' items and prices (read only), each marked with its distributor and whether it is out of stock, and the words this shop uses for each item. "My items" shows the groceries it picked, and the picks no distributor of its stocks are named |
 | **Activity** `/store/activity` | What was heard and how long hearing and understanding took |
-| **दुकान** `/store/shop` | Shop details, its distributors and service status |
+| **दुकान** `/store/shop` | Shop details and address, its distributors in every state (linked, waiting for an answer, declined, or asking for the shop), ticking another, naming one that is not with us, and service status |
+| **Sign in** `/store/login` | Mobile number, then the code. The demo is a link away |
+| **Setup** `/store/setup` | A new shop's three screens: name, address and languages; the distributors to ask; the groceries it stocks, which can be skipped. In Hinglish and Gujarati |
 
-When something cannot be done, the store says so in the screen's language. An item no distributor can supply now, because no catalogue has it or every distributor that has it marked it out of stock, is left off the order, and the app says "Urad Dal अभी available नहीं है।". While the phone is offline, both sites show "No internet connection" in the top bar and the mic does not start; what is said while the connection is down is not kept. A speech or Claude key that is not set, is refused, or has no credit left is named on the order page.
+Until a distributor says yes, the order page has no mic: it names who the shop is waiting on, and who asked it. When something cannot be done, the store says so in the screen's language. An item no distributor can supply now, because no catalogue has it or every distributor that has it marked it out of stock, is left off the order, and the app says "Urad Dal अभी available नहीं है।". While the phone is offline, both sites show "No internet connection" in the top bar and the mic does not start; what is said while the connection is down is not kept. A speech or Claude key that is not set, is refused, or has no credit left is named on the order page.
 
 ### Distributor site
 
-A picker in the top bar chooses whose site it is: Sharma Traders or Gupta Agency. The choice is kept on that device, and every screen shows only that distributor's orders, catalogue and shops. It is not a sign-in: see [No sign-in](#no-sign-in).
+Signed in, the site is that distributor's own. In the demo, a picker in the top bar chooses whose site it is: Sharma Traders or Gupta Agency. The choice is kept on that device, and every screen shows only that distributor's orders, catalogue and shops. It is not a sign-in: see [Sign-in and the demo](#sign-in-and-the-demo).
 
 | Screen | What it is for |
 |---|---|
 | **Dashboard** `/distributor` | New orders waiting, orders in progress, this month's value, most-ordered items |
 | **Orders** `/distributor/orders` | The inbox. Open an order to see priced lines with item codes; accept (with a message to the shop) or decline, then mark dispatched and delivered. Print an order. New orders appear on their own within 15 seconds |
-| **Catalogue** `/distributor/catalogue` | Add items; change prices, case sizes and item codes; mark an item out of stock |
-| **Shops** `/distributor/shops` | The shops that order from you and what each has ordered. Add a shop |
-| **Settings** `/distributor/settings` | Business name and WhatsApp number |
+| **Catalogue** `/distributor/catalogue` | Add items, or tick them from the shared list (no price yet: marked "Price not set"); change prices, case sizes and item codes; mark an item out of stock |
+| **Shops** `/distributor/shops` | Shops asking to order from you, to accept or decline; your shops and what each has ordered; the shops you asked or named. Add a shop by name and mobile number. The menu shows how many are asking |
+| **Settings** `/distributor/settings` | Business name, address and WhatsApp number |
+| **Sign in** `/distributor/login` | Mobile number, then the code |
+| **Setup** `/distributor/setup` | A new distributor's three screens: business name, address and WhatsApp number; the shops asking for it, and adding its own; its catalogue from the shared list |
 
 ### An order's life
 
@@ -58,17 +62,27 @@ The store hears of each step the distributor takes. While a store screen is open
 
 The open order is the whole spoken list, and each line carries its distributor. Sending places each distributor's part in that distributor's inbox on their site, in one transaction; whatever is not sent ("सिर्फ Sharma को भेज दो") stays on the open order. The WhatsApp message with a PDF is not built.
 
-### No sign-in
+### Sign-in and the demo
 
-- There are no logins. The store site always works for the demo shop and both its distributors. The distributor site works for whichever distributor its picker chose (the `bko_distributor` cookie), Sharma Traders until another is picked. The fixed ids are in `domain/demo.ts`, which the seed loads, and `lib/auth/guard.ts` is the one place that decides this.
-- Every route still asks the guard for its shop or distributor and reads only that one's data, so a real sign-in can come back in that file without changing the routes. The `accounts` table from the earlier logins is still in the database, unused.
-- `proxy.ts` turns away a write to the API that comes from another website.
+- **The demo.** A visitor with no session is in the demo, as before: the store site works for the demo shop and both its distributors, and the distributor site for whichever of Sharma Traders and Gupta Agency its picker chose (the `bko_distributor` cookie; any other id is ignored). A bar across the top says it is the demo. The fixed ids are in `domain/demo.ts`, which the seed loads.
+- **Sign-in.** A mobile number, then a code: `/store/login` and `/distributor/login`. Until codes go by SMS, one fixed code, `DEMO_PASSCODE`, works for every number; it lives in `.env.local` and on Vercel only, and is never shown on screen. Five wrong codes lock an account for fifteen minutes. With `DEMO_PASSCODE` and `SESSION_SECRET` both empty, sign-in is off: the pages say so and everyone gets the demo (the Docker setup, unless you give it a code).
+- **One number, one side.** A number is a shop or a distributor (`accounts.login_id` is unique). The account is made on its first right code; its first-time setup then makes its shop or business.
+- **Sessions.** A signed HttpOnly cookie per site (`lib/auth/session.ts`), for 90 days, so one browser can be a shop on one site and a distributor on the other. A second, plain cookie says only that the device has signed in to that site: with it and no session, the site's pages open the sign-in page instead of the demo, so a shopkeeper whose session ran out does not speak an order into the demo. The sign-in page's demo link clears it.
+- **Who sees what.** `lib/auth/guard.ts` decides it for every route: a session gives that account's own shop and its active distributors, or its own distributor; no session gives the demo; a session that ran out gives nothing (401, and the order page says "sign in again"). `proxy.ts` reads the same cookie to send a page to sign-in, or to the setup until it is done, and turns away a write to the API that comes from another website.
+- **Links need a yes.** A shop's tick is a request to that distributor, and a distributor's "Add a shop" is a request to that shop (`shop_distributors.status`: pending, active or declined). Only an active link shows the shop that distributor's items and prices, lets it order there, and shows the distributor its orders. A shop the distributor names that is not with us yet (`shop_invites`), and a distributor a shop names (`distributor_requests`), are kept for the team, shown only to whoever typed them, and turn into a request when that number signs up. Nothing is sent to those numbers.
 
 ### API
 
 Health: `GET /api/health`.
 
-Store, under `/api/store` (everything is limited to the demo shop):
+Sign-in, under `/api/auth`:
+
+- `GET status` — whether this server can sign anyone in
+- `POST code { site, phone }` — sends nothing yet (the code is fixed until SMS); refuses a number that is the other site's, or locked
+- `POST verify { site, phone, code }` — makes the account on a first visit, sets the session cookie, and answers where to go next
+- `POST signout { site }`
+
+Store, under `/api/store` (everything is limited to the signed-in shop, or the demo shop):
 
 - `POST stt` — audio in, transcript out
 - `POST parse` — `{ order_id, utterance_id }` in, `{ lines, clarifications, removes_line_indexes }` out, each line with its distributor or a question asking which (needs `ANTHROPIC_API_KEY`)
@@ -81,15 +95,20 @@ Store, under `/api/store` (everything is limited to the demo shop):
 - `POST orders/:id/repeat`, `DELETE orders/:id` (take back a sent order)
 - `GET catalogue`, `POST catalogue/:id/aliases`, `DELETE aliases/:id` — this shop's own words
 - `GET shop`, `PATCH shop`
+- `GET links`, `POST links { distributor_id }` (a request, or a yes to one that asked), `PATCH links/:distributorId { action }` (accept or decline one that asked), `POST links/requests { name, address?, phone }` (a distributor not with us)
+- `GET items`, `PUT items { product_keys }` — the groceries it picked from the shared list
+- `GET setup`, `POST setup` (screen 1: name, address, languages), `POST setup/done`
 - `GET overview`, `GET activity`, `POST tts`, `POST match`
 
-Distributor, under `/api/distributor` (limited to the distributor the picker chose):
+Distributor, under `/api/distributor` (limited to the signed-in distributor, or the one the demo's picker chose):
 
 - `GET overview`, `GET orders`, `GET orders/:id`
 - `POST orders/:id/status { action, note? }` — accept, decline, dispatch or deliver
 - `GET catalogue`, `POST catalogue`, `PATCH catalogue/:id`
-- `GET shops`, `POST shops` (adds a shop)
-- `GET profile` (with every distributor, for the picker), `PATCH profile`
+- `GET catalogue/shared`, `POST catalogue/shared { product_keys }` — the shared list, and copying products into this catalogue with no price
+- `GET shops` (linked, asking and asked shops, and invitations), `POST shops { shop_name, owner_phone }` (a request or an invitation; not in the demo), `PATCH shops/:id { action }` (accept or decline a shop that asked)
+- `GET profile` (with the two demo distributors for the demo's picker, and how many shops are asking), `PATCH profile`
+- `GET setup`, `POST setup` (screen 1: name, address, WhatsApp number), `POST setup/done`
 
 ## Architecture
 
@@ -117,8 +136,8 @@ flowchart LR
 | Part | Where | What it does |
 |---|---|---|
 | Browser | `app/store`, `app/distributor`, `lib/client` | Draws the screens, records the voice and cuts it into clips, plays the app's speech. Holds no keys and never talks to the database or a vendor. |
-| Gate | `proxy.ts` | Turns away a write to the API that comes from another website. There is no sign-in. |
-| API | `app/api` | Every read and write. Each route takes the shop or distributor from `lib/auth/guard.ts`: today, the demo shop and the distributor the picker chose. |
+| Gate | `proxy.ts` | Turns away a write to the API that comes from another website, and sends a page to sign-in or to its setup when the session cookie says so. |
+| API | `app/api` | Every read and write. Each route takes the shop or distributor from `lib/auth/guard.ts`: the signed-in account's own, or the demo's. |
 | Domain | `domain/` | What is specific to kirana ordering: the order shape, the instructions to the model, the fixed spoken phrases, the catalogue. |
 | Adapters | `lib/adapters` | One file per vendor job: `transcribe` and `speak` (Sarvam), `parseOrder` (Claude), `sendPO` (WhatsApp, a stub). |
 | Database | `supabase/migrations` | Postgres in Mumbai. Three functions matter most: `match_catalogue_many` finds catalogue candidates for a spoken phrase across the shop's distributors, `replace_order_lines` saves an order's lines in one transaction, and `send_draft` turns the open order into one sent order per distributor in one transaction. |
@@ -158,7 +177,7 @@ Considered and not chosen: separate services for the two sites, a real-time voic
 
 The shape above is the one to keep. The parts below were built to demo standard and should change before real shops depend on the app, in this order. Reviewed on 22 Nov 2026.
 
-1. **Sign-in, with a phone number and a one-time code.** There is none today: anyone with the address uses the demo shop and either distributor (the picker only chooses whose site to show), can read what was said to the app on the Activity screen, and spends the speech and Claude credits. Every route already takes its shop or distributor from `lib/auth/guard.ts`, so sign-in comes back in that file and in `proxy.ts`.
+1. **Codes by SMS.** Sign-in exists, but one fixed code (`DEMO_PASSCODE`) works for every number, so anyone who knows a shop's number can be that shop, read its orders and what it said to the app, and spend the speech and Claude credits. The demo is open to everyone. Sending codes by SMS in India needs the business registered on the operators' DLT system first (the entity, the sender name and the message template). Then `POST /api/auth/code` sends one, a table holds each code with its expiry and tries, and `DEMO_PASSCODE` goes. Until then no real shop's details go in.
 2. **Run it like production.** The live site and every developer's laptop share one database today. Give production its own, with backups, and apply `supabase/migrations` through CI instead of by hand. Move to a paid hosting plan (Vercel's free plan is for non-commercial use) and add error alerts. Add per-shop limits on the speech and Claude routes, which have none, and decide how long voice clips are kept: each transcribed clip is stored today, with no expiry.
 3. **One call per utterance, handled by the server.** Today the phone makes three calls in a row (`stt`, `parse`, then saving the lines) and merges the order itself (`applyParsed` runs in the browser). Each call adds delay and a place to fail halfway on a poor connection. One server call would be faster and would make the server the only authority on what an order contains.
 4. **Enforce who-sees-what in the database.** Row-level security is switched on with no policies, and the server uses the secret key, which bypasses it. The only thing keeping one shop out of another's orders is each route's own filter (`storeScope`, `distributorScope`).
@@ -176,7 +195,7 @@ One command builds and starts the whole app with its own demo database. No keys 
 docker compose up --build
 ```
 
-Then open http://localhost:3000. The first build takes a few minutes. It opens on the front page, with a button into the shop's site and one into the distributor's; in either site, the button in the top-right corner opens the other. There is nothing to sign in to.
+Then open http://localhost:3000. The first build takes a few minutes. It opens on the front page, with a button into the shop's site and one into the distributor's; in either site's demo, the button in the top-right corner opens the other. Sign-in is off unless you give it a code (below), so the sign-in pages say so.
 
 **What works without keys:** both sites, two distributors' catalogues (120 items each, 30 products in both), three past orders with each, the distributor picker, repeating an order, changing quantities, sending each distributor's order to its inbox, and accepting, dispatching and delivering it. Voice needs two vendor keys, so the order screen names the keys that are not set and leaves the mic disabled.
 
@@ -193,7 +212,9 @@ Compose does not read `.env.local`. If your keys are already there for `npm run 
 docker compose --env-file .env.local up --build
 ```
 
-Either way, only the two vendor keys reach the container. The database is still the local one.
+Either way, only the two vendor keys and the sign-in settings reach the container. The database is still the local one.
+
+**To try sign-in**, add a code of 4 to 8 digits to the same `.env` file as `DEMO_PASSCODE=`. Without a `SESSION_SECRET` there, the container makes one for each run, so everyone is signed out when it restarts.
 
 **What runs:**
 
@@ -212,7 +233,7 @@ docker compose down -v
 
 ## Setup
 
-1. Copy `.env.example` to `.env.local` and fill in `SARVAM_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `ANTHROPIC_API_KEY`.
+1. Copy `.env.example` to `.env.local` and fill in `SARVAM_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `ANTHROPIC_API_KEY`. For sign-in, also `SESSION_SECRET` and `DEMO_PASSCODE` (both or neither; see [Sign-in and the demo](#sign-in-and-the-demo)).
 2. Create a Supabase project in Mumbai (`ap-south-1`), then run the files in `supabase/migrations/` in name order, followed by `supabase/seed.sql` (SQL editor, or `supabase db push` after `supabase link`).
 3. Load the catalogue (safe to run again; it resets prices to the file's):
 
@@ -236,7 +257,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`: it opens on the shop's order page, and the button in the top-right corner switches to the distributor's. To watch both sides at once, open each in its own tab.
+Open `http://localhost:3000`: it opens on the front page, with a button into each site's demo and each site's sign-in. To watch both sides at once, open each in its own tab; signed in, one browser can be a shop on `/store` and a distributor on `/distributor`.
 
 The microphone needs HTTPS or `localhost`, so testing on a phone means deploying.
 

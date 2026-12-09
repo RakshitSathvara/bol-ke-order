@@ -57,14 +57,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
-  // There is no sign-in: the front page (app/page.tsx) opens either site, and
-  // the old sign-in pages lead to their site.
+  // The sign-in pages are real pages again (Plan 04); proxy.ts sends each
+  // visitor to sign-in or setup when the session cookie says so.
   async redirects() {
     return [
-      { source: "/store/login", destination: "/store", permanent: false },
       // The order page is the store's home now (Plan 03, step 6).
       { source: "/store/order", destination: "/store", permanent: false },
-      { source: "/distributor/login", destination: "/distributor", permanent: false },
     ];
   },
 };
