@@ -56,14 +56,22 @@ export function AccountsScreen() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
           <Card as="section" className="p-5 lg:p-6">
-            <p className="text-sm text-ink-2">
-              {dayText(accounts.day, t.lang)} · {t("{n} bills", { n: accounts.bills })}
-            </p>
-            <p className="mt-1 text-[15px] font-semibold">{t("The day's profit")}</p>
-            <p className={`text-[40px] font-bold leading-tight tabular-nums ${accounts.day_profit < 0 ? "text-danger" : "text-brand"}`}>
-              {exactRupees(accounts.day_profit)}
-            </p>
-            <table className="mt-4 w-full text-[15px]">
+            <p className="text-sm text-ink-2">{dayText(accounts.day, t.lang)}</p>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl bg-surface-2 p-4">
+                <p className="text-[13px] font-medium uppercase tracking-wider text-ink-3">{t("Net profit today")}</p>
+                <p className={`mt-1 text-[34px] font-bold leading-tight tabular-nums ${accounts.day_profit < 0 ? "text-danger" : "text-brand"}`}>
+                  {exactRupees(accounts.day_profit)}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-surface-2 p-4">
+                <p className="text-[13px] font-medium uppercase tracking-wider text-ink-3">{t("Total sold today")}</p>
+                <p className="mt-1 text-[34px] font-bold leading-tight tabular-nums">{exactRupees(accounts.sales.total)}</p>
+                <p className="text-sm text-ink-3">{t("{n} bills", { n: accounts.bills })}</p>
+              </div>
+            </div>
+            <p className="mt-6 text-[13px] font-semibold uppercase tracking-wider text-ink-3">{t("Breakdown")}</p>
+            <table className="mt-2 w-full text-[15px]">
               <thead>
                 <tr className="border-b border-line text-[13px] uppercase tracking-wider text-ink-3">
                   <th />
@@ -75,12 +83,20 @@ export function AccountsScreen() {
               <tbody>
                 <Row label={t("Sales")} split={accounts.sales} />
                 <Row label={t("Cost of the goods sold")} split={accounts.cost} />
-                <Row label={t("Profit before losses")} split={accounts.profit} strong />
-                <tr>
+                <Row label={t("Profit before losses")} split={accounts.profit} />
+                <tr className="border-b border-line">
                   <th scope="row" colSpan={3} className="py-3 pr-3 text-left font-normal">
                     {t("Loss from expired, damaged or lost goods")}
                   </th>
-                  <td className="py-3 pl-3 text-right font-semibold tabular-nums text-danger">{exactRupees(accounts.loss)}</td>
+                  <td className="py-3 pl-3 text-right font-semibold tabular-nums text-danger">−{exactRupees(accounts.loss)}</td>
+                </tr>
+                <tr className="font-bold">
+                  <th scope="row" colSpan={3} className="py-3 pr-3 text-left">
+                    {t("Net profit today")}
+                  </th>
+                  <td className={`py-3 pl-3 text-right tabular-nums ${accounts.day_profit < 0 ? "text-danger" : "text-brand"}`}>
+                    {exactRupees(accounts.day_profit)}
+                  </td>
                 </tr>
               </tbody>
             </table>

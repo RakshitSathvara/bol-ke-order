@@ -32,6 +32,7 @@ export const ACTION_KINDS = [
   "stock_price",
   // Accountant, Notifier, Manager.
   "day_accounts",
+  "day_losses",
   "reminders",
   "suggestions",
   "pending_orders",
@@ -126,7 +127,8 @@ Actions:
 - stock_count: he says how many there are in the shop now. This is also how he gives his starting stock.
 - stock_remove: goods in the shop that are expired, damaged or lost. Give reason; null when not said.
 - stock_price: he sets the price he sells something at. Give price in items.
-- day_accounts: the day's report: sales, profit, losses. Closing the shop and asking for the accounts means this. day is the date he means, null for today.
+- day_accounts: the day's money, as a whole: sales, cost and profit, with the total value lost. Closing the shop and asking for the accounts, or asking how much he earned or sold, means this. For the list of which goods were lost, use day_losses, not this. day is the date he means, null for today.
+- day_losses: the goods that went bad, not the money. He asks which items expired, broke or were lost, or what he lost or threw away, on a day. This reads them out one by one. It is not day_accounts (the money) and not stock_remove (which writes down a new loss). day is the date he means, null for today.
 - reminders: what there is to know or do today. A greeting such as "good morning" when nothing else is said means this.
 - suggestions: what he should order, or his monthly draft.
 - pending_orders: the items no agency had: what is waiting, or whether one has come back in stock. Name it in items when he names one.

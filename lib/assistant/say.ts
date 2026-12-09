@@ -54,6 +54,9 @@ const SENTENCES = {
   accounts_paid: { hi: "Agency को {amount} दिए, यह नुकसान नहीं है।", gu: "એજન્સીને {amount} આપ્યા, એ નુકસાન નથી.", en: "Paid to agencies {amount}, which is not a loss." },
   accounts_note: { hi: "किराया, बिजली और तनख्वाह इसमें नहीं है।", gu: "ભાડું, વીજળી અને પગાર આમાં નથી.", en: "Rent, electricity and salaries are not included." },
   accounts_none: { hi: "{day} कोई बिक्री नहीं लिखी है।", gu: "{day} કોઈ વેચાણ લખ્યું નથી.", en: "No sales are recorded for {day}." },
+  losses_line: { hi: "{item}, {n}, {reason}, {value}।", gu: "{item}, {n}, {reason}, {value}.", en: "{item}, {n}, {reason}, {value}." },
+  losses_total: { hi: "{day} खराब माल का कुल नुकसान {loss}।", gu: "{day} ખરાબ માલનું કુલ નુકસાન {loss}.", en: "Goods lost on {day}: {loss} in all." },
+  losses_none: { hi: "{day} कोई माल खराब नहीं हुआ।", gu: "{day} કોઈ માલ ખરાબ થયો નથી.", en: "No goods were lost on {day}." },
   // Notifier
   nothing_today: { hi: "अभी कोई याद दिलाने वाली बात नहीं है।", gu: "અત્યારે યાદ અપાવવા જેવું કંઈ નથી.", en: "There is nothing to remind you of right now." },
   late: { hi: "{agency} का order देर से है। {day} को आना था।", gu: "{agency} નો ઓર્ડર મોડો છે. {day} એ આવવાનો હતો.", en: "Your {agency} order is late. It was expected on {day}." },

@@ -334,6 +334,25 @@ const ACTIONS: Record<Exclude<UnderstoodAction["kind"], DeskKind | "yes" | "no" 
     if (accounts.agency_payments.total > 0) result.replies.push(say(lang, "accounts_paid", { amount: rupees(accounts.agency_payments.total) }));
   },
 
+  async day_losses({ scope, result }, action) {
+    const lang = result.language;
+    const now = today();
+    const day = isDay(action.day) && action.day <= now ? action.day : now;
+    const accounts = await accountsFor(scope.shopId, day);
+    const said = daySaid(lang, day, now);
+    result.go = `/store/accounts?day=${day}`;
+    if (accounts.losses.length === 0) {
+      result.replies.push(say(lang, "losses_none", { day: said }));
+      return;
+    }
+    for (const loss of accounts.losses) {
+      result.replies.push(
+        say(lang, "losses_line", { item: loss.label, n: trim(loss.quantity), reason: word(lang, loss.reason), value: rupeesSaid(lang, loss.value) }),
+      );
+    }
+    result.replies.push(say(lang, "losses_total", { day: said, loss: rupeesSaid(lang, accounts.loss) }));
+  },
+
   async reminders({ scope, result }) {
     const { now } = await listReminders(scope);
     result.go = "/store/dashboard";
