@@ -80,7 +80,7 @@ function slimLine(line: CurrentLine) {
   };
 }
 
-function toParseError(error: unknown): ParseError {
+export function toParseError(error: unknown): ParseError {
   if (error instanceof ParseError) return error;
   if (error instanceof Anthropic.APIConnectionTimeoutError) {
     return new ParseError("timeout");

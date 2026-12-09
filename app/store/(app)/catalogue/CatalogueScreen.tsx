@@ -101,7 +101,7 @@ function ItemPanel({
 
       <dl className="grid grid-cols-2 gap-4 border-b border-line px-4 py-5 lg:px-5">
         <div>
-          <dt className="text-sm font-semibold text-ink-3">{t("MRP")}</dt>
+          <dt className="text-sm font-semibold text-ink-3">{t("Agency rate")}</dt>
           <dd className="text-xl font-bold tabular-nums">
             {rupees(item.mrp)} <span className="text-sm font-medium text-ink-3">/ {item.unit}</span>
           </dd>
@@ -291,7 +291,7 @@ export function CatalogueScreen() {
               <>
                 <div className="hidden grid-cols-[minmax(0,1fr)_90px_90px_110px] gap-4 border-b border-line bg-surface-2 px-5 py-2.5 text-[13px] font-bold uppercase tracking-wider text-ink-3 @2xl:grid">
                   <span>{t("Item")}</span>
-                  <span className="text-right">{t("MRP")}</span>
+                  <span className="text-right">{t("Agency rate")}</span>
                   <span className="text-right">{t("Carton में")}</span>
                   <span className="text-right">{t("अपने शब्द")}</span>
                 </div>

@@ -176,3 +176,41 @@ export const PrinterIcon = (p: IconProps) => (
     <path d="M7 14h10v6H7z" />
   </Svg>
 );
+export const RupeeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 4h10M7 8.5h10M7 4h3a4.5 4.5 0 0 1 0 9H7l7.5 7" />
+  </Svg>
+);
+export const CartIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 4h2.5l2.2 10.5h10L20 7H6.2" />
+    <circle cx="9" cy="19" r="1.5" />
+    <circle cx="17" cy="19" r="1.5" />
+  </Svg>
+);
+export const PersonIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+  </Svg>
+);
+export const CalendarIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 6h16v14H4zM4 10.5h16M8 3.5V8M16 3.5V8" />
+  </Svg>
+);
+export const ChartIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />
+  </Svg>
+);
+export const ShelfIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 3v18M20 3v18M4 10h16M4 18h16M7 10V6h4v4M14 18v-5h4v5" />
+  </Svg>
+);
+export const BellIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4" />
+  </Svg>
+);

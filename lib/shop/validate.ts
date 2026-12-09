@@ -98,6 +98,7 @@ export type ItemInput = {
   unit?: Unit;
   mrp?: number;
   case_size?: number | null;
+  box_size?: number | null;
   in_stock?: boolean;
 };
 
@@ -138,12 +139,13 @@ export function checkItem(input: unknown, creating: boolean): Checked<ItemInput>
     }
     item.mrp = Math.round(value * 100) / 100;
   }
-  if ("case_size" in raw) {
-    const value = raw.case_size;
-    if (value === null || value === "") item.case_size = null;
+  for (const key of ["case_size", "box_size"] as const) {
+    if (!(key in raw)) continue;
+    const value = raw[key];
+    if (value === null || value === "") item[key] = null;
     else if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10_000) {
-      item.case_size = value;
-    } else return { ok: false, field: "case_size" };
+      item[key] = value;
+    } else return { ok: false, field: key };
   }
   if ("in_stock" in raw) {
     if (typeof raw.in_stock !== "boolean") return { ok: false, field: "in_stock" };

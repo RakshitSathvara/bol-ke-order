@@ -15,13 +15,15 @@ export async function parseUtterance(
   orderId: string,
   utteranceId: string,
   fetchImpl: typeof fetch = fetch,
+  /** Only these words of it, when he said more than the order. */
+  part?: string,
 ): Promise<ParseResult> {
   let response: Response;
   try {
     response = await fetchImpl("/api/store/parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ order_id: orderId, utterance_id: utteranceId }),
+      body: JSON.stringify({ order_id: orderId, utterance_id: utteranceId, ...(part ? { part } : {}) }),
     });
   } catch {
     // Network error: the transcript stays on screen as a plain line.

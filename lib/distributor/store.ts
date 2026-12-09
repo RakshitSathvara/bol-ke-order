@@ -1,8 +1,12 @@
 import "server-only";
-import type { Unit } from "@/domain/schema";
+import type { DeliveryReason, Unit } from "@/domain/schema";
 import { db } from "@/lib/db";
-import { unitsPerOrderUnit } from "@/lib/orders/compute";
+import { isDay, today } from "@/lib/dates";
+import { money, priceOf, unitsPerOrderUnit } from "@/lib/orders/compute";
+import { acceptance } from "@/lib/orders/delivery";
+import { ORDER_STEP_COLUMNS, orderSteps, placedTotal, type OrderStepRow } from "@/lib/orders/steps";
 import {
+  FieldError,
   ShopError,
   catalogueRow,
   catalogueRows,
@@ -56,15 +60,18 @@ export async function updateProfile(
 
 // --- Orders ----------------------------------------------------------------
 
-type OrderRow = {
+type OrderRow = OrderStepRow & {
   id: string;
   status: InboxStatus;
   shop_id: string;
   sent_at: string | null;
   updated_at: string;
-  estimated_total: number | string | null;
   shops: { name: string; owner_phone?: string | null };
-  order_lines: { line_index: number }[];
+  order_lines: {
+    line_index: number;
+    quantity: number | string | null;
+    accepted_quantity: number | string | null;
+  }[];
 };
 
 const toInbox = (row: OrderRow): InboxOrder => ({
@@ -74,8 +81,12 @@ const toInbox = (row: OrderRow): InboxOrder => ({
   shop_name: row.shops.name,
   sent_at: row.sent_at,
   updated_at: row.updated_at,
-  estimated_total: row.estimated_total === null ? null : Number(row.estimated_total),
+  estimated_total: placedTotal(row),
   line_count: row.order_lines.length,
+  partly: row.order_lines.some(
+    (line) => line.accepted_quantity !== null && Number(line.accepted_quantity) < Number(line.quantity),
+  ),
+  ...orderSteps(row),
 });
 
 /** Orders placed with this distributor, newest first. Drafts never appear. */
@@ -83,7 +94,7 @@ export async function listOrders(scope: DistributorScope, limit = 200): Promise<
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, status, shop_id, sent_at, updated_at, estimated_total, shops!inner(name), order_lines(line_index)",
+      `id, status, shop_id, sent_at, updated_at, ${ORDER_STEP_COLUMNS}, shops!inner(name), order_lines(line_index, quantity, accepted_quantity)`,
     )
     .eq("distributor_id", scope.distributorId)
     .in("status", INBOX)
@@ -97,7 +108,7 @@ export async function getOrder(scope: DistributorScope, orderId: string): Promis
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, status, shop_id, sent_at, updated_at, estimated_total, distributor_note, shops!inner(name, owner_phone), order_lines(line_index, item, variant, pack_size, quantity, unit, catalogue_item_id, catalogue_items(distributor_item_code, name, variant, pack_size, unit, mrp, case_size))",
+      `id, status, shop_id, sent_at, updated_at, distributor_note, ${ORDER_STEP_COLUMNS}, shops!inner(name, owner_phone), order_lines(line_index, item, variant, pack_size, quantity, unit, catalogue_item_id, unit_price, units_per, accepted_quantity, received_quantity, received_reason, received_note, catalogue_items(distributor_item_code, name, variant, pack_size, unit, mrp, case_size, box_size, in_stock))`,
     )
     .eq("id", orderId)
     .eq("distributor_id", scope.distributorId)
@@ -114,6 +125,12 @@ export async function getOrder(scope: DistributorScope, orderId: string): Promis
     quantity: number | string | null;
     unit: Unit;
     catalogue_item_id: string | null;
+    unit_price: number | string | null;
+    units_per: number | string | null;
+    accepted_quantity: number | string | null;
+    received_quantity: number | string | null;
+    received_reason: DeliveryReason | null;
+    received_note: string | null;
     catalogue_items: {
       distributor_item_code: string | null;
       name: string;
@@ -122,19 +139,27 @@ export async function getOrder(scope: DistributorScope, orderId: string): Promis
       unit: Unit;
       mrp: number | string | null;
       case_size: number | null;
+      box_size: number | null;
+      in_stock: boolean;
     } | null;
   };
+  const numberOr = (value: number | string | null) => (value === null ? null : Number(value));
   const row = data as unknown as OrderRow & { distributor_note: string | null; order_lines: LineRow[] };
 
   const lines: InboxLine[] = [...row.order_lines]
     .sort((a, b) => a.line_index - b.line_index)
     .map((line) => {
       const item = line.catalogue_items;
-      const quantity = line.quantity === null ? null : Number(line.quantity);
-      const units =
-        item && quantity !== null ? quantity * unitsPerOrderUnit(line.unit, item.case_size) : null;
-      const mrp = item?.mrp === null || item?.mrp === undefined ? null : Number(item.mrp);
+      const quantity = numberOr(line.quantity);
+      const accepted = numberOr(line.accepted_quantity);
+      // Shown at the prices it was sent with; an older order shows today's, and says so.
+      const saved = line.unit_price !== null;
+      const price = saved ? Number(line.unit_price) : numberOr(item?.mrp ?? null);
+      const per = saved ? numberOr(line.units_per) : item ? unitsPerOrderUnit(line.unit, item) : null;
       return {
+        line_index: line.line_index,
+        catalogue_item_id: line.catalogue_item_id,
+        in_stock: item?.in_stock ?? false,
         label: item
           ? [item.name, item.variant, item.pack_size].filter(Boolean).join(" ")
           : [line.item, line.variant, line.pack_size].filter(Boolean).join(" "),
@@ -142,10 +167,16 @@ export async function getOrder(scope: DistributorScope, orderId: string): Promis
         matched: item !== null,
         quantity,
         unit: line.unit,
-        units,
+        units: quantity !== null && per !== null ? money((accepted ?? quantity) * per) : null,
         sold_as: item?.unit ?? null,
-        mrp,
-        line_total: units !== null && mrp !== null ? Math.round(units * mrp * 100) / 100 : null,
+        unit_price: price,
+        units_per: per,
+        price_saved: saved || !item,
+        accepted_quantity: accepted,
+        received_quantity: numberOr(line.received_quantity),
+        received_reason: line.received_reason,
+        received_note: line.received_note,
+        line_total: priceOf(accepted ?? quantity, per, price),
       };
     });
 
@@ -153,26 +184,59 @@ export async function getOrder(scope: DistributorScope, orderId: string): Promis
     ...toInbox(row),
     shop_phone: row.shops.owner_phone ?? null,
     distributor_note: row.distributor_note,
-    estimated_total: lines.reduce((sum, line) => sum + (line.line_total ?? 0), 0),
+    prices_are_todays: lines.some((line) => !line.price_saved),
     lines,
   };
+}
+
+/** A day the goods can arrive on: today or later. */
+export function deliveryDay(value: unknown): string {
+  if (!isDay(value) || value < today()) throw new FieldError("expected_date");
+  return value;
 }
 
 /**
  * Moves an order one step: accept or decline a new one, dispatch an accepted
  * one, deliver a dispatched one. The update only applies from the expected
  * status, so two people clicking at once cannot both succeed.
+ *
+ * Accepting needs the delivery day, and may accept less of a line than was
+ * ordered (lib/orders/delivery.ts). When nothing can be supplied the order is
+ * to be declined instead.
  */
 export async function actOnOrder(
   scope: DistributorScope,
   orderId: string,
   action: OrderAction,
   note: string | null,
+  accepting: { lines?: unknown; expected_date?: unknown } = {},
 ): Promise<InboxOrderDetail> {
-  await getOrder(scope, orderId); // 404 unless it is this distributor's
+  const order = await getOrder(scope, orderId); // 404 unless it is this distributor's
   const { from, to } = transitionFor(action);
-  const change: Record<string, unknown> = { status: to, updated_at: new Date().toISOString() };
-  if (note !== null || action === "accept" || action === "decline") change.distributor_note = note;
+
+  if (action === "accept") {
+    const day = deliveryDay(accepting.expected_date);
+    const accepted = acceptance(order.lines, accepting.lines);
+    if (!accepted.ok) throw new FieldError(accepted.reason === "none" ? "all_unavailable" : "lines");
+    const done = await db().rpc("accept_order", {
+      p_order_id: orderId,
+      p_lines: accepted.lines,
+      p_total: accepted.total,
+      p_expected_date: day,
+      p_note: note,
+    });
+    if (done.error) {
+      if (done.error.code === "P0002") throw new ShopError("conflict");
+      fail("order accept", done.error.code);
+    }
+    return getOrder(scope, orderId);
+  }
+
+  const now = new Date().toISOString();
+  const change: Record<string, unknown> = { status: to, updated_at: now };
+  if (note !== null || action === "decline") change.distributor_note = note;
+  if (action === "dispatch") change.dispatched_at = now;
+  if (action === "deliver") change.delivered_at = now;
 
   const updated = await db()
     .from("orders")
@@ -181,6 +245,54 @@ export async function actOnOrder(
     .eq("status", from)
     .select("id");
   if (updated.error) fail("order status update", updated.error.code);
+  if (updated.data!.length === 0) throw new ShopError("conflict");
+  return getOrder(scope, orderId);
+}
+
+/** A new delivery day for an order not delivered yet. The first one is kept. */
+export async function changeDeliveryDay(
+  scope: DistributorScope,
+  orderId: string,
+  value: unknown,
+): Promise<InboxOrderDetail> {
+  const order = await getOrder(scope, orderId);
+  const day = deliveryDay(value);
+  const updated = await db()
+    .from("orders")
+    .update({
+      expected_date: day,
+      // An order accepted before dates existed gets its first one now.
+      first_expected_date: order.first_expected_date ?? day,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", orderId)
+    .in("status", ["accepted", "dispatched"])
+    .select("id");
+  if (updated.error) fail("delivery day update", updated.error.code);
+  if (updated.data!.length === 0) throw new ShopError("conflict");
+  return getOrder(scope, orderId);
+}
+
+/**
+ * The agency's answer to a problem the shop reported. Agreeing settles it: the
+ * shop owes only for the good goods. A reply leaves it open and is shown to the shop.
+ */
+export async function answerProblem(
+  scope: DistributorScope,
+  orderId: string,
+  answer: { agree: boolean; reply: string | null },
+): Promise<InboxOrderDetail> {
+  await getOrder(scope, orderId);
+  const updated = await db()
+    .from("orders")
+    .update({
+      ...(answer.agree ? { problem_status: "agreed", disputed_total: 0 } : {}),
+      ...(answer.reply !== null ? { problem_reply: answer.reply } : {}),
+    })
+    .eq("id", orderId)
+    .eq("problem_status", "open")
+    .select("id");
+  if (updated.error) fail("problem answer", updated.error.code);
   if (updated.data!.length === 0) throw new ShopError("conflict");
   return getOrder(scope, orderId);
 }
@@ -267,7 +379,7 @@ async function demand(scope: DistributorScope, limit = 8): Promise<DemandRow[]> 
   const { data, error } = await db()
     .from("order_lines")
     .select(
-      "order_id, quantity, unit, catalogue_item_id, orders!inner(status, sent_at), catalogue_items!inner(distributor_item_code, name, variant, pack_size, unit, case_size, distributor_id)",
+      "order_id, quantity, unit, units_per, catalogue_item_id, orders!inner(status, sent_at), catalogue_items!inner(distributor_item_code, name, variant, pack_size, unit, case_size, box_size, distributor_id)",
     )
     .eq("catalogue_items.distributor_id", scope.distributorId)
     .in("orders.status", ["sent", "accepted", "dispatched", "delivered"])
@@ -279,6 +391,7 @@ async function demand(scope: DistributorScope, limit = 8): Promise<DemandRow[]> 
     order_id: string;
     quantity: number | string | null;
     unit: Unit;
+    units_per: number | string | null;
     catalogue_item_id: string;
     catalogue_items: {
       distributor_item_code: string | null;
@@ -287,13 +400,15 @@ async function demand(scope: DistributorScope, limit = 8): Promise<DemandRow[]> 
       pack_size: string | null;
       unit: Unit;
       case_size: number | null;
+      box_size: number | null;
     };
   };
   const byItem = new Map<string, DemandRow & { seen: Set<string> }>();
   for (const row of data as unknown as Row[]) {
     const item = row.catalogue_items;
-    const units = (row.quantity === null ? 0 : Number(row.quantity)) *
-      unitsPerOrderUnit(row.unit, item.case_size);
+    // A carton or box of unknown size is counted as one: it was ordered all the same.
+    const per = row.units_per === null ? unitsPerOrderUnit(row.unit, item) : Number(row.units_per);
+    const units = money((row.quantity === null ? 0 : Number(row.quantity)) * (per ?? 1));
     const entry = byItem.get(row.catalogue_item_id) ?? {
       catalogue_item_id: row.catalogue_item_id,
       label: [item.name, item.variant, item.pack_size].filter(Boolean).join(" "),
@@ -364,6 +479,11 @@ export async function getOverview(scope: DistributorScope): Promise<DistributorO
     month: { orders: since(monthStart).length, value: total(since(monthStart)) },
     today: { orders: since(dayStart).length, value: total(since(dayStart)) },
     waiting: orders.filter((order) => order.status === "sent").slice(0, 5),
+    deliveries: orders
+      .filter((order) => order.status === "accepted" || order.status === "dispatched")
+      .sort((a, b) => (a.expected_date ?? "9999").localeCompare(b.expected_date ?? "9999"))
+      .slice(0, 8),
+    problems: orders.filter((order) => order.problem_status === "open"),
     recent: orders.slice(0, 6),
     demand: top,
   };

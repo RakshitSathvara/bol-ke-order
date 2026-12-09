@@ -6,8 +6,8 @@
  * product_key, the code in the file.
  *
  * Safe to run again: rows are upserted by id, and the names that came with the
- * catalogue are replaced. Each shop's own words are kept. Prices and carton
- * sizes edited on the distributor site are overwritten by the file. A row the
+ * catalogue are replaced. Each shop's own words are kept. Rates, carton
+ * and box sizes edited on the distributor site are overwritten by the file. A row the
  * file no longer lists is deleted, unless an order still points at it; then it
  * is kept and reported.
  *
@@ -20,6 +20,7 @@ import { DISTRIBUTORS, database, fail, readCatalogue, stockedBy } from "./lib.mj
 
 const rows = readCatalogue();
 const blank = (value) => (value === "" ? null : value);
+const numberOr = (value) => (value === "" ? null : Number(value));
 
 // One entry per distributor that stocks a product.
 const entries = rows.flatMap((row) => stockedBy(row).map((stock) => ({ row, stock })));
@@ -34,8 +35,10 @@ const items = entries.map(({ row, stock }) => ({
   variant: blank(row.variant),
   pack_size: blank(row.pack_size),
   unit: row.unit,
-  mrp: row.mrp === "" ? null : Number(row.mrp),
-  case_size: row.case_size === "" ? null : Number(row.case_size),
+  // "mrp" is the agency's rate. Gupta Agency's is its own where the file gives one.
+  mrp: numberOr((stock.name === "gupta" && row.gupta_mrp) || row.mrp),
+  case_size: numberOr(row.case_size),
+  box_size: numberOr(row.box_size),
 }));
 
 const aliases = entries.flatMap(({ row, stock }) =>

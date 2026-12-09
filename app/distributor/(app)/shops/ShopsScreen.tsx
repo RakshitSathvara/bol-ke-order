@@ -112,7 +112,7 @@ function ShopPanel({ shop, onClose }: { shop: ShopRow; onClose: () => void }) {
           <dd className="text-xl font-bold tabular-nums">{shop.orders}</dd>
         </div>
         <div>
-          <dt className="text-sm font-semibold text-ink-3">{t("Value at MRP")}</dt>
+          <dt className="text-sm font-semibold text-ink-3">{t("Value at your rates")}</dt>
           <dd className="text-xl font-bold tabular-nums">{rupees(shop.value)}</dd>
         </div>
         <div>

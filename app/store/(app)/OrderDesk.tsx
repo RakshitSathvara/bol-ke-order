@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAssistant, type DeskJob } from "@/components/Assistant";
 import { CheckIcon, MicIcon, SpeakerIcon, StopIcon } from "@/components/icons";
 import { Button, Card, Skeleton } from "@/components/ui";
 import { Waveform, type Playback } from "@/components/Waveform";
-import type { Distributor, DraftLine, OrderView, SavedLine } from "@/domain/schema";
+import type { Distributor, DraftLine, OrderView, PendingInput, SavedLine } from "@/domain/schema";
 import {
   isConfirmPhrase,
   isDonePhrase,
@@ -16,20 +17,23 @@ import {
   sentencesOf,
   type MoveCommand,
 } from "@/domain/speech";
+import type { AssistantResult, DeskAction } from "@/lib/assistant/actions";
+import { VOICE, say as sentence } from "@/lib/assistant/say";
 import { send, useResource } from "@/lib/client/api";
 import { rupees, spellGrams } from "@/lib/client/format";
 import { isOffline, useOffline } from "@/lib/client/online";
 import {
   askQuestion,
+  fetchOrder,
   fetchSummary,
   resolveByTap,
   resolveByVoice,
   saveOrderLines,
 } from "@/lib/client/orderApi";
-import { parseUtterance } from "@/lib/client/parseUtterance";
+import { parseUtterance, type ParseResult } from "@/lib/client/parseUtterance";
 import { sendUtterance } from "@/lib/client/sendUtterance";
 import { SpeechPlayer } from "@/lib/client/speech";
-import { STATUS_SPEECH } from "@/lib/client/statusWatch";
+import { STATUS_SPEECH, pendingChanged, type StatusSpeech } from "@/lib/client/statusWatch";
 import { playTicks, prepareTicks } from "@/lib/client/tick";
 import { UtteranceRecorder, type RecorderError } from "@/lib/client/utteranceRecorder";
 import { useT } from "@/lib/i18n";
@@ -39,6 +43,7 @@ import { questionKind } from "@/lib/orders/price";
 import { unavailableSpeech } from "@/lib/orders/route";
 import { linesSpeech, removalSpeech, sentSpeech, spokenName } from "@/lib/orders/summary";
 import type { ShopInfo } from "@/lib/shop/types";
+import type { SpokenLanguage } from "@/lib/stt/language";
 import { LineRow, QuestionCard, lineName, type DistributorTag } from "./desk/LineRow";
 import { HomeStage, ReviewStage, SentStage, ServiceWarning, type MissingKeys, type SentOrder } from "./desk/stages";
 import { NOTICE, PARSE_NOTICE, RECORDER_NOTICE, SPEECH_NOTICE, STATUS, counted } from "./desk/text";
@@ -77,6 +82,7 @@ function toDraft(line: SavedLine): DraftLine {
  */
 export function OrderDesk() {
   const t = useT();
+  const assistant = useAssistant();
   const [order, setOrder] = useState<OrderView | null>(null);
   // Which keys this server has. Without them voice is off, and the page says
   // so up front (the Docker setup runs with no keys at all).
@@ -108,8 +114,10 @@ export function OrderDesk() {
   const speechRef = useRef<SpeechPlayer | null>(null);
   // The question last spoken aloud, so the same one is not repeated.
   const spokenRef = useRef<string | null>(null);
-  // True right after the readback: only then does "भेज दो" send.
-  const awaitingConfirmRef = useRef(false);
+  // Set right after "भेज दूं?": what a yes sends, the whole order or one distributor's.
+  const awaitingConfirmRef = useRef<{ distributorId: string | null } | null>(null);
+  // Resolves once the last thing said has been heard.
+  const spokenOutRef = useRef<Promise<unknown>>(Promise.resolve());
   const actionIdRef = useRef(1);
   // The draft before each change, for "वापस". Cleared once anything is sent.
   const historyRef = useRef<DraftLine[][]>([]);
@@ -127,7 +135,7 @@ export function OrderDesk() {
    * A list is spoken one part after another. A single reply is split into its
    * sentences, so the voice starts with the first while the rest are made.
    */
-  const say = useCallback((text: string | string[]) => {
+  const say = useCallback((text: string | string[], language?: SpokenLanguage) => {
     speechRef.current ??= new SpeechPlayer({
       onStart: (playing) => {
         recorderRef.current?.mute();
@@ -140,15 +148,18 @@ export function OrderDesk() {
         setPlayback(null);
       },
     });
-    void speechRef.current.say(Array.isArray(text) ? text : sentencesOf(text));
-  }, []);
+    const parts = Array.isArray(text) ? text : sentencesOf(text);
+    spokenOutRef.current = speechRef.current.say(parts, language);
+    assistant.remember("app", parts.join(" "));
+  }, [assistant]);
 
   // A distributor's reply, from the store frame's watch. Said here because this
   // page pauses the mic while it speaks; while he is speaking, the banner alone tells him.
   useEffect(() => {
     const onStatus = (event: Event) => {
       event.preventDefault();
-      if (!recorderRef.current) say((event as CustomEvent<string[]>).detail);
+      const { text, language } = (event as CustomEvent<StatusSpeech>).detail;
+      if (!recorderRef.current) say(text, language);
     };
     window.addEventListener(STATUS_SPEECH, onStatus);
     return () => window.removeEventListener(STATUS_SPEECH, onStatus);
@@ -187,6 +198,14 @@ export function OrderDesk() {
     return result;
   }
 
+  /** Keeps what no agency has on the shop's pending orders. */
+  async function keepPending(items: PendingInput[]) {
+    if (items.length === 0) return;
+    const kept = await send("POST", "/api/store/pending", { items });
+    if (!kept.ok) setNotice(failure(NOTICE.pendingNotSaved));
+    pendingChanged();
+  }
+
   /**
    * Items left off because no distributor can supply them now: shown in the
    * screen's language, and returned to be said before anything else.
@@ -209,14 +228,15 @@ export function OrderDesk() {
       .finally(() => setWorking((count) => count - 1));
   }
 
+  // Set further down, once everything it uses is there.
+  const openedRef = useRef<(opened: OrderView) => void>(() => {});
+
   useEffect(() => {
     let cancelled = false;
     void send<{ order: OrderView }>("POST", "/api/store/orders").then((result) => {
       if (cancelled) return;
-      if (result.ok) {
-        orderRef.current = result.data.order;
-        setOrder(result.data.order);
-      } else setLoadFailed(true);
+      if (result.ok) openedRef.current(result.data.order);
+      else setLoadFailed(true);
     });
     return () => {
       cancelled = true;
@@ -232,7 +252,7 @@ export function OrderDesk() {
     if (!current) return;
     const result = await fetchSummary(current.id);
     if (result.ok) {
-      awaitingConfirmRef.current = true;
+      awaitingConfirmRef.current = { distributorId: null };
       setSent(null);
       setReviewing(true);
       setBanner({ tone: "info", text: result.summary_hi });
@@ -259,7 +279,7 @@ export function OrderDesk() {
     const result = await fetchSummary(current.id);
     log(true, t(counted(current.lines.length, "readOut"), { n: current.lines.length }));
     if (result.ok) {
-      awaitingConfirmRef.current = true;
+      awaitingConfirmRef.current = { distributorId: null };
       setSent(null);
       setReviewing(true);
       setBanner({ tone: "info", text: result.summary_hi });
@@ -269,6 +289,30 @@ export function OrderDesk() {
     // A question is still open, or the summary failed: read the lines, then ask again.
     const open = current.lines.find((line) => line.clarification)?.clarification;
     say(open ? [...lines, open.question_hi] : lines);
+  }
+
+  /** "भेज दो": nothing goes without a yes. One distributor's part is read back alone. */
+  async function askToSend(distributorId: string | null) {
+    const current = orderRef.current;
+    if (!current) return;
+    const only = distributorId ? current.distributors.find((one) => one.id === distributorId) : null;
+    if (!only || current.lines.some((line) => line.clarification)) {
+      await readBack();
+      return;
+    }
+    const lines = current.lines.filter((line) => line.distributor_id === only.id);
+    if (lines.length === 0) {
+      setNotice(t("Nothing on the order is for {name}.", { name: only.name }));
+      say(`${only.name} के लिए कोई item नहीं है।`);
+      return;
+    }
+    const total = Math.round(lines.reduce((sum, line) => sum + (line.line_total ?? 0), 0));
+    const text = `${only.name} को ${lines.length} item, लगभग ${total} रुपये का। भेज दूं?`;
+    awaitingConfirmRef.current = { distributorId: only.id };
+    setSent(null);
+    setReviewing(true);
+    setBanner({ tone: "info", text });
+    say(text);
   }
 
   function stopListening(stopSpeech = true) {
@@ -335,11 +379,15 @@ export function OrderDesk() {
     );
     if (!result.ok) {
       if (result.error === "not_ready") {
-        // A question is still open: ask it, so he can answer and send again.
+        // A question is open, or the check on sending found something out of
+        // stock: show the order as it is now and ask, so he can answer and send.
+        const now = unwrap(await fetchOrder(current.id), NOTICE.notSent);
+        if (!now) return;
+        spokenRef.current = null;
+        setReviewing(false);
+        setBanner(null);
+        if (!show(now.order)) say("पहले सवाल का जवाब दीजिये।");
         setNotice(NOTICE.answerFirst);
-        const open = current.lines.find((line) => line.clarification)?.clarification;
-        if (open) say(open.question_hi);
-        else say("पहले सवाल का जवाब दीजिये।");
       } else setNotice(failure(NOTICE.notSent));
       return;
     }
@@ -349,6 +397,7 @@ export function OrderDesk() {
     const nameOf = (id: string | null) =>
       current.distributors.find((distributor) => distributor.id === id)?.name ?? "Distributor";
     show(draft);
+    pendingChanged(); // what was sent is no longer pending
     setBanner(null);
     setReviewing(false);
     setSent({
@@ -386,19 +435,125 @@ export function OrderDesk() {
       return;
     }
     const said = stt.data.transcript;
+    const utteranceId = stt.data.utterance_id;
     setHeard(said);
     setBanner(null); // an earlier answer no longer applies to these words
+    assistant.remember("he", said);
 
-    // "भेज दो", "send it", "order कर दो": the order goes now, and the app says
-    // what went to whom. "सिर्फ Sharma को भेज दो" sends one distributor's, and
-    // "हाँ" right after "भेज दूं?" sends too. Matched in code: the model never
-    // decides to send.
-    const distributors = current.distributors;
+    // What he means is worked out by the model, in whatever words he used. The
+    // goods are read at the same time, so an ordinary order line is no slower.
+    const goods = parseUtterance(current.id, utteranceId);
     const wasAwaiting = awaitingConfirmRef.current;
-    awaitingConfirmRef.current = false;
+    const open = current.lines.find((line) => line.clarification)?.clarification;
+    const result = parsingOff
+      ? null
+      : await assistant.ask({
+          utteranceId,
+          screen: "order",
+          asked: open ? { question: open.question_hi, options: open.options } : null,
+          waiting: wasAwaiting ? sentence("en", "confirm_send") : null,
+        });
+    awaitingConfirmRef.current = null;
+    if (result) await follow(result, utteranceId, wasAwaiting, goods);
+    else await byPhrase(said, utteranceId, wasAwaiting, goods);
+  }
+
+  /** Does what was understood: what is about this order here, the rest by its own helper. */
+  async function follow(
+    result: AssistantResult,
+    utteranceId: string,
+    wasAwaiting: { distributorId: string | null } | null,
+    goods: Promise<ParseResult>,
+  ) {
+    if (result.answer === "yes") {
+      if (wasAwaiting) await sendOrder(wasAwaiting.distributorId);
+      else say(sentence(result.language, "nothing_to_confirm"), VOICE[result.language]);
+    } else if (result.answer === "no") say(sentence(result.language, "okay_no"), VOICE[result.language]);
+    for (const action of result.desk) await perform(action, utteranceId, wasAwaiting, goods);
+    if (result.replies.length === 0) return;
+
+    if (result.desk.length > 0) await spokenOutRef.current;
+    if (result.go || result.confirm.length > 0) {
+      // Another helper's screen: this one closes its mic and hands over.
+      const listen = recorderRef.current !== null;
+      stopListening();
+      assistant.take(result, listen);
+      return;
+    }
+    setBanner({ tone: "info", text: result.replies.join(" ") });
+    say(result.replies, VOICE[result.language]);
+    if (result.changed) pendingChanged();
+  }
+
+  async function perform(
+    action: DeskAction,
+    utteranceId: string,
+    wasAwaiting: { distributorId: string | null } | null,
+    goods: Promise<ParseResult> | null,
+  ) {
+    const current = orderRef.current;
+    if (!current) return;
+    switch (action.kind) {
+      case "order_send":
+        // Said again after "भेज दूं?", it is the yes.
+        if (wasAwaiting) await sendOrder(action.distributor_id ?? wasAwaiting.distributorId);
+        else await askToSend(action.distributor_id);
+        return;
+      case "order_finish":
+        return readBack();
+      case "order_read":
+        return readAll();
+      case "order_undo":
+        return undo();
+      case "order_rate":
+        return answerRate(utteranceId, true);
+      case "order_move": {
+        const distributor = current.distributors.find((one) => one.id === action.distributor_id);
+        if (distributor) {
+          return moveLine({ distributor, productWords: (action.item ?? "").toLowerCase().split(/\s+/).filter(Boolean) });
+        }
+        return addGoods(utteranceId, goods);
+      }
+      case "order_answer": {
+        const index = current.lines.findIndex((line) => line.clarification);
+        const options = current.lines[index]?.clarification?.options ?? [];
+        if (index !== -1 && action.option_index !== null && options[action.option_index] !== undefined) {
+          await choose(index, action.option_index);
+          return;
+        }
+        if (index !== -1 && (await answerOpen(utteranceId))) return;
+        return addGoods(utteranceId, goods);
+      }
+      case "order_items":
+        return addGoods(utteranceId, action.only ? goods : parseUtterance(current.id, utteranceId, undefined, action.words));
+    }
+  }
+
+  /** Something about the order said on another screen. */
+  async function doJob(job: DeskJob) {
+    for (const action of job.actions) await perform(action, job.utteranceId, null, null);
+  }
+
+  /**
+   * When the model cannot be reached: the words it would have understood, from
+   * fixed lists. Sending still asks first.
+   */
+  async function byPhrase(
+    said: string,
+    utteranceId: string,
+    wasAwaiting: { distributorId: string | null } | null,
+    goods: Promise<ParseResult>,
+  ) {
+    const current = orderRef.current;
+    if (!current) return;
+    const distributors = current.distributors;
     const sendTo = sendTargetOf(said, distributors);
-    if (sendTo || isSendPhrase(said) || (wasAwaiting && isConfirmPhrase(said))) {
-      await sendOrder(sendTo?.id ?? null);
+    if (wasAwaiting && (sendTo || isSendPhrase(said) || isConfirmPhrase(said))) {
+      await sendOrder(sendTo?.id ?? wasAwaiting.distributorId);
+      return;
+    }
+    if (sendTo || isSendPhrase(said)) {
+      await askToSend(sendTo?.id ?? null);
       return;
     }
 
@@ -431,25 +586,37 @@ export function OrderDesk() {
     // "1 carton के कितने रुपये हैं?", "1 carton में कितने आते हैं?": answer it,
     // and leave the order as it is.
     if (questionKind(said)) {
-      const answer = await askQuestion(current.id, stt.data.utterance_id);
-      if (answer.ok) {
-        setBanner({ tone: "info", text: answer.answer_hi });
-        say(answer.speech_text);
-      } else if (answer.reason === "unknown_product") {
-        setNotice(NOTICE.whichProduct);
-        say("किस item के बारे में? नाम बताइये।");
-      } else setNotice(failure(NOTICE.noAnswer));
+      await answerRate(utteranceId, false);
       return;
     }
 
     // If a question is open, these words may be its answer.
-    const openIndex = current.lines.findIndex((line) => line.clarification);
-    if (openIndex !== -1) {
+    if (await answerOpen(utteranceId)) return;
+    // Not an answer: carry on and treat it as more of the order.
+    await addGoods(utteranceId, goods);
+  }
+
+  /** What an agency charges, or how many are in a box. The order stays as it is. */
+  async function answerRate(utteranceId: string, understood: boolean) {
+    const current = orderRef.current;
+    if (!current) return;
+    const answer = await askQuestion(current.id, utteranceId, undefined, understood);
+    if (answer.ok) {
+      setBanner({ tone: "info", text: answer.answer_hi });
+      say(answer.speech_text);
+    } else if (answer.reason === "unknown_product") {
+      setNotice(NOTICE.whichProduct);
+      say("किस item के बारे में? नाम बताइये।");
+    } else setNotice(failure(NOTICE.noAnswer));
+  }
+
+  /** Takes the words as the answer to the open question. False when there is none, or they do not answer it. */
+  async function answerOpen(utteranceId: string): Promise<boolean> {
+    const current = orderRef.current;
+    const openIndex = current?.lines.findIndex((line) => line.clarification) ?? -1;
+    if (current && openIndex !== -1) {
       remember(current);
-      const answer = unwrap(
-        await resolveByVoice(current.id, openIndex, stt.data.utterance_id),
-        NOTICE.answerNotSaved,
-      );
+      const answer = unwrap(await resolveByVoice(current.id, openIndex, utteranceId), NOTICE.answerNotSaved);
       if (!answer?.resolved) historyRef.current.pop();
       if (answer?.resolved) {
         setSent(null);
@@ -459,23 +626,38 @@ export function OrderDesk() {
         const asked = current.lines[openIndex];
         if (lead.length > 0) {
           if (!askedAloud) say(lead);
-        } else if (answer.order.lines.length < current.lines.length) {
+        } else if (answer.kept_pending) toldPending(answer.kept_pending, askedAloud);
+        else if (answer.order.lines.length < current.lines.length) {
           // "हटा दो": the line he was asked about is off the order.
           log(true, t("Removed: {name}", { name: lineName(asked) }));
           if (!askedAloud) say(removalSpeech([spokenName(asked)]));
         } else log(true, t("Answered: {name}", { name: lineName(answer.order.lines[openIndex]) }));
-        return;
+        return true;
       }
-      // Not an answer: carry on and treat it as more of the order.
     }
+    return false;
+  }
 
-    const parsed = await parseUtterance(current.id, stt.data.utterance_id);
+  /** "बाद के लिए रखो": the item is on the pending orders now. */
+  function toldPending(name: string, askedAloud: boolean) {
+    pendingChanged();
+    log(true, t("On pending orders: {name}", { name: spellGrams(toLatin(name)) }));
+    if (!askedAloud) say(`${name} pending orders में रख दिया।`);
+  }
+
+  /** The goods he named, put on the order. */
+  async function addGoods(utteranceId: string, goods: Promise<ParseResult> | null) {
+    const current = orderRef.current;
+    if (!current) return;
+    const openIndex = current.lines.findIndex((line) => line.clarification);
+    const parsed = await (goods ?? parseUtterance(current.id, utteranceId));
     if (!parsed.ok) {
       setNotice(failure(PARSE_NOTICE[parsed.reason]));
       return;
     }
     // Items none of the shop's distributors can supply now, left off by the server.
     const unavailable = parsed.data.unavailable ?? [];
+    await keepPending(parsed.data.pending ?? []);
     // "Maggi हटा दो": the lines he asked to take off, as they are on the order now.
     const removed = (parsed.data.removes_line_indexes ?? [])
       .map((index) => current.lines[index])
@@ -639,27 +821,39 @@ export function OrderDesk() {
 
   function chooseOption(lineIndex: number, optionIndex: number) {
     setNotice(null);
-    enqueue(async () => {
-      const current = orderRef.current;
-      if (!current) return;
-      remember(current);
-      const answer = unwrap(await resolveByTap(current.id, lineIndex, optionIndex), NOTICE.answerNotSaved);
-      if (!answer?.resolved) historyRef.current.pop();
-      if (!answer) return;
-      const lead = leftOff(answer.unavailable ?? []);
-      const askedAloud = show(answer.order, lead);
-      if (!answer.resolved) setNotice(NOTICE.answerNotEnough);
-      else if (!askedAloud && lead.length > 0) say(lead);
-      else if (!askedAloud && answer.order.lines.length < current.lines.length) {
-        say(removalSpeech([spokenName(current.lines[lineIndex])]));
-      }
-    });
+    enqueue(() => choose(lineIndex, optionIndex));
+  }
+
+  async function choose(lineIndex: number, optionIndex: number) {
+    const current = orderRef.current;
+    if (!current) return;
+    remember(current);
+    const answer = unwrap(await resolveByTap(current.id, lineIndex, optionIndex), NOTICE.answerNotSaved);
+    if (!answer?.resolved) historyRef.current.pop();
+    if (!answer) return;
+    const lead = leftOff(answer.unavailable ?? []);
+    if (lead.length > 0) pendingChanged();
+    const askedAloud = show(answer.order, lead);
+    if (!answer.resolved) setNotice(NOTICE.answerNotEnough);
+    else if (lead.length > 0) {
+      if (!askedAloud) say(lead);
+    } else if (answer.kept_pending) toldPending(answer.kept_pending, askedAloud);
+    else if (!askedAloud && answer.order.lines.length < current.lines.length) {
+      say(removalSpeech([spokenName(current.lines[lineIndex])]));
+    }
+  }
+
+  /** The same item from another agency, chosen by its rate. */
+  function setAgency(lineIndex: number, distributorId: string) {
+    replaceLines((lines) =>
+      lines.map((line, index) => (index === lineIndex ? { ...line, distributor_id: distributorId } : line)),
+    );
   }
 
   function replaceLines(change: (lines: DraftLine[]) => DraftLine[]) {
     setNotice(null);
     setBanner(null);
-    awaitingConfirmRef.current = false;
+    awaitingConfirmRef.current = null;
     enqueue(async () => {
       const current = orderRef.current;
       if (!current) return;
@@ -733,6 +927,23 @@ export function OrderDesk() {
           ? { text: STATUS.listening, className: "text-brand" }
           : { text: STATUS.idle, className: "text-ink-2" };
 
+  // The order as the page opens. A repeated order may come with a question,
+  // and something said on another screen may be waiting to be done.
+  useEffect(() => {
+    openedRef.current = (opened) => {
+      const job = assistant.takeDeskJob();
+      if (!job) {
+        show(opened);
+        return;
+      }
+      orderRef.current = opened;
+      setOrder(opened);
+      setHeard(job.heard);
+      if (job.listen) void startListening();
+      enqueue(() => doJob(job));
+    };
+  });
+
   if (loadFailed) {
     return (
       <p className="py-16 text-center text-[17px] font-medium text-danger">
@@ -771,6 +982,7 @@ export function OrderDesk() {
           summary={banner?.tone === "info" ? banner.text : null}
           busy={busy}
           onQuantity={setQuantity}
+          onAgency={setAgency}
           onRemove={(lineIndex) => replaceLines((all) => all.filter((_, i) => i !== lineIndex))}
           onSendOne={(distributorId) => {
             setNotice(null);
@@ -779,7 +991,7 @@ export function OrderDesk() {
           onAddMore={() => {
             setReviewing(false);
             setBanner(null);
-            awaitingConfirmRef.current = false;
+            awaitingConfirmRef.current = null;
           }}
         />
       ) : (
@@ -807,7 +1019,7 @@ export function OrderDesk() {
           <Card as="section" className="overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
               <div className="min-w-0">
-                <h1 className="text-lg font-bold">{t("Today's order")}</h1>
+                <h1 className="text-lg font-bold">{t("Order to your agencies")}</h1>
                 <p className="text-sm text-ink-2">
                   {openQuestions > 0
                     ? t(counted(openQuestions, "open"), { n: openQuestions })

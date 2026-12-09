@@ -1,4 +1,5 @@
 import type { OrderStatus, Unit } from "@/domain/schema";
+import type { OrderSteps } from "@/lib/orders/steps";
 import type { SpokenLanguage } from "@/lib/stt/language";
 
 /** Shapes the store's screens read. Shared by routes and the browser. */
@@ -23,13 +24,15 @@ export type ShopInfo = {
   };
 };
 
-export type OrderSummary = {
+export type OrderSummary = OrderSteps & {
   id: string;
   status: OrderStatus;
   created_at: string;
   sent_at: string | null;
   updated_at: string;
   estimated_total: number | null;
+  /** True when the agency accepted less than was ordered. */
+  partly: boolean;
   line_count: number;
   open_questions: number;
   /** Whose inbox a placed order is in; null for the draft. */
@@ -56,6 +59,8 @@ export type CatalogueRow = {
   unit: Unit;
   mrp: number | null;
   case_size: number | null;
+  /** Selling units in a box, when the distributor has given it. */
+  box_size: number | null;
   /** False while the distributor has it marked out of stock. */
   in_stock: boolean;
   aliases: CatalogueAlias[];

@@ -5,6 +5,7 @@ import {
   TTS_MODEL,
   TTS_SAMPLE_RATE,
   TTS_SPEAKER,
+  TTS_SPEAKER_GU,
   TTS_TEMPERATURE,
   spokenUnits,
 } from "@/domain/speech";
@@ -12,6 +13,7 @@ import { SpeakError, sarvamSpeaker, type SpeakErrorCode } from "@/lib/adapters/s
 import { storeScope, unauthorized } from "@/lib/auth/guard";
 import { AUDIO_BUCKET, db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { isSpokenLanguage } from "@/lib/stt/language";
 
 export const maxDuration = 30;
 
@@ -25,7 +27,7 @@ const STATUS_FOR: Record<SpeakErrorCode, number> = {
 };
 
 /**
- * POST /api/store/tts { text } -> audio/mpeg
+ * POST /api/store/tts { text, language? } -> audio/mpeg
  *
  * Speech is cached in Storage under a hash of model, voice and text, so a
  * repeated question ("Kuch aur?") is synthesised once. The text is always
@@ -38,21 +40,24 @@ export async function POST(request: Request) {
   const apiKey = env().SARVAM_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "speech_not_configured" }, { status: 503 });
 
-  let body: { text?: unknown };
+  let body: { text?: unknown; language?: unknown };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
   // "70 g" is read "70 G"; the voice gets "70 ग्राम" (domain/speech.ts).
-  const text = typeof body.text === "string" ? spokenUnits(body.text.trim()) : "";
+  const language = isSpokenLanguage(body.language) ? body.language : "hi-IN";
+  const said = typeof body.text === "string" ? body.text.trim() : "";
+  const text = language === "hi-IN" ? spokenUnits(said) : said;
+  const speaker = language === "gu-IN" ? TTS_SPEAKER_GU : TTS_SPEAKER;
   if (text === "" || text.length > MAX_SPEECH_CHARS) {
     return NextResponse.json({ error: "invalid_text" }, { status: 400 });
   }
 
   const hash = createHash("sha256")
     // Every setting that changes the sound is in the key, so a change is never served old audio.
-    .update(`${TTS_MODEL}|${TTS_SPEAKER}|${TTS_TEMPERATURE}|${TTS_SAMPLE_RATE}|${text}`)
+    .update(`${TTS_MODEL}|${speaker}|${TTS_TEMPERATURE}|${TTS_SAMPLE_RATE}|${language === "hi-IN" ? "" : `${language}|`}${text}`)
     .digest("hex");
   const path = `tts/${hash}.mp3`;
   const bucket = db().storage.from(AUDIO_BUCKET);
@@ -73,10 +78,10 @@ export async function POST(request: Request) {
     spoken = await sarvamSpeaker({
       apiKey,
       model: TTS_MODEL,
-      speaker: TTS_SPEAKER,
+      speaker,
       temperature: TTS_TEMPERATURE,
       sampleRate: TTS_SAMPLE_RATE,
-    }).speak({ text });
+    }).speak({ text, language });
   } catch (error) {
     const code = error instanceof SpeakError ? error.code : "vendor";
     const detail = error instanceof SpeakError ? error.detail : undefined;

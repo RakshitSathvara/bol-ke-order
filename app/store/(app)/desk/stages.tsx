@@ -109,6 +109,7 @@ export function ReviewStage({
   busy,
   onQuantity,
   onRemove,
+  onAgency,
   onSendOne,
   onAddMore,
 }: {
@@ -118,6 +119,8 @@ export function ReviewStage({
   busy: boolean;
   onQuantity: (lineIndex: number, quantity: number) => void;
   onRemove: (lineIndex: number) => void;
+  /** Gets the line from another agency that has it. */
+  onAgency: (lineIndex: number, distributorId: string) => void;
   onSendOne: (distributorId: string) => void;
   onAddMore: () => void;
 }) {
@@ -185,6 +188,8 @@ export function ReviewStage({
                   busy={busy}
                   onQuantity={(quantity) => onQuantity(index, quantity)}
                   onRemove={() => onRemove(index)}
+                  agencies={order.distributors}
+                  onAgency={(distributorId) => onAgency(index, distributorId)}
                 />
               ))}
             </ol>

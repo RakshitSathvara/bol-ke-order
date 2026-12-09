@@ -1,4 +1,5 @@
-import type { OrderStatus, Unit } from "@/domain/schema";
+import type { DeliveryReason, OrderStatus, Unit } from "@/domain/schema";
+import type { OrderSteps } from "@/lib/orders/steps";
 
 /** Shapes the distributor's screens read. Shared by routes and the browser. */
 
@@ -11,18 +12,25 @@ export type DistributorProfile = {
   distributors: { id: string; name: string }[];
 };
 
-export type InboxOrder = {
+export type InboxOrder = OrderSteps & {
   id: string;
   status: InboxStatus;
   shop_id: string;
   shop_name: string;
   sent_at: string | null;
   updated_at: string;
+  /** Value of the order: of what was accepted, once it was. */
   estimated_total: number | null;
   line_count: number;
+  /** True when less than what was ordered was accepted. */
+  partly: boolean;
 };
 
 export type InboxLine = {
+  line_index: number;
+  catalogue_item_id: string | null;
+  /** Marked in stock in the catalogue now. */
+  in_stock: boolean;
   /** Catalogue name, or what the shop said when it matched nothing. */
   label: string;
   code: string | null;
@@ -33,13 +41,22 @@ export type InboxLine = {
   units: number | null;
   /** What one selling unit is called: piece, packet, kg. */
   sold_as: Unit | null;
-  mrp: number | null;
+  /** The agency's rate for one selling unit, as it was when the order was sent. */
+  unit_price: number | null;
+  units_per: number | null;
+  /** False on an order sent before prices were saved: the rate is today's. */
+  price_saved: boolean;
+  accepted_quantity: number | null;
+  received_quantity: number | null;
+  received_reason: DeliveryReason | null;
+  received_note: string | null;
   line_total: number | null;
 };
 
 export type InboxOrderDetail = InboxOrder & {
   shop_phone: string | null;
   distributor_note: string | null;
+  prices_are_todays: boolean;
   lines: InboxLine[];
 };
 
@@ -68,6 +85,10 @@ export type DistributorOverview = {
   month: { orders: number; value: number };
   today: { orders: number; value: number };
   waiting: InboxOrder[];
+  /** Accepted or dispatched orders, by delivery day. */
+  deliveries: InboxOrder[];
+  /** Delivered orders the shop has reported a problem with. */
+  problems: InboxOrder[];
   recent: InboxOrder[];
   demand: DemandRow[];
 };

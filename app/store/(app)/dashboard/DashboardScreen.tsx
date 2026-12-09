@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { StepPills } from "@/components/OrderProgress";
+import { reminderText } from "@/components/StatusAlerts";
 import {
+  BellIcon,
   BoxIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -25,6 +28,7 @@ import {
 import { send, useResource } from "@/lib/client/api";
 import { useOnOrdersChanged } from "@/lib/client/statusWatch";
 import { relativeDay, rupees, seconds, todayLine } from "@/lib/client/format";
+import type { Reminder } from "@/lib/reminders/compute";
 import type { Overview } from "@/lib/shop/types";
 import { useT } from "@/lib/i18n";
 
@@ -36,6 +40,9 @@ export function DashboardScreen() {
   const router = useRouter();
   const overview = useResource<Overview>("/api/store/overview");
   useOnOrdersChanged(overview.reload);
+  const reminders = useResource<{ now: Reminder[] }>("/api/store/reminders");
+  useOnOrdersChanged(reminders.reload);
+  const now = reminders.data?.now ?? [];
   const [repeating, setRepeating] = useState(false);
   const data = overview.data;
 
@@ -138,6 +145,25 @@ export function DashboardScreen() {
         </div>
       </section>
 
+      {now.length > 0 && (
+        <section className="mt-5">
+          <SectionTitle>{t("Today's reminders")}</SectionTitle>
+          <Card className="overflow-hidden">
+            <ul>
+              {now.map((reminder) => (
+                <li key={reminder.keys[0]} className="border-b border-line last:border-b-0">
+                  <Link href={reminder.href} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-2 lg:px-5">
+                    <BellIcon size={20} className={`shrink-0 ${reminder.type === "late" ? "text-danger" : "text-info"}`} />
+                    <span className="min-w-0 flex-1 font-medium">{reminderText(reminder, t)}</span>
+                    <ChevronRightIcon size={18} className="shrink-0 text-ink-3" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+      )}
+
       <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat
           icon={<ReceiptIcon />}
@@ -189,10 +215,12 @@ export function DashboardScreen() {
                 {recent.map((order) => (
                   <li key={order.id} className="border-b border-line last:border-b-0">
                     <Link
-                      href="/store/orders"
+                      href={`/store/orders?order=${order.id}`}
                       className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-surface-2 lg:px-5"
                     >
-                      <OrderRowBody order={order} />
+                      <OrderRowBody order={order}>
+                        <StepPills order={order} side="store" />
+                      </OrderRowBody>
                       <ChevronRightIcon size={18} className="hidden text-ink-3 sm:block" />
                     </Link>
                   </li>

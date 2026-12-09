@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeftIcon, MicIcon, ReceiptIcon, RepeatIcon, TrashIcon } from "@/components/icons";
+import { DELIVERY_REASON_LABEL, OrderTimeline, StepPills } from "@/components/OrderProgress";
+import { PayPill } from "@/components/PaymentsScreen";
 import {
   Button,
   Card,
@@ -19,9 +21,13 @@ import {
 import type { OrderStatus, OrderView } from "@/domain/schema";
 import { send, useResource } from "@/lib/client/api";
 import { useOnOrdersChanged } from "@/lib/client/statusWatch";
-import { dateTime, rupees } from "@/lib/client/format";
+import { amountText, dateTime, dayText, exactRupees, rupees } from "@/lib/client/format";
+import { useQuery } from "@/lib/client/query";
+import { needsCheck } from "@/lib/orders/steps";
+import type { Account } from "@/lib/payments/store";
 import type { OrderSummary } from "@/lib/shop/types";
 import { useT, type Translate } from "@/lib/i18n";
+import { DeliveryCheck, ShortageChoice, acceptedLess, lineLabel } from "./OrderActions";
 
 type Filter = "all" | "draft" | "open" | "delivered" | "declined";
 const FILTERS: { key: Filter; label: string; has: (status: OrderStatus) => boolean }[] = [
@@ -46,7 +52,9 @@ function statusLine(order: OrderView, t: Translate): string {
     case "sent":
       return t("{when} को distributor को भेजा। जवाब का इंतज़ार है।", { when: order.sent_at ? dateTime(order.sent_at) : when });
     case "accepted":
-      return t("Distributor ने {when} को मंज़ूर किया। माल तैयार हो रहा है।", { when });
+      return t("Distributor ने {when} को मंज़ूर किया। माल तैयार हो रहा है।", {
+        when: order.accepted_at ? dateTime(order.accepted_at) : when,
+      });
     case "dispatched":
       return t("{when} को माल निकल चुका है।", { when });
     case "delivered":
@@ -78,6 +86,13 @@ function OrderDetail({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const order = detail.data?.order;
+  const setOrder = (next: OrderView) => {
+    detail.setData({ order: next });
+    onChanged();
+  };
+  // What has been paid on it, once the delivery was checked.
+  const payments = useResource<{ accounts: Account[] }>(order?.confirmed_at ? "/api/store/payments" : null);
+  const payment = payments.data?.accounts.flatMap((account) => account.orders).find((one) => one.id === id);
   const distributorName =
     order?.distributors.find((distributor) => distributor.id === order.distributor_id)?.name ?? null;
   // Repeating an order replaces only its own distributor's lines on the draft.
@@ -132,11 +147,24 @@ function OrderDetail({
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-xl font-bold">{dateTime(order.created_at)}</h2>
                 <StatusPill status={order.status} />
+                <StepPills side="store" order={{ ...order, partly: order.lines.some(acceptedLess) }} />
                 {distributorName && order.status !== "draft" && (
                   <span className="text-[15px] font-semibold text-ink-2">{distributorName}</span>
                 )}
               </div>
               <p className="mt-0.5 text-sm text-ink-2">{statusLine(order, t)}</p>
+              {order.expected_date &&
+                order.first_expected_date !== order.expected_date &&
+                (order.status === "accepted" || order.status === "dispatched") && (
+                  <p className="text-sm text-ink-2">
+                    {t("The delivery day was changed. It was first {day}.", {
+                      day: dayText(order.first_expected_date ?? order.expected_date, t.lang),
+                    })}
+                  </p>
+                )}
+              <div className="mt-3 empty:hidden">
+                <OrderTimeline order={order} />
+              </div>
               {order.distributor_note && (
                 <p className="mt-2 rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-[15px]">
                   <span className="font-semibold">{t("Distributor का संदेश:")}</span> {order.distributor_note}
@@ -161,19 +189,46 @@ function OrderDetail({
         </div>
       ) : (
         <>
+          {(needsCheck(order) || order.confirmed_at) && (
+            <DeliveryCheck key={order.confirmed_at ?? "new"} order={order} onChecked={setOrder} />
+          )}
           <ol>
             {order.lines.map((line, index) => (
               <li
                 key={index}
-                className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 lg:px-6"
+                className="flex items-start gap-3 border-b border-line px-4 py-3 last:border-b-0 lg:px-6"
               >
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-line/70 text-xs font-bold tabular-nums text-ink-2">
                   {index + 1}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium leading-snug">
-                    {line.label ?? [line.item, line.variant, line.pack_size].filter(Boolean).join(" · ")}
+                    {lineLabel(line)}
                   </p>
+                  {acceptedLess(line) && (
+                    <>
+                      <p className="text-sm font-semibold text-warn">
+                        {line.accepted_quantity === 0
+                          ? t("Ordered {n} {unit} · not available", { n: line.quantity ?? 0, unit: line.unit })
+                          : t("Ordered {n} {unit} · accepted {m}", {
+                              n: line.quantity ?? 0,
+                              unit: line.unit,
+                              m: amountText(line.accepted_quantity ?? 0),
+                            })}
+                      </p>
+                      {order.status !== "declined" && (
+                        <ShortageChoice order={order} line={line} lineIndex={index} onDone={setOrder} />
+                      )}
+                    </>
+                  )}
+                  {line.received_quantity !== null && line.received_reason && (
+                    <p className="text-sm font-semibold text-danger">
+                      {t("Received {n} good · {reason}", {
+                        n: amountText(line.received_quantity),
+                        reason: t(DELIVERY_REASON_LABEL[line.received_reason]),
+                      })}
+                    </p>
+                  )}
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     {/* Phones: the quantity sits under the name so the name has room. */}
                     <span className="text-sm font-medium tabular-nums text-ink-2 sm:hidden">
@@ -188,7 +243,14 @@ function OrderDetail({
                   {line.quantity ?? "?"} {line.unit}
                 </span>
                 <span className="w-20 shrink-0 text-right font-semibold tabular-nums">
-                  {rupees(line.line_total)}
+                  {line.line_total === null ? (
+                    <span className="text-xs font-medium text-ink-3">{t("price not known")}</span>
+                  ) : (
+                    rupees(line.line_total)
+                  )}
+                  {!line.price_saved && order.status !== "draft" && line.line_total !== null && (
+                    <span className="block text-xs font-medium text-ink-3">{t("today's price")}</span>
+                  )}
                 </span>
               </li>
             ))}
@@ -196,11 +258,27 @@ function OrderDetail({
 
           <div className="border-t border-line bg-surface-2 px-4 py-4 lg:px-6">
             <div className="flex items-baseline justify-between gap-3">
-              <p className="text-sm text-ink-2">{t("{n} items · MRP पर अंदाज़ा", { n: order.lines.length })}</p>
+              <p className="text-sm text-ink-2">{t("{n} items · at the agency's rates", { n: order.lines.length })}</p>
               <p className="text-2xl font-bold tabular-nums tracking-tight">
                 {rupees(order.estimated_total)}
               </p>
             </div>
+            {payment && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[15px]">
+                <span>
+                  {t("{payable} to pay · {paid} paid", {
+                    payable: exactRupees(payment.payable),
+                    paid: exactRupees(payment.paid),
+                  })}
+                </span>
+                <span className="flex items-center gap-2">
+                  <PayPill state={payment.state} />
+                  <Link href="/store/payments" className="font-semibold text-brand hover:underline">
+                    {t("Payments")}
+                  </Link>
+                </span>
+              </div>
+            )}
 
             {failed && (
               <p role="alert" className="mt-3 text-sm font-medium text-danger">
@@ -278,7 +356,10 @@ export function OrdersScreen() {
   const list = useResource<{ orders: OrderSummary[] }>("/api/store/orders");
   useOnOrdersChanged(list.reload);
   const [filter, setFilter] = useState<Filter>("all");
-  const [selected, setSelected] = useState<string | null>(null);
+  // A reminder or an alert links to its order.
+  const linked = useQuery("order");
+  const [chosen, setSelected] = useState<string | null | undefined>(undefined);
+  const selected = chosen === undefined ? linked : chosen;
 
   const orders = list.data?.orders ?? [];
   const has = FILTERS.find((entry) => entry.key === filter)!.has;
@@ -352,7 +433,9 @@ export function OrdersScreen() {
                           active ? "bg-brand-soft/60" : "hover:bg-surface-2"
                         }`}
                       >
-                        <OrderRowBody order={order} />
+                        <OrderRowBody order={order}>
+                          <StepPills side="store" order={order} />
+                        </OrderRowBody>
                       </button>
                     </li>
                   );

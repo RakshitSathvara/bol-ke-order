@@ -84,11 +84,13 @@ describe("routeLine", () => {
     });
   });
 
-  it("sends a product to the distributor that has it in stock, past the last supplier and a correction's", () => {
+  it("asks when the usual distributor is out of stock, and never switches by itself", () => {
     const offers = [outOfStock("sharma"), offer("gupta")];
-    const expected = { kind: "assigned", distributor_id: "gupta", catalogue_item_id: "gupta-maggi" };
+    const expected = { kind: "out", out_at: "sharma", catalogue_item_id: "sharma-maggi", distributor_ids: ["gupta"] };
     expect(route({ offers, lastSupplier: "sharma" })).toEqual(expected);
     expect(route({ offers, current: "sharma" })).toEqual(expected);
+    // No usual distributor: the one that has it.
+    expect(route({ offers })).toMatchObject({ kind: "assigned", distributor_id: "gupta" });
   });
 });
 
@@ -101,18 +103,18 @@ describe("questions and speech", () => {
     });
   });
 
-  it("asks to take off a line on the order that is no longer available", () => {
+  it("asks whether to keep for later or take off a line no distributor has", () => {
     expect(unavailableQuestion("Maggi")).toEqual({
-      question_hi: "Maggi अभी available नहीं है। हटा दें?",
-      options: ["हटा दो"],
+      question_hi: "Maggi अभी किसी agency के पास नहीं है। बाद के लिए रखें या हटा दें?",
+      options: ["बाद के लिए रखो", "हटा दो"],
       kind: "unavailable",
     });
   });
 
   it("says which items were left off", () => {
-    expect(unavailableSpeech(["Urad Dal"])).toBe("Urad Dal अभी available नहीं है।");
+    expect(unavailableSpeech(["Urad Dal"])).toBe("Urad Dal अभी available नहीं है। Pending orders में रख दिया।");
     expect(unavailableSpeech(["Urad Dal", "Kurkure", "Maggi 70 g"])).toBe(
-      "Urad Dal, Kurkure और Maggi 70 g अभी available नहीं हैं।",
+      "Urad Dal, Kurkure और Maggi 70 g अभी available नहीं हैं। Pending orders में रख दिए।",
     );
   });
 });
